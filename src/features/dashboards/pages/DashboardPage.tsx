@@ -56,7 +56,7 @@ function PerfReadout() {
   return (
     <p className="font-mono text-[12px] text-muted">
       {panelCount} panels · frame p50 {perf.frameP50}ms · p95{' '}
-      <span className={budget ? 'text-ok' : 'text-warn-ink'}>{perf.frameP95}ms</span> · query p95 {perf.queryP95}ms ·{' '}
+      <span className={budget ? 'text-ok-ink' : 'text-warn-ink'}>{perf.frameP95}ms</span> · query p95 {perf.queryP95}ms ·{' '}
       {perf.longTasks} long tasks
     </p>
   )

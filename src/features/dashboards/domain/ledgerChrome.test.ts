@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PanelStats } from "../../../shared/analytics/stats";
 import type { OrbitSignal } from "./orbitChrome";
-import { fleetHealthScore, summarizeLedger, thermalHeadroomPct } from "./ledgerChrome";
+import { fleetHealthScore, partLevel, scoreLevel, summarizeLedger, thermalHeadroomPct } from "./ledgerChrome";
 
 const budget = { reportingPct: 98.3, staleCount: 20, totalCount: 1200, withinTarget: true };
 
@@ -82,5 +82,37 @@ describe("thermalHeadroomPct", () => {
     expect(thermalHeadroomPct(62, 62, 18)).toBe(0);
     expect(thermalHeadroomPct(70, 62, 18)).toBe(0);
     expect(thermalHeadroomPct(40, 62, 18)).toBe(50);
+  });
+});
+
+describe("scoreLevel", () => {
+  it("is green from 80, amber from 60, red below", () => {
+    expect(scoreLevel(94)).toBe("ok");
+    expect(scoreLevel(80)).toBe("ok");
+    expect(scoreLevel(79)).toBe("warn");
+    expect(scoreLevel(60)).toBe("warn");
+    expect(scoreLevel(59)).toBe("crit");
+  });
+});
+
+describe("partLevel", () => {
+  it("never judges charge: a half-charged fleet is not an unhealthy one", () => {
+    expect(partLevel("charge", 5)).toBeNull();
+    expect(partLevel("charge", 100)).toBeNull();
+  });
+
+  it("judges reporting by the shared reporting rule", () => {
+    expect(partLevel("reporting", 99.7)).toBe("ok");
+    expect(partLevel("reporting", 95)).toBe("warn");
+    expect(partLevel("reporting", 80)).toBe("crit");
+  });
+
+  it("treats battery health and thermal headroom as higher-is-better", () => {
+    expect(partLevel("battery", 95)).toBe("ok");
+    expect(partLevel("battery", 85)).toBe("warn");
+    expect(partLevel("battery", 70)).toBe("crit");
+    expect(partLevel("thermal", 60)).toBe("ok");
+    expect(partLevel("thermal", 30)).toBe("warn");
+    expect(partLevel("thermal", 10)).toBe("crit");
   });
 });

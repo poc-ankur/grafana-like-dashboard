@@ -14,7 +14,6 @@ import { devicesIn, FLEETS, getDevice } from "../../../shared/catalog/fleet";
 import { RANGES } from "../../../shared/time";
 import { useScope } from "../data/scopeStore";
 import { useUi } from "../../../app/uiStore";
-import { Icon } from "../../../shared/ui/Icon";
 
 // border-line-strong, not border-line: the border is the only boundary these
 // controls have (same fill as the surface around them), so it needs the 3:1
@@ -25,8 +24,6 @@ const control =
 export function ScopeBar() {
   const { scope, fleetId, deviceId, region, range, live } = useScope();
   const { setFleet, setDevice, setRegion, setRange, toggleLive } = useScope();
-  const theme = useUi((s) => s.theme);
-  const toggleTheme = useUi((s) => s.toggleTheme);
   const forcedFault = useUi((s) => s.forcedFault);
   const setForcedFault = useUi((s) => s.setForcedFault);
 
@@ -131,10 +128,6 @@ export function ScopeBar() {
         {live ? "Live" : "Paused"}
       </button>
 
-      <button type="button" onClick={toggleTheme} className={control} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}>
-        <Icon name={theme === "light" ? "moon" : "sun"} className="mr-1.5 text-[12px]" />
-        {theme === "light" ? "Dark" : "Light"}
-      </button>
     </div>
   );
 }

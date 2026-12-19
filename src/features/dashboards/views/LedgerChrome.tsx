@@ -17,8 +17,9 @@ import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import { effectiveThresholds } from "../domain/panelSpec";
 import { resolveRange, clockHM, formatValue, ago } from "../../../shared/time";
 import type { QueryRequest } from "../../../shared/query/types";
-import { reportingBudget, type OrbitSignal } from "../domain/orbitChrome";
-import { fleetHealthScore, summarizeLedger, thermalHeadroomPct } from "../domain/ledgerChrome";
+import { breachLevel, reportingBudget, reportingLevel, type Level, type OrbitSignal } from "../domain/orbitChrome";
+import { LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
+import { fleetHealthScore, partLevel, scoreLevel, summarizeLedger, thermalHeadroomPct } from "../domain/ledgerChrome";
 import { getStream } from "../../../shared/catalog/streams";
 import { useFleetMean } from "./useFleetMean";
 import type { ScopeContext } from "../domain/panelQuery";
@@ -27,10 +28,10 @@ import { OrbitSignalProbe } from "./OrbitSignalProbe";
 const HEARTBEAT_STREAM = "device_shadow";
 const HEARTBEAT_FIELD = "online";
 
-function Kpi({ label, value }: { label: string; value: string }) {
+function Kpi({ label, value, level }: { label: string; value: string; level?: Level }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="font-mono text-[30px] font-medium leading-none tabular-nums text-ink">{value}</span>
+      <span className="font-mono text-[30px] font-medium leading-none tabular-nums text-ink" style={{ color: level ? LEVEL_STATUS_INK[level] : undefined }}>{value}</span>
       <span className="text-[12px] text-muted">{label}</span>
     </div>
   );
@@ -160,6 +161,7 @@ function HeroChart({ hero, unit, decimals }: { hero: OrbitSignal; unit?: string;
 }
 
 function ScoreRing({ score }: { score: number | null }) {
+  const ringColor = score === null ? "var(--color-stale)" : LEVEL_FILL[scoreLevel(score)];
   const R = 62;
   const C = 2 * Math.PI * R;
   const frac = score === null ? 0 : score / 100;
@@ -177,7 +179,7 @@ function ScoreRing({ score }: { score: number | null }) {
         cy="80"
         r={R}
         fill="none"
-        stroke="var(--color-accent)"
+        stroke={ringColor}
         strokeWidth="10"
         strokeLinecap="round"
         strokeDasharray={`${C * frac} ${C}`}
@@ -195,7 +197,7 @@ function ScoreRing({ score }: { score: number | null }) {
 
 function ScoreCard({ health }: { health: ReturnType<typeof fleetHealthScore> }) {
   return (
-    <div className="rounded-[var(--radius-panel)] border border-line bg-surface p-5 lg:w-[340px] lg:shrink-0">
+    <div className="card-edge rounded-[var(--radius-panel)] p-5 lg:w-[340px] lg:shrink-0">
       <h3 className="text-[16px] font-medium text-ink">Fleet health</h3>
       <p className="mt-0.5 text-[12px] text-muted">Mean of {health.parts.length || 4} signals</p>
       <div className="mt-3">
@@ -206,7 +208,11 @@ function ScoreCard({ health }: { health: ReturnType<typeof fleetHealthScore> }) 
           <li key={p.key} className="grid grid-cols-[110px_1fr_auto] items-center gap-3">
             <span className="text-muted">{p.label}</span>
             <span aria-hidden="true" className="h-1.5 rounded-full bg-grid">
-              <span className="block h-full rounded-full bg-accent" style={{ width: `${p.pct}%` }} />
+              <span
+                className="block h-full rounded-full"
+                // Charge is neutral on purpose (partLevel): half-charged is not unhealthy.
+                style={{ width: `${p.pct}%`, background: partLevel(p.key, p.pct) ? LEVEL_FILL[partLevel(p.key, p.pct)!] : "var(--color-muted)" }}
+              />
             </span>
             <span className="font-mono tabular-nums text-ink">{Math.round(p.pct)}%</span>
           </li>
@@ -301,14 +307,14 @@ export function LedgerChrome() {
       <p className="mt-3 text-[15px] text-muted">{summary.subheadline}</p>
 
       <div className="mt-5 flex flex-col gap-4 lg:flex-row">
-      <div className="min-w-0 flex-1 rounded-[var(--radius-panel)] border border-line bg-surface p-5">
+      <div className="card-edge min-w-0 flex-1 rounded-[var(--radius-panel)] p-5">
       <div className="flex flex-wrap gap-x-10 gap-y-3 divide-line">
-        <Kpi label="Reporting" value={budget ? `${budget.reportingPct.toFixed(1)}%` : "—"} />
+        <Kpi label="Reporting" value={budget ? `${budget.reportingPct.toFixed(1)}%` : "—"} level={budget ? reportingLevel(budget.reportingPct) : undefined} />
         <Kpi
           label="Peak value"
           value={hero && hero.series[0] ? formatValue(Math.max(...hero.series[0].points.map((p) => p[1])), hero.unit, hero.decimals) : "—"}
         />
-        <Kpi label="Breaches" value={String(summary.breachingCount)} />
+        <Kpi label="Breaches" value={String(summary.breachingCount)} level={liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
         <Kpi label="First breach" value={firstBreach ? ago(firstBreach.firstAt) : "—"} />
       </div>
 

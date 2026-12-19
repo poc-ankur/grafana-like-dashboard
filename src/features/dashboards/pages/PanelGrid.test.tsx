@@ -73,3 +73,75 @@ describe("PanelGrid — remove from this view / show here (ADR 0002, P9)", () =>
     expect(useDashboard.getState().dashboard.panels).toHaveLength(before);
   });
 });
+
+describe("PanelGrid — expand a panel (every view)", () => {
+  it.each(["orbit", "ledger", "topology", "board"] as const)("%s: Expand opens that panel in a dialog, Minimize closes it and returns focus", async (view) => {
+    // The beforeEach seed places panels in every view's layout, so the same two are present in each.
+    render(<PanelGrid view={view} />);
+    const expand = screen.getByRole("button", { name: "Expand Pack temperature" });
+    await userEvent.click(expand);
+
+    const dialog = screen.getByRole("dialog", { name: "Pack temperature, expanded view" });
+    expect(dialog).toBeInTheDocument();
+    // Only the one panel is expanded — the other is still just in the grid.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close expanded view" }));
+    expect(screen.queryByRole("dialog", { name: /expanded view/ })).not.toBeInTheDocument();
+    expect(expand).toHaveFocus();
+  });
+
+  it("every panel in the grid has its own Expand button", () => {
+    render(<PanelGrid view="board" />);
+    expect(screen.getByRole("button", { name: "Expand Pack temperature" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Expand Fleet SOC" })).toBeInTheDocument();
+  });
+
+  it("Escape closes the expanded view", async () => {
+    render(<PanelGrid view="board" />);
+    await userEvent.click(screen.getByRole("button", { name: "Expand Fleet SOC" }));
+    expect(screen.getByRole("dialog", { name: "Fleet SOC, expanded view" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: /expanded view/ })).not.toBeInTheDocument();
+  });
+
+  it("Expand sits in the same strip as the hover icons — Expand always showing, the others fading in", () => {
+    render(<PanelGrid view="board" />);
+    const expand = screen.getByRole("button", { name: "Expand Pack temperature" });
+    const edit = screen.getByRole("button", { name: "Edit Pack temperature" });
+
+    const strip = expand.parentElement!;
+    expect(strip).toContainElement(edit);
+    // The editing icons live in a wrapper that is hidden until hover/focus; Expand is outside it.
+    expect(edit.parentElement).toHaveClass("opacity-0");
+    expect(expand.parentElement).not.toHaveClass("opacity-0");
+    // Same size and spacing as its neighbours, so the icons read as one set.
+    expect(expand).toHaveClass("rounded", "p-1", "text-muted");
+    expect(edit).toHaveClass("rounded", "p-1", "text-muted");
+  });
+
+  it("a two-column tile drops its editing icons under Expand instead of covering its title; a wide panel keeps them in the row", () => {
+    const tile = makePanel({ title: "Compact tile", viz: "stat", stream: "battery", field: "soc_pct", layout: { x: 9, y: 0, w: 2, h: 5 } });
+    useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [...prev.dashboard.panels, tile] } }));
+    render(<PanelGrid view="board" />);
+
+    const tileEdit = screen.getByRole("button", { name: "Edit Compact tile" });
+    expect(tileEdit.parentElement).toHaveClass("absolute", "top-full");
+    // Expand itself stays on the title row, in the always-visible part of the strip.
+    expect(screen.getByRole("button", { name: "Expand Compact tile" }).parentElement).not.toHaveClass("opacity-0");
+
+    const wideEdit = screen.getByRole("button", { name: "Edit Pack temperature" });
+    expect(wideEdit.parentElement).not.toHaveClass("top-full");
+  });
+
+  // Regression: the strip used group-focus-within, so a mouse click (or focus
+  // returning to Expand after the dialog closed) left a panel's edit / copy /
+  // delete icons showing until you clicked elsewhere — they looked "always on".
+  // Only keyboard focus (:focus-visible) or hover may reveal them now.
+  it("reveals the editing icons on hover or keyboard focus only — a mouse-focused button no longer pins them open", () => {
+    render(<PanelGrid view="board" />);
+    const wrapper = screen.getByRole("button", { name: "Edit Pack temperature" }).parentElement!;
+    expect(wrapper).toHaveClass("opacity-0", "group-hover:opacity-100", "group-has-[:focus-visible]:opacity-100");
+    expect(wrapper.className).not.toContain("focus-within");
+  });
+});

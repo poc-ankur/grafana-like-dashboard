@@ -16,9 +16,9 @@ import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import { effectiveThresholds } from "../domain/panelSpec";
 import { formatValue, resolveRange } from "../../../shared/time";
 import type { QueryRequest } from "../../../shared/query/types";
-import { reportingBudget, signalLevel, summarizeOrbit, type OrbitSignal } from "../domain/orbitChrome";
+import { breachLevel, reportingBudget, reportingLevel, signalLevel, summarizeOrbit, type Level, type OrbitSignal } from "../domain/orbitChrome";
 import type { ScopeContext } from "../domain/panelQuery";
-import { LEVEL_COLOR } from "../../../shared/charts/types/helpers";
+import { LEVEL_COLOR, LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
 import { getStream } from "../../../shared/catalog/streams";
 import { OrbitSignalProbe } from "./OrbitSignalProbe";
 import { useFleetMean } from "./useFleetMean";
@@ -36,25 +36,29 @@ const HEARTBEAT_FIELD = "online";
 const DIAL_W = 1000;
 const DIAL_H = 440;
 const CENTER = { x: 500, y: 440 };
-const DISC_R = 104;
-const GAUGE_R = 90;
+const DISC_R = 122;
+const GAUGE_R = 108;
 const RINGS = [222, 278, 336];
 const GAUGE_START = 160;
 const GAUGE_SWEEP = 220;
 
-// Where signals sit. The worst one always takes the first slot (upper right,
-// like the mock's highlighted node); the rest fill outward from the top.
+// Where signals sit, as points in the dial's own units. The worst one always
+// takes the first (upper right, like the mock's highlighted node). Every slot
+// keeps clear of the two text columns that overlay the dial (left x < ~330,
+// and the right-hand stats), and labels sit centred above their dot, so no
+// label can run under the headline, the buttons or a stat — the failure a
+// ring-based placement had once nodes crowded the left edge.
 interface Slot {
-  angle: number;
-  radius: number;
+  x: number;
+  y: number;
 }
-const WORST_SLOT: Slot = { angle: 298, radius: 278 };
+const WORST_SLOT: Slot = { x: 620, y: 190 };
 const OTHER_SLOTS: Slot[] = [
-  { angle: 260, radius: 222 },
-  { angle: 330, radius: 222 },
-  { angle: 200, radius: 222 },
-  { angle: 232, radius: 278 },
-  { angle: 346, radius: 278 },
+  { x: 461, y: 221 },
+  { x: 740, y: 250 },
+  { x: 430, y: 115 },
+  { x: 600, y: 75 },
+  { x: 570, y: 305 },
 ];
 
 function polar(cx: number, cy: number, r: number, angleDeg: number): { x: number; y: number } {
@@ -72,21 +76,19 @@ function nodeReading(signal: OrbitSignal): string | null {
 
 function OrbitDial({
   pct,
-  withinTarget,
   label,
   rangeLabel,
   signals,
   worstId,
 }: {
   pct: number;
-  withinTarget: boolean;
   label: string;
   rangeLabel: string;
   signals: OrbitSignal[];
   worstId: string | null;
 }) {
   const frac = Math.min(Math.max(pct / 100, 0), 1);
-  const gaugeColor = withinTarget ? "var(--color-accent)" : pct >= 90 ? "var(--color-warn)" : "var(--color-crit)";
+  const gaugeColor = LEVEL_FILL[reportingLevel(pct)];
   const gaugeArc = (fromFrac: number, toFrac: number) => {
     const p1 = polar(CENTER.x, CENTER.y, GAUGE_R, GAUGE_START + GAUGE_SWEEP * fromFrac);
     const p2 = polar(CENTER.x, CENTER.y, GAUGE_R, GAUGE_START + GAUGE_SWEEP * toFrac);
@@ -104,7 +106,7 @@ function OrbitDial({
   const placed = ordered.slice(0, OTHER_SLOTS.length + 1).map((signal, i) => {
     const isWorst = signal.panelId === worstId;
     const slot = isWorst ? WORST_SLOT : OTHER_SLOTS[(worstId ? i - 1 : i) % OTHER_SLOTS.length]!;
-    return { signal, isWorst, slot, ...polar(CENTER.x, CENTER.y, slot.radius, slot.angle) };
+    return { signal, isWorst, slot, x: slot.x, y: slot.y };
   });
   const worst = placed.find((p) => p.isWorst);
 
@@ -147,8 +149,8 @@ function OrbitDial({
 
       {worst && (
         <line
-          x1={polar(CENTER.x, CENTER.y, GAUGE_R + 8, worst.slot.angle).x}
-          y1={polar(CENTER.x, CENTER.y, GAUGE_R + 8, worst.slot.angle).y}
+          x1={CENTER.x + ((worst.x - CENTER.x) / Math.hypot(worst.x - CENTER.x, worst.y - CENTER.y)) * (GAUGE_R + 8)}
+          y1={CENTER.y + ((worst.y - CENTER.y) / Math.hypot(worst.x - CENTER.x, worst.y - CENTER.y)) * (GAUGE_R + 8)}
           x2={worst.x}
           y2={worst.y}
           stroke={LEVEL_COLOR[signalLevel(worst.signal)]}
@@ -158,23 +160,24 @@ function OrbitDial({
 
       {/* The white half-disc the number sits in. */}
       <path d={`M${CENTER.x - DISC_R},${CENTER.y} A${DISC_R},${DISC_R} 0 0 1 ${CENTER.x + DISC_R},${CENTER.y} Z`} fill="var(--color-surface)" />
-      <path d={gaugeArc(0, 1)} fill="none" stroke="var(--color-sunken)" strokeWidth="16" strokeLinecap="round" />
-      <path d={gaugeArc(0, Math.max(frac, 0.004))} fill="none" stroke={gaugeColor} strokeWidth="16" strokeLinecap="round" />
+      <path d={gaugeArc(0, 1)} fill="none" stroke="var(--color-sunken)" strokeWidth="14" strokeLinecap="round" />
+      <path d={gaugeArc(0, Math.max(frac, 0.004))} fill="none" stroke={gaugeColor} strokeWidth="14" strokeLinecap="round" />
       <circle cx={knob.x} cy={knob.y} r="6" fill="var(--color-ink)" stroke="var(--color-surface)" strokeWidth="2" />
-      <text x={CENTER.x} y={CENTER.y - 44} textAnchor="middle" className="fill-ink font-medium" style={{ fontSize: 46 }}>
+      {/* Sized to fit inside the arc: at this radius a 40-unit figure and its
+          caption clear the ring by a few units, where the old 46-unit one ran into it. */}
+      <text x={CENTER.x} y={CENTER.y - 46} textAnchor="middle" className="fill-ink font-medium" style={{ fontSize: 40 }}>
         {pct.toFixed(1)}
-        <tspan className="fill-muted" style={{ fontSize: 20 }} dx="2">
+        <tspan className="fill-muted" style={{ fontSize: 18 }} dx="2">
           %
         </tspan>
       </text>
-      <text x={CENTER.x} y={CENTER.y - 16} textAnchor="middle" className="fill-muted" style={{ fontSize: 13 }}>
+      <text x={CENTER.x} y={CENTER.y - 20} textAnchor="middle" className="fill-muted" style={{ fontSize: 12 }}>
         devices reporting · {rangeLabel}
       </text>
 
-      {placed.map(({ signal, isWorst, slot, x, y }) => {
+      {placed.map(({ signal, isWorst, x, y }) => {
         const level = signalLevel(signal);
         const reading = nodeReading(signal);
-        const left = slot.angle < 270;
         const color = LEVEL_COLOR[level];
         return (
           <g key={signal.panelId} transform={`translate(${x}, ${y})`}>
@@ -182,11 +185,10 @@ function OrbitDial({
             {isWorst && <circle r="18" fill="none" stroke={color} strokeOpacity="0.5" />}
             <circle r="17" fill="var(--color-surface)" stroke="var(--color-line)" />
             <circle r="5.5" fill={color} />
-            <foreignObject x={left ? -226 : 26} y={isWorst ? -58 : -22} width={200} height={46}>
+            <foreignObject x={-90} y={isWorst ? -76 : -66} width={180} height={46}>
               <div
                 className={
-                  "flex w-fit max-w-full flex-col rounded-[10px] px-2.5 py-1 leading-tight " +
-                  (left ? "ml-auto items-end text-right " : "") +
+                  "mx-auto flex w-fit max-w-full flex-col items-center rounded-[10px] px-2.5 py-1 text-center leading-tight " +
                   (isWorst ? "bg-ink text-canvas" : "border border-line bg-surface text-ink shadow-sm")
                 }
                 style={{ fontSize: 13 }}
@@ -206,11 +208,11 @@ function OrbitDial({
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "accent" }) {
+function Stat({ label, value, level }: { label: string; value: string; level?: Level }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-[12px] text-muted">{label}</span>
-      <span className={"font-mono text-[22px] font-medium tabular-nums " + (tone === "accent" ? "text-accent" : "text-ink")}>
+      <span className="font-mono text-[22px] font-medium tabular-nums" style={{ color: level ? LEVEL_STATUS_INK[level] : "var(--color-ink)" }}>
         {value}
       </span>
     </div>
@@ -311,7 +313,6 @@ export function OrbitChrome() {
             {budget ? (
               <OrbitDial
                 pct={budget.reportingPct}
-                withinTarget={budget.withinTarget}
                 label={`${budget.reportingPct.toFixed(1)} percent of devices reporting`}
                 rangeLabel={range}
                 signals={liveSignals}
@@ -369,8 +370,8 @@ export function OrbitChrome() {
         <div className="relative z-10 mt-6 flex flex-col gap-6 md:absolute md:inset-y-0 md:right-0 md:mt-0 md:w-[300px] md:justify-between md:py-0">
           <div className="flex justify-between gap-4 md:pt-14">
             <Stat label="Reporting target" value="99.5%" />
-            <Stat label="Breaches" value={String(summary.breachingCount)} tone={summary.breachingCount > 0 ? "accent" : undefined} />
-            <Stat label="Silent devices" value={budget ? String(budget.staleCount) : "—"} tone={budget && budget.staleCount > 0 ? "accent" : undefined} />
+            <Stat label="Breaches" value={String(summary.breachingCount)} level={liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
+            <Stat label="Silent devices" value={budget ? String(budget.staleCount) : "—"} level={budget ? reportingLevel(budget.reportingPct) : undefined} />
           </div>
           <div className="flex justify-between gap-4">
             <Stat label="Avg SOC" value={pctText(avgSoc)} />
@@ -382,11 +383,11 @@ export function OrbitChrome() {
 
       <div
         id="orbit-root-cause"
-        className="mt-5 rounded-[var(--radius-panel)] border border-line px-5 py-4"
-        style={{ background: "linear-gradient(135deg, var(--color-accent-weak), var(--color-surface) 70%)" }}
+        className="card-edge mt-5 rounded-[var(--radius-panel)] px-5 py-4"
+        style={{ ["--card-fill" as string]: "linear-gradient(135deg, var(--color-accent-weak), var(--color-surface) 70%)" }}
       >
         <p className="mb-1 flex items-center gap-2 text-[13px] font-medium text-ink">
-          <Icon name="sparkle" className="text-accent" />
+          <Icon name="sparkle" className="text-accent-mark" />
           Root cause
           <span className="font-mono text-[11px] font-normal text-muted">
             · analysed {liveSignals.length} signal{liveSignals.length === 1 ? "" : "s"}
@@ -394,15 +395,22 @@ export function OrbitChrome() {
         </p>
         <p className="text-[14px] leading-relaxed text-ink">{summary.rootCause ?? "Nothing above a threshold right now."}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {[
-            `${summary.breachingCount} panel${summary.breachingCount === 1 ? "" : "s"} breaching`,
-            budget ? `${budget.staleCount} devices silent` : null,
-            worstSignal && nodeReading(worstSignal) ? `${worstSignal.title} ${nodeReading(worstSignal)}` : null,
-          ]
-            .filter((c): c is string => c !== null)
+          {(
+            [
+              { text: `${summary.breachingCount} panel${summary.breachingCount === 1 ? "" : "s"} breaching`, level: liveSignals.length > 0 ? breachLevel(liveSignals) : undefined },
+              budget ? { text: `${budget.staleCount} devices silent`, level: reportingLevel(budget.reportingPct) } : null,
+              // The worst panel's reading is coloured by its own level, so the chip says how bad.
+              worstSignal && nodeReading(worstSignal) ? { text: `${worstSignal.title} ${nodeReading(worstSignal)}`, level: signalLevel(worstSignal) } : null,
+            ] as Array<{ text: string; level?: Level } | null>
+          )
+            .filter((c): c is { text: string; level?: Level } => c !== null)
             .map((chip) => (
-              <span key={chip} className="rounded-full border border-line bg-surface/70 px-2.5 py-1 font-mono text-[11px] text-ink">
-                {chip}
+              <span
+                key={chip.text}
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/70 px-2.5 py-1 font-mono text-[11px] text-ink"
+              >
+                {chip.level && <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: LEVEL_FILL[chip.level] }} />}
+                {chip.text}
               </span>
             ))}
         </div>

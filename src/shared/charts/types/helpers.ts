@@ -22,6 +22,21 @@ export const LEVEL_COLOR: Record<"ok" | "warn" | "crit", string> = {
   crit: "var(--color-crit-ink)",
 };
 
+/** Level -> solid colour for marks (bars, dots, rings), where green is a real
+ *  "all clear". Text uses LEVEL_COLOR, which keeps an ok number neutral ink. */
+export const LEVEL_FILL: Record<"ok" | "warn" | "crit", string> = {
+  ok: "var(--color-ok)",
+  warn: "var(--color-warn)",
+  crit: "var(--color-crit)",
+};
+
+/** Level -> text colour where "ok" should read as good news, not just neutral. */
+export const LEVEL_STATUS_INK: Record<"ok" | "warn" | "crit", string> = {
+  ok: "var(--color-ok-ink)",
+  warn: "var(--color-warn-ink)",
+  crit: "var(--color-crit-ink)",
+};
+
 /** A device's catalog health class, not a threshold level — live/degraded
  *  map to ok/warn-ish tones, stale and dead each read as unmistakably not
  *  live. Shared by every chart that colours points or slices by health. */

@@ -8,8 +8,11 @@
 
 import type { ChartProps } from "./shared";
 import { HEALTH_COLOR } from "./helpers";
+import { unitsHigh, useElementSize } from "../useElementSize";
 
 export function GeoScatterBody({ rows, extraFields }: Pick<ChartProps, "rows" | "extraFields">) {
+  const { ref, width, height } = useElementSize<HTMLDivElement>();
+  const H = unitsHigh(width, height);
   const lonKey = extraFields[0];
   if (!lonKey) {
     return <p className="p-2 text-[12px] leading-relaxed text-muted">Set the field to latitude and pick longitude as the second field, in the panel editor.</p>;
@@ -29,11 +32,12 @@ export function GeoScatterBody({ rows, extraFields }: Pick<ChartProps, "rows" | 
 
   const toX = (lon: number) => 4 + ((lon - lonMin) / lonSpan) * 92;
   // Latitude increases northward; SVG y increases downward, so this is inverted.
-  const toY = (lat: number) => 60 - ((lat - latMin) / latSpan) * 56;
+  const toY = (lat: number) => H - 4 - ((lat - latMin) / latSpan) * (H - 8);
 
   return (
-    <svg viewBox="0 0 100 64" preserveAspectRatio="none" className="h-full min-h-[110px] w-full" role="img" aria-label={`${points.length} devices by location`}>
-      <rect x="0" y="0" width="100" height="64" fill="var(--color-sunken)" />
+    <div ref={ref} className="h-full min-h-[110px] w-full">
+    <svg viewBox={`0 0 100 ${H}`} className="h-full w-full" role="img" aria-label={`${points.length} devices by location`}>
+      <rect x="0" y="0" width="100" height={H} fill="var(--color-sunken)" />
       {points.map((p) => (
         <circle key={p.id} cx={toX(p.lon)} cy={toY(p.lat)} r="1.4" fill={HEALTH_COLOR[p.health] ?? "var(--color-series-1)"} fillOpacity="0.8">
           <title>
@@ -42,5 +46,6 @@ export function GeoScatterBody({ rows, extraFields }: Pick<ChartProps, "rows" | 
         </circle>
       ))}
     </svg>
+    </div>
   );
 }

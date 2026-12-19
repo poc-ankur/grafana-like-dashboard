@@ -13,8 +13,11 @@ describe('RangeBarsBody', () => {
     const min = [makeSeries({ points: [[0, 40], [1, 45]] })]
     const max = [makeSeries({ points: [[0, 60], [1, 65]] })]
     const { container } = render(<RangeBarsBody series={[avg]} bandMin={min} bandMax={max} decimals={1} />)
-    expect(container.querySelectorAll('line')).toHaveLength(2)
-    expect(container.querySelectorAll('circle')).toHaveLength(2)
+    // Each bucket: a whisker, plus a zero-length round-capped line as the average
+    // dot (a circle would distort into an ellipse under this chart's stretched viewBox).
+    expect(container.querySelectorAll('line')).toHaveLength(4)
+    expect(container.querySelectorAll('line[stroke-linecap="round"]')).toHaveLength(2)
+    expect(container.querySelectorAll('circle')).toHaveLength(0)
     expect(screen.getByRole('img', { name: /Minimum, average and maximum/ })).toBeInTheDocument()
   })
 

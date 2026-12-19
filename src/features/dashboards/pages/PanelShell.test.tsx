@@ -125,4 +125,49 @@ describe('PanelShell — the ok state', () => {
     expect(screen.getByTitle('Updating')).toBeInTheDocument()
     expect(screen.queryByText('Loading')).toBeNull()
   })
+
+  it('reads amber for a few silent devices and red once a tenth or more are', () => {
+    const { rerender } = render(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ stale: true, staleCount: 3, totalCount: 40 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    expect(screen.getByText('3/40 not reporting')).toHaveClass('text-warn-ink')
+
+    rerender(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ stale: true, staleCount: 8, totalCount: 40 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    expect(screen.getByText('8/40 not reporting')).toHaveClass('text-crit-ink')
+  })
+})
+
+describe('PanelShell — room for the floating actions strip', () => {
+  it('keeps the header clear of the strip when actions are given, and uses the full width when not', () => {
+    const { rerender } = render(
+      <PanelShell title="x" result={result.ok({})} actions={<span>strip</span>}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(document.querySelector('header')).toHaveClass('pr-8')
+
+    rerender(
+      <PanelShell title="x" result={result.ok({})}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(document.querySelector('header')).not.toHaveClass('pr-8')
+  })
+
+  it('wears the shared blended card edge, not a flat ring', () => {
+    render(
+      <PanelShell title="x" result={result.ok({})}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    const card = document.querySelector('section')!
+    expect(card).toHaveClass('card-edge')
+    expect(card.className).not.toMatch(/ring-/)
+  })
 })

@@ -29,4 +29,21 @@ describe('ViewSwitcher', () => {
     expect(screen.getByRole('button', { name: 'Orbit' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'false')
   })
+
+  it('marks only the selected view as current and styles it as selected', () => {
+    render(<ViewSwitcher />)
+    const board = screen.getByRole('button', { name: 'Board' })
+    const orbit = screen.getByRole('button', { name: 'Orbit' })
+    expect(board).toHaveAttribute('aria-current', 'true')
+    expect(board).toHaveClass('dash-view-link-active')
+    expect(orbit).not.toHaveAttribute('aria-current')
+    expect(orbit).not.toHaveClass('dash-view-link-active')
+  })
+
+  it("scopes each entry to its own view so the marker takes that view's accent", () => {
+    render(<ViewSwitcher />)
+    for (const view of ['orbit', 'ledger', 'topology', 'board']) {
+      expect(screen.getByRole('button', { name: new RegExp(view, 'i') })).toHaveAttribute('data-dash-view', view)
+    }
+  })
 })

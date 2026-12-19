@@ -145,7 +145,7 @@ export function AskBar() {
                 <button
                   type="button"
                   onClick={() => chooseClarification(option)}
-                  className="min-h-[36px] rounded-[var(--radius-control)] border border-accent px-3 text-[12px] text-accent"
+                  className="min-h-[36px] rounded-[var(--radius-control)] border border-accent-mark px-3 text-[12px] text-accent-text"
                 >
                   {option.label}
                 </button>

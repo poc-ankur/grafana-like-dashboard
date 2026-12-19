@@ -112,4 +112,13 @@ describe("TopologyChrome", () => {
     render(<TopologyChrome />);
     expect(screen.getByRole("button", { name: "View devices" })).toBeInTheDocument();
   });
+
+  it("colours a KPI only when its field has catalog limits — peak cell temperature, never SOC or speed", () => {
+    // 60 °C is over the 55 °C warning line but under the 62 °C critical one.
+    render(<TopologyChrome />);
+    const value = (label: string) => screen.getByText(label).parentElement!.querySelector("p.font-mono") as HTMLElement;
+    expect(value("Peak cell temperature").style.color).toBe("var(--color-warn-ink)");
+    expect(value("Fleet SOC").style.color).toBe("var(--color-ink)");
+    expect(value("Average speed").style.color).toBe("var(--color-ink)");
+  });
 });

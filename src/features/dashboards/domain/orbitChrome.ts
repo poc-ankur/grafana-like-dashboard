@@ -110,3 +110,28 @@ export function reportingBudget(freshness: Freshness, targetPct = 99.5): Reporti
   const reportingPct = totalCount > 0 ? ((totalCount - staleCount) / totalCount) * 100 : 100;
   return { reportingPct, staleCount, totalCount, withinTarget: reportingPct >= targetPct };
 }
+
+export type Level = "ok" | "warn" | "crit";
+
+/**
+ * Red / amber / green for the share of devices reporting. Green only when the
+ * target is met, amber while still in the ninety-somethings, red below 90% —
+ * the one rule the dial, the stats and every panel footer share, so the same
+ * fleet can never be green in one place and amber in another.
+ */
+export function reportingLevel(reportingPct: number, targetPct = 99.5): Level {
+  if (reportingPct >= targetPct) return "ok";
+  return reportingPct >= 90 ? "warn" : "crit";
+}
+
+/** The worst level among tracked panels: red if any is critical, amber if any
+ *  is merely over a warning, green only when every one is clear. */
+export function breachLevel(signals: OrbitSignal[]): Level {
+  let worst: Level = "ok";
+  for (const signal of signals) {
+    const level = signalLevel(signal);
+    if (level === "crit") return "crit";
+    if (level === "warn") worst = "warn";
+  }
+  return worst;
+}

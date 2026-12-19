@@ -34,7 +34,7 @@ export function StatBody({ series, unit, decimals, thresholds }: Pick<ChartProps
         {delta >= 0 ? "+" : ""}
         {delta.toFixed(decimals)} over the window
       </div>
-      <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="mt-2 h-7 w-full shrink-0" aria-hidden="true">
+      <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="mt-2 min-h-7 w-full flex-1" aria-hidden="true">
         <path d={path} fill="none" stroke={latest.stale ? "var(--color-stale)" : "var(--color-series-1)"} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
     </div>

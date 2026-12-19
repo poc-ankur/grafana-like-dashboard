@@ -8,6 +8,118 @@
 @import './shared/design/tokens.css';
 @import './features/dashboards/views/viewPalettes.css';
 
+/* Interaction basics, in the base layer so any component utility (cursor-grab,
+   transition-opacity, scale-*) still wins over them.
+   - Cursor says what a click will do: a pointer on anything that acts, a
+     "not allowed" on anything that can't. Tailwind's reset leaves buttons on the
+     default arrow, which is what made controls feel inert.
+   - Colour, background, border, shadow and opacity changes ease in over the same
+     short, shared duration instead of snapping; a press nudges the control down
+     a touch. prefers-reduced-motion collapses all of it (tokens.css). */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select:not(:disabled),
+  summary,
+  a[href] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea,
+  summary {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  button:not(:disabled):active {
+    scale: 0.97;
+  }
+}
+
+/* Card edge — the one look for every panel-like surface.
+   A flat 1px ring in a single colour reads as a boxed-in table cell. This edge is
+   a hairline whose colour *blends* along its length: the view's own accent leans
+   in at the top-left and bottom-right corners and fades into the neutral line in
+   between, so each variant's cards carry a quiet trace of its identity. Painted
+   as a second background clipped to the border box (the padding-box layer keeps
+   the card's fill), so it needs no extra elements and follows the radius.
+   A card with its own fill (Orbit's root-cause card) sets `--card-fill` to a
+   gradient and keeps the same edge.
+   Depth is two soft layers — a tight contact shadow and a wide, faintly
+   accent-tinted one — instead of a hard outline; in dark mode a 1px inner top
+   highlight lifts the surface off the canvas. Hover warms the glow, not the line. */
+.card-edge {
+  border: 1px solid transparent;
+  background:
+    var(--card-fill, linear-gradient(var(--color-surface), var(--color-surface))) padding-box,
+    linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--color-accent-mark) 38%, var(--color-line)) 0%,
+        var(--color-line) 36%,
+        color-mix(in srgb, var(--color-ink) 7%, var(--color-line)) 64%,
+        color-mix(in srgb, var(--color-accent-mark) 24%, var(--color-line)) 100%
+      )
+      border-box;
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 7%, transparent),
+    0 12px 28px -16px color-mix(in srgb, var(--color-accent-mark) 22%, transparent);
+  transition: box-shadow var(--motion-base) var(--ease-out);
+}
+
+.card-edge:hover {
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 8%, transparent),
+    0 14px 32px -14px color-mix(in srgb, var(--color-accent-mark) 38%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--color-accent-mark) 9%, transparent);
+}
+
+[data-theme='dark'] .card-edge {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 6%, transparent),
+    0 14px 30px -16px color-mix(in srgb, black 70%, transparent),
+    0 12px 28px -18px color-mix(in srgb, var(--color-accent-mark) 30%, transparent);
+}
+
+[data-theme='dark'] .card-edge:hover {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 8%, transparent),
+    0 14px 32px -14px color-mix(in srgb, black 70%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--color-accent-mark) 14%, transparent);
+}
+
+/* The expanded-panel dialog eases in rather than appearing. */
+@keyframes pm-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+.pm-backdrop {
+  animation: pm-backdrop-in var(--motion-base) var(--ease-out);
+}
+
+.pm-dialog {
+  animation: pm-dialog-in 200ms var(--ease-out);
+}
+
 .app-shell {
   display: flex;
   height: 100vh;
@@ -82,6 +194,21 @@
   border-left: 1px solid #292b35;
 }
 
+/* The selected view: a bar in that view's own accent, a stronger fill, bolder
+   text and a tinted icon — more than the hover fill alone, so it is never
+   mistaken for a hovered row. */
+.dash-view-link.dash-view-link-active {
+  background: #2f3243;
+  /* The sidebar is dark in both themes, so the bar and icon use a lightened
+     accent: a light-theme blue or violet would otherwise sink into it. */
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-accent) 70%, #fff);
+  font-weight: 600;
+}
+
+.dash-view-link.dash-view-link-active i {
+  color: color-mix(in srgb, var(--color-accent) 55%, #fff);
+}
+
 .dash-view-link {
   width: 100%;
   border: none;
@@ -151,6 +278,31 @@
   border-bottom: 1px solid #292b35;
   color: #b7bac7;
   font-size: 12px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid #383b48;
+  border-radius: 14px;
+  background: transparent;
+  color: #b7bac7;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.topbar-button:hover {
+  border-color: #4a4d5c;
+  background: #292b35;
+  color: #fff;
 }
 
 .environment-badge {

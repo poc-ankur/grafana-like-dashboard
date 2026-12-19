@@ -38,4 +38,16 @@ describe('TimeseriesBody', () => {
     render(<TimeseriesBody series={series} thresholds={[]} fill={false} themeKey="light" outliers={[]} />)
     expect(screen.queryByRole('list')).toBeNull()
   })
+
+  it('in a filled panel the chart takes the remaining height and the legend keeps its own row, so it is never clipped', () => {
+    const series = [makeSeries({ key: 'a', label: 'EV-2W-A1' }), makeSeries({ key: 'b', label: 'EV-2W-B1' })]
+    const { container } = render(
+      <TimeseriesBody series={series} thresholds={[]} fill themeKey="light" outliers={[]} />,
+    )
+    expect(container.firstElementChild).toHaveClass('flex', 'h-full', 'flex-col')
+    expect(container.firstElementChild!.firstElementChild).toHaveClass('flex-1', 'min-h-0')
+    expect(screen.getByRole('list')).toHaveClass('shrink-0')
+    expect(screen.getByText('EV-2W-A1')).toBeInTheDocument()
+    expect(screen.getByText('EV-2W-B1')).toBeInTheDocument()
+  })
 })

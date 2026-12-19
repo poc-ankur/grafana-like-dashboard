@@ -1,13 +1,12 @@
 /**
- * The automated contrast check docs/ui-revamp-plan.md's P9 calls for,
- * "scoped to the Dashboards page": every text and UI-component colour pair
- * the app actually draws, checked in both themes. Orbit, Ledger, Topology
- * and Board each override `--color-accent(-ink|-weak)` and
- * `--color-series-1` with their own identity (viewPalettes.css) — every
- * other token (status colours, the rest of the categorical series, ink,
- * surfaces) stays the one shared set, so those pairs are checked once; the
- * accent-dependent pairs are re-checked per view, since that's exactly what
- * now differs.
+ * The automated contrast check docs/ui-revamp-plan.md's P9 calls for: every
+ * text and UI-component colour pair the app actually draws, checked in both
+ * themes. Each Dashboards view (Orbit, Ledger, Topology, Board) carries its
+ * own full palette (viewPalettes.css) — canvas tint, neutrals and a split
+ * accent (fill / mark / text) — layered over the shared status and series
+ * colours. So every pair that involves a surface is checked per view per
+ * theme, not once: the same crit red has to clear 4.5:1 on Ledger's green-grey
+ * canvas AND on Board's lavender one.
  */
 
 /// <reference types="node" />
@@ -71,6 +70,14 @@ const TEXT_PAIRS: [string, string, number, string][] = [
   ["color-crit-ink", "color-surface", 4.5, "a crit-level number on a panel"],
   ["color-crit-ink", "color-sunken", 4.5, "a crit breach pill's text (Ledger's hero chart)"],
   ["color-stale", "color-surface", 4.5, 'a "(stale)" series label'],
+  ["color-ok-ink", "color-surface", 4.5, "an all-clear number or label (e.g. Breaches: 0)"],
+  ["color-ok-ink", "color-sunken", 4.5, "an all-clear label on a sunken card"],
+  ["color-warn-ink", "color-canvas", 4.5, "a warn-level label straight on the canvas"],
+  ["color-crit-ink", "color-canvas", 4.5, "a crit-level label straight on the canvas"],
+  ["color-accent-text", "color-surface", 4.5, "a link or accent-coloured label on a panel"],
+  ["color-accent-text", "color-canvas", 4.5, "a link or accent-coloured label on the canvas"],
+  ["color-accent-text", "color-sunken", 4.5, "a link on a sunken card"],
+  ["color-accent-text", "color-accent-weak", 4.5, "accent text on a highlighted chip"],
 ];
 
 // Marks and UI-component borders only need the non-text floor.
@@ -82,6 +89,9 @@ const UI_PAIRS: [string, string, number, string][] = [
   ["color-series-2", "color-surface", 3, "chart series 2"],
   ["color-series-3", "color-surface", 3, "chart series 3"],
   ["color-series-4", "color-surface", 3, "chart series 4"],
+  ["color-accent-mark", "color-surface", 3, "a focus ring, selected border, accent stroke or pulse dot"],
+  ["color-accent-mark", "color-canvas", 3, "a focus ring drawn straight on the canvas"],
+  ["color-line-strong", "color-canvas", 3, "a control's border on the canvas"],
 ];
 
 // Re-checked per view below, since viewPalettes.css overrides these three.
@@ -89,7 +99,9 @@ const ACCENT_TEXT_PAIRS: [string, string, number, string][] = [
   ["color-accent-ink", "color-accent", 4.5, "text on the accent-filled control"],
 ];
 const ACCENT_UI_PAIRS: [string, string, number, string][] = [
-  ["color-accent", "color-surface", 3, "the selected-node ring (Topology) / active nav item"],
+  // The accent FILL is deliberately not held to 3:1 against a surface (lime on white is
+  // ~1.7:1): it is never a bare mark — its label (accent-ink, 4.5:1 above) identifies the
+  // control, and thin marks use accent-mark instead (checked for every view in UI_PAIRS).
   ["color-series-1", "color-surface", 3, "chart series 1 — the view's own dominant colour"],
 ];
 const ACCENT_WEAK_TEXT_PAIRS: [string, string, number, string][] = [
@@ -115,6 +127,12 @@ describe("design token contrast", () => {
 
   for (const [label, tokens] of Object.entries(VIEW_THEMES)) {
     describe(`${label} view palette`, () => {
+      it.each(TEXT_PAIRS)("%s on %s clears 4.5:1 (%s)", (fg, bg, min) => {
+        expect(contrastRatio(tokens[fg]!, tokens[bg]!)).toBeGreaterThanOrEqual(min);
+      });
+      it.each(UI_PAIRS)("%s on %s clears 3:1 (%s)", (fg, bg, min) => {
+        expect(contrastRatio(tokens[fg]!, tokens[bg]!)).toBeGreaterThanOrEqual(min);
+      });
       it.each(ACCENT_TEXT_PAIRS)("%s on %s clears 4.5:1 (%s)", (fg, bg, min) => {
         expect(contrastRatio(tokens[fg]!, tokens[bg]!)).toBeGreaterThanOrEqual(min);
       });

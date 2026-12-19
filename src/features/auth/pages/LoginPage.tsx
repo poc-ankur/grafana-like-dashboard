@@ -127,7 +127,7 @@ export function LoginPage() {
                 setEmail(e.target.value)
                 setError(null)
               }}
-              className="mb-4 w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="mb-4 w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent-mark focus:ring-2 focus:ring-accent-mark/25"
             />
 
             <label htmlFor="login-password" className="mb-1 block text-[12px] font-medium text-muted">
@@ -145,7 +145,7 @@ export function LoginPage() {
                   setPassword(e.target.value)
                   setError(null)
                 }}
-                className="w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 pr-10 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 pr-10 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent-mark focus:ring-2 focus:ring-accent-mark/25"
               />
               <button
                 type="button"
@@ -175,7 +175,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => stub('Password reset')}
-                className="text-[13px] font-medium text-accent hover:underline"
+                className="text-[13px] font-medium text-accent-text hover:underline"
               >
                 Forgot password?
               </button>
@@ -222,7 +222,7 @@ export function LoginPage() {
 
             <p className="mt-6 text-center text-[13px] text-muted">
               Don’t have an account?{' '}
-              <button type="button" onClick={() => stub('Sign up')} className="font-medium text-accent hover:underline">
+              <button type="button" onClick={() => stub('Sign up')} className="font-medium text-accent-text hover:underline">
                 Sign up
               </button>
             </p>

@@ -142,4 +142,27 @@ test.describe('dashboard view switcher', () => {
     const ledgerCount = await page.locator('[aria-label*=", row "]').count()
     expect(boardCount).toBeGreaterThan(ledgerCount)
   })
+
+  for (const view of ['Orbit', 'Ledger', 'Topology', 'Board']) {
+    test(`${view}: a panel expands into a dialog, closes with Esc, and focus returns to its button`, async ({ page }) => {
+      await signIn(page)
+      await page.getByRole('button', { name: view, exact: true }).click()
+
+      const expand = page.getByRole('button', { name: 'Expand Devices by last reading' })
+      await expand.click()
+
+      const dialog = page.getByRole('dialog', { name: 'Devices by last reading, expanded view' })
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByRole('complementary', { name: 'Panel details' })).toBeVisible()
+
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(expand).toBeFocused()
+
+      // And the explicit Minimize button closes it too.
+      await expand.click()
+      await dialog.getByRole('button', { name: 'Close expanded view' }).click()
+      await expect(dialog).toBeHidden()
+    })
+  }
 })

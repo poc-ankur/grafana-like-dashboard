@@ -59,7 +59,7 @@ export function RadarBody({ rows, previousRows, stream, field, extraFields }: Pi
 
   return (
     <div className="flex h-full items-center justify-center @container">
-      <svg viewBox="0 0 100 100" className="h-full max-h-[200px] w-full" role="img" aria-label={`${n}-axis radar, ${ranges.map((r) => r.label).join(", ")}`}>
+      <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={`${n}-axis radar, ${ranges.map((r) => r.label).join(", ")}`}>
         {[0.33, 0.66, 1].map((f) => (
           <polygon key={f} points={Array.from({ length: n }, (_, i) => vertex(f, i, n).join(",")).join(" ")} fill="none" stroke="var(--color-grid)" strokeWidth="0.5" />
         ))}

@@ -11,6 +11,8 @@ import { useScope } from "../../scope/data/scopeStore";
 import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import { formatValue, resolveRange } from "../../../shared/time";
+import { getField } from "../../../shared/catalog/streams";
+import { LEVEL_COLOR, thresholdLevel } from "../../../shared/charts/types/helpers";
 import type { Aggregation, QueryRequest } from "../../../shared/query/types";
 import { Icon } from "../../../shared/ui/Icon";
 
@@ -38,7 +40,7 @@ function Sparkline({ points }: { points: number[] }) {
   return (
     <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-10 w-full" aria-hidden="true">
       <polygon points={`0,40 ${coords.join(" ")} 100,40`} fill="var(--color-accent-weak)" opacity="0.7" />
-      <polyline points={coords.join(" ")} fill="none" stroke="var(--color-accent)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      <polyline points={coords.join(" ")} fill="none" stroke="var(--color-accent-mark)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -72,14 +74,22 @@ function KpiTile({ tile }: { tile: Tile }) {
   const values = result.status === "ok" ? (result.series[0]?.points.map((p) => p[1]) ?? []) : [];
   const last = values.at(-1);
   const first = values[0];
+  // Only a field with catalog limits is judged. Colouring SOC or speed red/amber
+  // would claim a verdict the data does not carry; an ok value stays neutral ink.
+  const spec = getField(tile.stream, tile.field);
+  const limits = [
+    ...(spec?.warnAbove !== undefined ? [{ value: spec.warnAbove, level: "warn" as const }] : []),
+    ...(spec?.critAbove !== undefined ? [{ value: spec.critAbove, level: "crit" as const }] : []),
+  ];
+  const level = last !== undefined && limits.length > 0 ? thresholdLevel(last, limits) : null;
   const change = values.length >= 2 && last !== undefined && first !== undefined && first !== 0 ? ((last - first) / Math.abs(first)) * 100 : null;
 
   return (
-    <div className="rounded-[var(--radius-panel)] border border-line bg-surface px-4 py-3">
+    <div className="card-edge rounded-[var(--radius-panel)] px-4 py-3">
       <p className="text-[13px] text-muted">{tile.label}</p>
       <div className="mt-1 flex items-end justify-between gap-3">
         <div>
-          <p className="whitespace-nowrap font-mono text-[22px] font-medium leading-none tabular-nums text-ink">
+          <p className="whitespace-nowrap font-mono text-[22px] font-medium leading-none tabular-nums" style={{ color: level ? LEVEL_COLOR[level] : "var(--color-ink)" }}>
             {last === undefined ? "—" : formatValue(last, tile.unit, tile.decimals)}
           </p>
           {change !== null && (

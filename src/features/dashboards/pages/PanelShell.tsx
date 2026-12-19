@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow } from "../../../shared/query/types";
 import { ago } from "../../../shared/time";
+import { reportingLevel } from "../domain/orbitChrome";
 import { Icon } from "../../../shared/ui/Icon";
 
 interface PanelShellProps {
@@ -104,12 +105,14 @@ export function PanelShell({
   return (
     <section
       className={
-        "@container relative flex flex-col rounded-[var(--radius-panel)] bg-surface p-[var(--spacing-panel)] shadow-[0_1px_2px_rgba(11,11,11,0.08),0_4px_12px_rgba(11,11,11,0.05)] dark:shadow-none dark:ring-1 dark:ring-line-strong" +
+        "card-edge @container relative flex flex-col rounded-[var(--radius-panel)] p-[var(--spacing-panel)]" +
         (fill ? " h-full" : "")
       }
       aria-busy={result.status === "loading"}
     >
-      <header className="mb-2.5 flex items-start justify-between gap-2">
+      {/* With an actions strip floating over the top-right corner, keep the
+          header clear of the one icon that is always showing. */}
+      <header className={"mb-2.5 flex items-start justify-between gap-2" + (actions ? " pr-8" : "")}>
         <div className="min-w-0">
           <h2 className="truncate text-[14px] font-semibold text-ink">{title}</h2>
           {/* Drops before the title ever does: on a narrow panel, two
@@ -125,7 +128,7 @@ export function PanelShell({
           {refreshing && (
             <span
               aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent"
+              className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent-mark"
               title="Updating"
             />
           )}
@@ -188,7 +191,12 @@ export function PanelShell({
               panels, which is how a stat tile ends up with its number cut in
               half. */}
           <p
-            className="truncate font-mono text-[12px] text-warn-ink"
+            // Amber for a few silent devices, red once a tenth or more are — the
+            // same reporting rule the Orbit dial and Ledger use.
+            className={
+              "truncate font-mono text-[12px] " +
+              (reportingLevel(100 * (1 - result.freshness.staleCount / Math.max(result.freshness.totalCount, 1))) === "crit" ? "text-crit-ink" : "text-warn-ink")
+            }
             title={
               result.freshness.staleCount > 0
                 ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices are not reporting and are excluded from this panel`

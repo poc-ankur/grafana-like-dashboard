@@ -7,8 +7,8 @@ take on the Grafana model, built against an EV fleet domain.
 npm install
 npx playwright install chromium   # once, for the E2E suite
 npm run dev        # http://localhost:5173
-npm run test       # 408 unit + component tests
-npm run test:e2e   # 20 end-to-end journeys
+npm run test       # 706 unit + component tests
+npm run test:e2e   # 24 end-to-end journeys
 npm run typecheck
 npm run verify     # the full gate: typecheck, lint, tests, E2E
 npm run build      # type-check, then production build into dist/

@@ -3,6 +3,7 @@ import { CommandPalette } from './CommandPalette'
 import { BytebeamLogo } from '../shared/brand/BytebeamLogo'
 import { useAuth } from '../features/auth/data/authStore'
 import { Icon } from '../shared/ui/Icon'
+import { ThemeToggle } from './ThemeToggle'
 import { ViewSwitcher } from '../features/dashboards/views/ViewSwitcher'
 
 export function AppShell() {
@@ -21,7 +22,7 @@ export function AppShell() {
       <CommandPalette />
       <aside className="sidebar" aria-label="Primary navigation">
         <Link className="brand" to="/dashboards" aria-label="Bytebeam — Dashboards">
-          <BytebeamLogo height={22} />
+          <BytebeamLogo height={34} />
         </Link>
         <nav>
           <NavLink
@@ -50,7 +51,10 @@ export function AppShell() {
       <div className="main-column">
         <header className="topbar">
           <span>Metrics workspace</span>
-          <span className="environment-badge">Local demo</span>
+          <div className="topbar-actions">
+            <ThemeToggle />
+            <span className="environment-badge">Local demo</span>
+          </div>
         </header>
         <main className="main-content" id="main-content">
           <Outlet />

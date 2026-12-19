@@ -40,7 +40,7 @@ export function FunnelBody({ rows, freshness, thresholds }: Pick<ChartProps, "ro
   const max = stages[0]!.count || 1;
 
   return (
-    <ul className="flex h-full flex-col justify-center gap-2.5">
+    <ul className="flex h-full flex-col justify-evenly gap-2.5">
       {stages.map((s, i) => {
         const pct = (s.count / max) * 100;
         return (
@@ -52,7 +52,7 @@ export function FunnelBody({ rows, freshness, thresholds }: Pick<ChartProps, "ro
                 {s.count} · {Math.round(pct)}%
               </span>
             </div>
-            <div className="mt-1 h-3 rounded-[3px] bg-grid">
+            <div className="mt-1 h-3 rounded-[3px] bg-grid @min-[480px]:h-5">
               <div className="h-full rounded-[3px]" style={{ width: `${Math.max(pct, 1)}%`, background: `var(--color-series-${(i % 4) + 1})` }} />
             </div>
           </li>

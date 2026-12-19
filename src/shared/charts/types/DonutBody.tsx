@@ -49,8 +49,12 @@ export function DonutBody({ rows, groupBy }: Pick<ChartProps, "rows" | "groupBy"
   );
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 @container">
-      <svg viewBox="0 0 100 100" className="w-full max-w-[160px]" role="img" aria-label={`${total} devices by ${byHealth ? "health" : groupBy}`}>
+    <div className="flex h-full flex-col items-center gap-3 @container">
+      {/* Takes whatever height the legend leaves and scales to fit it (a square
+          drawing, so it never stretches) — a fixed 160px max left a small ring
+          floating in an expanded panel. */}
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+      <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={`${total} devices by ${byHealth ? "health" : groupBy}`}>
         <circle cx="50" cy="50" r={R} fill="none" stroke="var(--color-grid)" strokeWidth="14" />
         {arcs.map((a) => (
           <circle
@@ -73,7 +77,8 @@ export function DonutBody({ rows, groupBy }: Pick<ChartProps, "rows" | "groupBy"
           devices
         </text>
       </svg>
-      <ul className="flex w-full flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-muted">
+      </div>
+      <ul className="flex w-full shrink-0 flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-muted">
         {arcs.map((a) => (
           <li key={a.key} className="flex items-center gap-1.5">
             <span aria-hidden="true" className="inline-block h-2 w-2 rounded-[2px]" style={{ background: a.color }} />

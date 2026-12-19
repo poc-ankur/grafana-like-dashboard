@@ -95,7 +95,9 @@ export function RangeBarsBody({
                   strokeWidth={Math.max(slot * 0.45, 1)}
                   vectorEffect="non-scaling-stroke"
                 />
-                <circle cx={cx} cy={avgY} r={Math.min(slot * 0.16, 1.3)} fill={color} />
+                {/* A zero-length round-capped line, not a circle: under this chart's
+                    stretched viewBox a circle becomes an ellipse. */}
+                <line x1={cx} x2={cx} y1={avgY} y2={avgY} stroke={color} strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               </g>
             );
           }

@@ -1,69 +1,155 @@
 /**
- * One distinct accent colour per Dashboards view style, reproducing each
- * reference mock's own identity (Ember Orbit / Volt Ledger / Paper Topology /
- * Prism Board) rather than one shared colour across all four.
+ * One identity per Dashboards view — a full palette, not just an accent:
+ * each reproduces its reference mock's own canvas tint, neutrals and a vivid
+ * accent (Ember Orbit / Volt Ledger / Paper Topology / Prism Board), in light
+ * and dark. Status colours (`--color-ok/warn/crit`, their inks) and the
+ * categorical series 2–4 stay the one shared, contrast-checked set from
+ * tokens.css: a breach must read the same crit red in Orbit as in Board; only
+ * the *brand* and the *neutrals' tint* may vary.
  *
- * Scope is deliberate: only `--color-accent(-ink|-weak)` and `--color-series-1`
- * (the dominant chart colour) change per view — every status colour
- * (`--color-ok/warn/crit`, `--color-stale`) and the rest of the categorical
- * series stay the one shared, already-contrast-checked set from tokens.css.
- * A breach must read the same crit red in Orbit as it does in Board; only the
- * *brand* colour is allowed to vary. Applied via `[data-dash-view]` on
- * DashboardPage's own root — the shell, nav, login and command palette never
- * carry this attribute, so they are untouched (docs/ui-revamp-plan.md §3.1).
+ * The accent is three values (see tokens.css): `accent` the vivid fill with
+ * `accent-ink` on it, `accent-mark` for thin marks that need 3:1 against a
+ * surface, `accent-text` for text and links that need 4.5:1. Splitting them is
+ * what lets the fill be bright (lime, orange) without making text unreadable.
  *
- * Every value here is checked against both themes' surface colour in
- * contrast.test.ts, the same way the base tokens are.
+ * Applied via `[data-dash-view]` on DashboardPage's own root and on each nav
+ * entry; the login page and the shell never carry it. Every value here is
+ * checked in both themes by contrast.test.ts, against the canvas, the surface
+ * and the sunken card.
  */
 
+/* Ember Orbit */
 [data-dash-view="orbit"] {
-  --color-accent: #b84a12;
-  --color-accent-ink: #ffffff;
-  --color-accent-weak: #f3ded2;
-  --color-series-1: #b84a12;
+  --color-canvas: #fbf5ee;
+  --color-surface: #ffffff;
+  --color-sunken: #f5ede3;
+  --color-line: #ecdfd0;
+  --color-line-strong: #8f7e6e;
+  --color-grid: #f1e7da;
+  --color-ink: #231a14;
+  --color-muted: #6f5f52;
+  --color-accent: #f4600c;
+  --color-accent-ink: #1c0a00;
+  --color-accent-weak: #fde3d3;
+  --color-accent-mark: #ea5a0a;
+  --color-accent-text: #b4380a;
+  --color-series-1: #ea5a0a;
 }
 [data-theme="dark"] [data-dash-view="orbit"] {
-  --color-accent: #ff9552;
-  --color-accent-ink: #1a0f08;
+  --color-canvas: #14100d;
+  --color-surface: #241d18;
+  --color-sunken: #0f0c0a;
+  --color-line: #342a22;
+  --color-line-strong: #8d7f72;
+  --color-grid: #2c241d;
+  --color-ink: #f6ede4;
+  --color-muted: #b3a395;
+  --color-accent: #ff8a3d;
+  --color-accent-ink: #1a0a00;
   --color-accent-weak: #3a2416;
-  --color-series-1: #ff9552;
+  --color-accent-mark: #ff8a3d;
+  --color-accent-text: #ff8a3d;
+  --color-series-1: #ff8a3d;
 }
 
+/* Volt Ledger */
 [data-dash-view="ledger"] {
-  --color-accent: #4f7a00;
-  --color-accent-ink: #ffffff;
-  --color-accent-weak: #e3ecc9;
-  --color-series-1: #4f7a00;
+  --color-canvas: #eff2ea;
+  --color-surface: #ffffff;
+  --color-sunken: #e8ecdf;
+  --color-line: #dbe1cd;
+  --color-line-strong: #7d8a68;
+  --color-grid: #e6ebdb;
+  --color-ink: #141a0c;
+  --color-muted: #566343;
+  --color-accent: #a6e000;
+  --color-accent-ink: #1a2200;
+  --color-accent-weak: #e6f5b8;
+  --color-accent-mark: #5f8f00;
+  --color-accent-text: #3d6300;
+  --color-series-1: #5f8f00;
 }
 [data-theme="dark"] [data-dash-view="ledger"] {
-  --color-accent: #b7e000;
-  --color-accent-ink: #0c1400;
-  --color-accent-weak: #1f2b0a;
-  --color-series-1: #b7e000;
+  --color-canvas: #0e120c;
+  --color-surface: #1a1f17;
+  --color-sunken: #0a0d08;
+  --color-line: #2a3225;
+  --color-line-strong: #7f8c6c;
+  --color-grid: #222a1e;
+  --color-ink: #eef3e4;
+  --color-muted: #a5b192;
+  --color-accent: #c6f432;
+  --color-accent-ink: #0f1700;
+  --color-accent-weak: #232f0b;
+  --color-accent-mark: #c6f432;
+  --color-accent-text: #c6f432;
+  --color-series-1: #c6f432;
 }
 
+/* Paper Topology */
 [data-dash-view="topology"] {
-  --color-accent: #1f5fa8;
+  --color-canvas: #eaeff5;
+  --color-surface: #ffffff;
+  --color-sunken: #e2e9f1;
+  --color-line: #d3dde9;
+  --color-line-strong: #7385a3;
+  --color-grid: #e0e8f1;
+  --color-ink: #0f1b2d;
+  --color-muted: #4f6079;
+  --color-accent: #2b59ff;
   --color-accent-ink: #ffffff;
-  --color-accent-weak: #d7e3f2;
-  --color-series-1: #1f5fa8;
+  --color-accent-weak: #dbe4ff;
+  --color-accent-mark: #2b59ff;
+  --color-accent-text: #1f46d6;
+  --color-series-1: #2b59ff;
 }
 [data-theme="dark"] [data-dash-view="topology"] {
-  --color-accent: #5aa6ff;
-  --color-accent-ink: #071423;
-  --color-accent-weak: #16222f;
-  --color-series-1: #5aa6ff;
+  --color-canvas: #0b1120;
+  --color-surface: #182136;
+  --color-sunken: #080d19;
+  --color-line: #26314b;
+  --color-line-strong: #7a89aa;
+  --color-grid: #1f2940;
+  --color-ink: #e8eefc;
+  --color-muted: #98a6c4;
+  --color-accent: #6d8dff;
+  --color-accent-ink: #06102e;
+  --color-accent-weak: #1c2a52;
+  --color-accent-mark: #6d8dff;
+  --color-accent-text: #6d8dff;
+  --color-series-1: #6d8dff;
 }
 
+/* Prism Board */
 [data-dash-view="board"] {
-  --color-accent: #6b3fc9;
+  --color-canvas: #f1edff;
+  --color-surface: #ffffff;
+  --color-sunken: #e9e3fb;
+  --color-line: #ddd5f5;
+  --color-line-strong: #8478b0;
+  --color-grid: #e8e1f9;
+  --color-ink: #1b1535;
+  --color-muted: #5f5585;
+  --color-accent: #7a4dff;
   --color-accent-ink: #ffffff;
-  --color-accent-weak: #e6dcf7;
-  --color-series-1: #6b3fc9;
+  --color-accent-weak: #e6dcff;
+  --color-accent-mark: #7a4dff;
+  --color-accent-text: #5f30e0;
+  --color-series-1: #7a4dff;
 }
 [data-theme="dark"] [data-dash-view="board"] {
-  --color-accent: #b79bff;
+  --color-canvas: #100d1f;
+  --color-surface: #221d3a;
+  --color-sunken: #0c0a18;
+  --color-line: #322b50;
+  --color-line-strong: #8a80b4;
+  --color-grid: #2a2444;
+  --color-ink: #efeaff;
+  --color-muted: #aaa0cf;
+  --color-accent: #a98bff;
   --color-accent-ink: #140b2b;
-  --color-accent-weak: #251a3a;
-  --color-series-1: #b79bff;
+  --color-accent-weak: #2d2350;
+  --color-accent-mark: #a98bff;
+  --color-accent-text: #a98bff;
+  --color-series-1: #a98bff;
 }

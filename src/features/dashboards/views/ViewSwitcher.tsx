@@ -34,8 +34,12 @@ export function ViewSwitcher() {
           key={view}
           type="button"
           aria-pressed={dashView === view}
+          aria-current={dashView === view ? "true" : undefined}
+          // Scopes this view's own accent colour (viewPalettes.css) to its nav
+          // entry, so the selected marker matches the page it opens.
+          data-dash-view={view}
           onClick={() => setDashView(view)}
-          className={dashView === view ? "nav-link nav-link-active dash-view-link" : "nav-link dash-view-link"}
+          className={dashView === view ? "nav-link nav-link-active dash-view-link dash-view-link-active" : "nav-link dash-view-link"}
         >
           <Icon name={VIEW_ICONS[view]} />
           {DASH_VIEW_LABELS[view]}

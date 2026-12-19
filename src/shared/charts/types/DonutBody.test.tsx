@@ -35,4 +35,13 @@ describe('DonutBody', () => {
     const { container } = render(<DonutBody rows={[]} />)
     expect(container).toBeEmptyDOMElement()
   })
+
+  // Regression: the ring was capped at 160px wide, so an expanded panel showed a
+  // small ring floating in empty space. It now scales to the room it is given.
+  it('has no fixed pixel cap on the ring, so it can scale up with its panel', () => {
+    render(<DonutBody rows={[makeSnapshotRow({ deviceId: 'a', health: 'live', stale: false })]} />)
+    const ring = screen.getByRole('img')
+    expect(ring.getAttribute('class')).not.toMatch(/max-w-\[/)
+    expect(ring).toHaveClass('h-full', 'w-full')
+  })
 })

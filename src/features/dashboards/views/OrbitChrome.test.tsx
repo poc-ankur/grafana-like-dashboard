@@ -151,4 +151,78 @@ describe("OrbitChrome", () => {
     render(<OrbitChrome />);
     expect(screen.getByRole("button", { name: "View devices" })).toBeInTheDocument();
   });
+
+  // Regression: node labels once ran under the headline and the Investigate /
+  // Share buttons. Labels are centred above their dot and 180 wide, so every
+  // slot must keep its whole label clear of the left text column (~330 units at a typical width)
+  // and inside the dial.
+  it("keeps every orbit node's label clear of the left text column", () => {
+    const now = Date.now();
+    const titles = ["A", "B", "C", "D", "E", "F"];
+    const panels = titles.map((title, i) => {
+      const panel = makePanel({ title, viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
+      return {
+        ...panel,
+        options: { ...panel.options, thresholds: [{ value: 60, level: "crit" as const }], useCatalogThresholds: true },
+        layouts: { ...panel.layouts, orbit: { x: 0, y: i * 7, w: 6, h: 7 } },
+      };
+    });
+    useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels } }));
+    setResponder(
+      {
+        device_shadow: okOutcome({}),
+        battery: okOutcome({
+          series: [
+            { key: "all", label: "avg", points: [[now - 60_000, 50], [now, 72]], lastAt: now, stale: false, deviceCount: 10, staleCount: 0 },
+          ],
+        }),
+      },
+      okOutcome({}),
+    );
+    const { container } = render(<OrbitChrome />);
+    return waitFor(() => {
+      const groups = Array.from(container.querySelectorAll("svg g[transform^='translate']"));
+      expect(groups.length).toBe(6);
+      for (const g of groups) {
+        const [x] = /translate\(([\d.]+), ([\d.]+)\)/.exec(g.getAttribute("transform")!)!.slice(1).map(Number);
+        const label = g.querySelector("foreignObject")!;
+        const left = x! + Number(label.getAttribute("x"));
+        const right = left + Number(label.getAttribute("width"));
+        expect(left).toBeGreaterThanOrEqual(330);
+        expect(right).toBeLessThanOrEqual(1000);
+      }
+    });
+  });
+
+  it("colours Breaches red for a critical breach and green when everything is clear — and leaves SOC neutral", async () => {
+    const panel = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
+    const breaching = {
+      ...panel,
+      options: { ...panel.options, thresholds: [{ value: 60, level: "crit" as const }], useCatalogThresholds: true },
+      layouts: { ...panel.layouts, orbit: { x: 0, y: 0, w: 6, h: 7 } },
+    };
+    useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [breaching] } }));
+    const now = Date.now();
+    const at = (v: number) => ({
+      key: "all", label: "avg", points: [[now - 60_000, v], [now, v]] as [number, number][], lastAt: now, stale: false, deviceCount: 10, staleCount: 0,
+    });
+    setResponder({ device_shadow: okOutcome({}), battery: okOutcome({ series: [at(72)] }) }, okOutcome({}));
+    const { unmount } = render(<OrbitChrome />);
+    const value = (label: string) => screen.getByText(label).parentElement!.querySelector("span.font-mono") as HTMLElement;
+    await waitFor(() => expect(value("Breaches").style.color).toBe("var(--color-crit-ink)"));
+    expect(value("Avg SOC").style.color).toBe("var(--color-ink)");
+    unmount();
+
+    setResponder({ device_shadow: okOutcome({}), battery: okOutcome({ series: [at(40)] }) }, okOutcome({}));
+    render(<OrbitChrome />);
+    await waitFor(() => expect(value("Breaches").style.color).toBe("var(--color-ok-ink)"));
+  });
+
+  it("colours the reporting arc by the shared rule: amber at 95%, not the brand colour", () => {
+    // 1200 devices, 59 silent -> 95.1% reporting: below the 99.5% target, above 90%.
+    setResponder({}, okOutcome({}));
+    const { container } = render(<OrbitChrome />);
+    const strokes = Array.from(container.querySelectorAll("svg path")).map((p) => p.getAttribute("stroke"));
+    expect(strokes).toContain("var(--color-warn)");
+  });
 });

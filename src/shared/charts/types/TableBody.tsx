@@ -15,7 +15,7 @@ export function TableBody({
   const sorted = [...rows].sort((a, b) => Number(b.stale) - Number(a.stale) || a.lastAt - b.lastAt).slice(0, 60);
 
   return (
-    <div className="-mx-1 overflow-auto">
+    <div className="-mx-1 h-full overflow-auto">
       <table className="w-full border-collapse text-[12px]">
         <caption className="sr-only">Devices with their latest reading and age</caption>
         <thead>
@@ -35,7 +35,7 @@ export function TableBody({
                   <button
                     type="button"
                     onClick={() => onPickDevice(row.deviceId)}
-                    className="font-mono text-[12px] text-accent underline-offset-2 hover:underline"
+                    className="font-mono text-[12px] text-accent-text underline-offset-2 hover:underline"
                     title="Open this device in device scope"
                   >
                     {row.deviceId}

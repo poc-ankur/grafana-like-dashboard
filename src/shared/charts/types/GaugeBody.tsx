@@ -45,7 +45,8 @@ export function GaugeBody({
 
   return (
     <div className="flex h-full flex-col items-center justify-center">
-      <svg viewBox="0 0 100 70" className="w-full max-w-[180px]" role="img" aria-label={`${latest.value.toFixed(decimals)} ${unit ?? ""}`}>
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+      <svg viewBox="0 0 100 70" className="h-full w-full" role="img" aria-label={`${latest.value.toFixed(decimals)} ${unit ?? ""}`}>
         <path d={arc(0, 1)} fill="none" stroke="var(--color-grid)" strokeWidth="8" strokeLinecap="round" />
         {thresholds.map((t) => {
           const f = Math.min(Math.max((t.value - min) / span, 0), 1);
@@ -68,11 +69,12 @@ export function GaugeBody({
           strokeLinecap="round"
         />
       </svg>
-      <div className="-mt-3 font-mono text-[22px] font-medium tabular-nums" style={{ color: latest.stale ? "var(--color-stale)" : LEVEL_COLOR[level] }}>
+      </div>
+      <div className="-mt-3 shrink-0 font-mono text-[22px] @min-[320px]:text-[32px] font-medium tabular-nums" style={{ color: latest.stale ? "var(--color-stale)" : LEVEL_COLOR[level] }}>
         {latest.value.toFixed(decimals)}
         {unit && <span className="ml-0.5 text-[12px] text-muted">{unit}</span>}
       </div>
-      <div className="mt-0.5 font-mono text-[12px] text-muted">
+      <div className="mt-0.5 shrink-0 font-mono text-[12px] text-muted">
         {min}–{max}
       </div>
       {window && (

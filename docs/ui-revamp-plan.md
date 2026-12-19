@@ -396,3 +396,42 @@ arrangement, and its own chrome built to its reference image.
 - **Known gaps:** no event/log/trace streams yet (Ledger's incidents list,
   Topology's log table, Board's trace waterfall); Topology's log panel is a
   severity stripe, not a table.
+
+### 11.1 Red / amber / green — where it applies
+
+Colour is a verdict, so it is only used where the data carries one.
+- **Reporting share** (dial arc, Orbit's Silent devices, Ledger's Reporting, every
+  panel's "N not reporting" footer): green at the 99.5% target, amber 90–99.5%,
+  red below 90% — one rule, `reportingLevel`.
+- **Breaches** (Orbit, Ledger, chips): red if any tracked panel is critical,
+  amber if the worst is a warning, green when all are clear.
+- **Ledger health score** (ring, 80/60 cut-offs) and its bars: reporting, battery
+  health and thermal headroom are judged; **charge is deliberately neutral grey**.
+- **Topology KPIs**: judged only for fields with catalog limits (peak cell temp).
+- **Never judged**: SOC, speed, voltage, counts, "charging now" — a number with
+  no good or bad direction stays neutral ink.
+
+### 11.2 Expanded panels — charts scale, they do not float
+
+The expanded view (PanelModal) exposed charts that were drawn at a fixed small
+size. Rules now: a chart takes the space its panel gives it and keeps its own
+proportions. Donut, gauge and radar scale (square/meet viewBoxes, no pixel caps);
+scatter charts draw to the measured aspect ratio (`useElementSize`) so a dot is
+round at any panel shape; strip charts (state timeline, uptime) grow with the
+height (`stripThickness`); the table scrolls inside the panel; the funnel and
+bar rows thicken. Charts that were already rectangles-by-design (heatmap,
+treemap, box plot, bridge, histogram, line) were left as they are.
+
+## 12. Colour pass — vivid, per-variant, still contrast-checked
+
+The earlier palette was dull because one accent value did three jobs (button
+fill, thin mark, text) and so had to be dark enough for text. It is now three:
+`--color-accent` (vivid fill, with `--color-accent-ink` on it), `--color-accent-mark`
+(thin marks: focus ring, selected border, strokes, dots; >= 3:1) and
+`--color-accent-text` (text/links; >= 4.5:1). Each Dashboards view carries a full
+palette in \`viewPalettes.css\` (canvas tint, neutrals, accent trio) — Orbit warm
+peach + orange, Ledger cool grey-green + lime, Topology blue-grey + royal blue,
+Board lavender + violet — in light and dark. The base set got emerald/amber/red
+status colours (with text-safe \`-ink\` variants, including a new \`--color-ok-ink\`)
+and cyan/pink/amber for chart series 2–4. contrast.test.ts now checks every text
+and mark pair on the canvas, surface and sunken card for each view in each theme.

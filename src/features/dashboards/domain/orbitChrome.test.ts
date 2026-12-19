@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PanelStats } from "../../../shared/analytics/stats";
 import type { Freshness } from "../../../shared/query/types";
-import { countBreaching, pickWorstSignal, reportingBudget, signalLevel, summarizeOrbit, type OrbitSignal } from "./orbitChrome";
+import { breachLevel, countBreaching, pickWorstSignal, reportingBudget, reportingLevel, signalLevel, summarizeOrbit, type OrbitSignal } from "./orbitChrome";
 
 function stats(partial: Partial<PanelStats>): PanelStats {
   return {
@@ -124,5 +124,27 @@ describe("reportingBudget", () => {
     const budget = reportingBudget(freshness);
     expect(budget.reportingPct).toBe(100);
     expect(budget.withinTarget).toBe(true);
+  });
+});
+
+describe("reportingLevel", () => {
+  it("is green only at the target, amber in the nineties, red below 90%", () => {
+    expect(reportingLevel(99.5)).toBe("ok");
+    expect(reportingLevel(100)).toBe("ok");
+    expect(reportingLevel(99.4)).toBe("warn");
+    expect(reportingLevel(90)).toBe("warn");
+    expect(reportingLevel(89.9)).toBe("crit");
+  });
+});
+
+describe("breachLevel", () => {
+  const crit = signal({ panelId: "c", stats: stats({ breaches: [{ key: "k", level: "crit", threshold: 60, firstAt: 0, peak: 70 }] }) });
+  const warn = signal({ panelId: "w", stats: stats({ breaches: [{ key: "k", level: "warn", threshold: 50, firstAt: 0, peak: 55 }] }) });
+  const clean = signal({ panelId: "o", stats: stats({}) });
+
+  it("is red if any panel is critical, amber if the worst is a warning, green only when all are clear", () => {
+    expect(breachLevel([clean, warn, crit])).toBe("crit");
+    expect(breachLevel([clean, warn])).toBe("warn");
+    expect(breachLevel([clean, clean])).toBe("ok");
   });
 });

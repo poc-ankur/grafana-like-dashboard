@@ -39,4 +39,12 @@ describe('GaugeBody', () => {
     const { container } = render(<GaugeBody series={series} decimals={1} thresholds={[]} min={0} max={100} />)
     expect(container.querySelector('dl')).toBeNull()
   })
+
+  it('has no fixed pixel cap on the dial, so it scales up with an expanded panel', () => {
+    const series = [makeSeries({ points: [[0, 50]] })]
+    const { container } = render(<GaugeBody series={series} decimals={1} thresholds={[]} min={0} max={100} />)
+    const dial = container.querySelector('svg')!
+    expect(dial.getAttribute('class')).not.toMatch(/max-w-\[/)
+    expect(dial).toHaveClass('h-full', 'w-full')
+  })
 })

@@ -10,10 +10,13 @@
 
 import type { ChartProps } from "./shared";
 import { clockHM } from "../../time";
+import { stripThickness, useElementSize } from "../useElementSize";
 
 const CELLS = 24;
 
 export function UptimeStripBody({ series }: Pick<ChartProps, "series">) {
+  const { ref, width, height } = useElementSize<HTMLDivElement>();
+  const thickness = stripThickness(width, height, 48, 220);
   const points = series.flatMap((s) => s.points);
   if (points.length === 0) return null;
 
@@ -30,13 +33,15 @@ export function UptimeStripBody({ series }: Pick<ChartProps, "series">) {
   const presentCount = present.filter(Boolean).length;
 
   return (
-    <div className="flex h-full flex-col justify-center @container">
+    <div ref={ref} className="flex h-full flex-col justify-center @container">
       <div role="img" aria-label={`${presentCount} of ${CELLS} periods had at least one reading`} className="flex gap-[3px]">
         {present.map((ok, i) => (
           <span
             key={i}
-            className="aspect-square flex-1 rounded-[2px]"
-            style={{ background: ok ? "var(--color-ok)" : "var(--color-crit)" }}
+            // Square in a small tile; once the panel is large, as tall as it is
+            // given, so a one-row strip does not sit in empty space.
+            className={"flex-1 rounded-[2px]" + (thickness ? "" : " aspect-square")}
+            style={{ background: ok ? "var(--color-ok)" : "var(--color-crit)", height: thickness }}
             title={ok ? "Reported" : "No readings this period"}
           />
         ))}

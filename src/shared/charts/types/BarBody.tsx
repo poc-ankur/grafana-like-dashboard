@@ -13,13 +13,13 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
   const max = Math.max(...bars.map((b) => b.value), ...thresholds.map((t) => t.value)) * 1.08;
 
   return (
-    <ul className="flex flex-col gap-2.5">
+    <ul className="flex h-full flex-col justify-center gap-2.5 @container @min-[480px]:gap-4">
       {bars.map((bar, i) => {
         const level = thresholdLevel(bar.value, thresholds);
         return (
           <li key={bar.key} className="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-2.5">
             <span className="truncate text-[12px] text-muted">{bar.label}</span>
-            <span className="relative h-5 rounded-[3px] bg-grid">
+            <span className="relative h-5 rounded-[3px] bg-grid @min-[480px]:h-8">
               <span
                 className="absolute inset-y-0 left-0 rounded-[3px]"
                 style={{

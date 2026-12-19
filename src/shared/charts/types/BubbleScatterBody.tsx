@@ -11,8 +11,11 @@ import type { ChartProps } from "./shared";
 import { getField } from "../../catalog/streams";
 import { formatValue } from "../../time";
 import { HEALTH_COLOR } from "./helpers";
+import { unitsHigh, useElementSize } from "../useElementSize";
 
 export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }: Pick<ChartProps, "rows" | "stream" | "field" | "extraFields" | "decimals">) {
+  const { ref, width, height } = useElementSize<HTMLDivElement>();
+  const H = unitsHigh(width, height);
   const yKey = extraFields[0];
   if (!yKey) {
     return <p className="p-2 text-[12px] leading-relaxed text-muted">Pick a second field, in the panel editor, to compare against.</p>;
@@ -35,14 +38,16 @@ export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }
   const ySpan = yMax - yMin || 1;
 
   const toX = (x: number) => 4 + ((x - xMin) / xSpan) * 92;
-  const toY = (y: number) => 58 - ((y - yMin) / ySpan) * 54;
+  const toY = (y: number) => H - 6 - ((y - yMin) / ySpan) * (H - 10);
 
   return (
     <div className="flex h-full flex-col @container">
+      {/* The drawing area is sized to the box it is measured in, so a point is
+          round at any panel shape (preserveAspectRatio="none" made ellipses). */}
+      <div ref={ref} className="min-h-[110px] flex-1">
       <svg
-        viewBox="0 0 100 64"
-        preserveAspectRatio="none"
-        className="h-full min-h-[110px] w-full"
+        viewBox={`0 0 100 ${H}`}
+        className="h-full w-full"
         role="img"
         aria-label={`${points.length} devices, ${xField?.label ?? field} against ${yField?.label ?? yKey}`}
       >
@@ -54,6 +59,7 @@ export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }
           </circle>
         ))}
       </svg>
+      </div>
       <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-muted">
         <span>{xField?.label ?? field} →</span>
         <span>↑ {yField?.label ?? yKey}</span>

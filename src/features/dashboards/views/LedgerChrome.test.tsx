@@ -130,6 +130,11 @@ describe("LedgerChrome", () => {
     render(<LedgerChrome />);
     expect(screen.getByRole("heading", { name: "Fleet health" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Fleet health 56 of 100" })).toBeInTheDocument();
+    // 56 is below 60, so the ring is red — while Charge, which is not a verdict, stays neutral grey, never a lookalike of green.
+    const ring = screen.getByRole("img", { name: "Fleet health 56 of 100" });
+    expect(Array.from(ring.querySelectorAll("circle")).map((c) => c.getAttribute("stroke"))).toContain("var(--color-crit)");
+    const charge = screen.getByText("Charge").parentElement!.querySelector("span[aria-hidden] > span") as HTMLElement;
+    expect(charge.style.background).toBe("var(--color-muted)");
     expect(screen.getByText("Thermal headroom")).toBeInTheDocument();
   });
 

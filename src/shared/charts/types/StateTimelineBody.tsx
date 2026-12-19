@@ -1,10 +1,13 @@
 /** State timeline — an enum field's value over time, collapsed into bands. */
 
 import type { ChartProps } from "./shared";
-import { ago } from "../../time";
+import { ago, clockHM } from "../../time";
 import { getField } from "../../catalog/streams";
+import { stripThickness, useElementSize } from "../useElementSize";
 
 export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "series" | "stream" | "field">) {
+  const { ref, width, height } = useElementSize<HTMLDivElement>();
+  const thickness = stripThickness(width, height, 64, 240);
   const spec = getField(stream, field);
   const values = spec?.values ?? [];
   const points = series[0]?.points ?? [];
@@ -43,8 +46,8 @@ export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "s
   };
 
   return (
-    <div>
-      <div className="flex h-5 w-full gap-px overflow-hidden rounded-[4px]" role="img" aria-label={`${field} over time`}>
+    <div ref={ref} className="flex h-full flex-col justify-center @container">
+      <div className="flex h-5 w-full gap-px overflow-hidden rounded-[4px]" style={thickness ? { height: thickness } : undefined} role="img" aria-label={`${field} over time`}>
         {bands.map((band, i) => (
           <span
             key={`${band.from}-${i}`}
@@ -52,6 +55,11 @@ export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "s
             style={{ width: `${Math.max(((band.to - band.from) / span) * 100, 0.4)}%`, background: colorFor(band.state) }}
           />
         ))}
+      </div>
+      {/* Only worth the row where the band is wide enough to read a time against. */}
+      <div className="mt-1.5 hidden justify-between font-mono text-[11px] text-muted @min-[480px]:flex">
+        <span>{clockHM(from)}</span>
+        <span>{clockHM(to)}</span>
       </div>
       <ul className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-muted">
         {values.map((name, state) => (

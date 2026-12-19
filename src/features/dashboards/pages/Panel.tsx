@@ -6,11 +6,12 @@
  * so the six states and the freshness badge are implemented once.
  */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PanelShell } from "./PanelShell";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { useQuery } from "../../../shared/query/useQuery";
-import type { QueryRequest } from "../../../shared/query/types";
+import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
+import type { QueryRequest, QueryResult } from "../../../shared/query/types";
 import { getField } from "../../../shared/catalog/streams";
 import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
 import { RANGES, resolveRange } from "../../../shared/time";
@@ -25,9 +26,15 @@ interface PanelProps {
   fill?: boolean;
   /** Drag handle and panel menu, supplied by the grid. */
   actions?: ReactNode;
+  /** Reports each result, so a host (the expanded view) can describe it. */
+  onResult?: (result: QueryResult) => void;
+  /** The expanded view is what the user is looking at right now, so its
+   *  queries go ahead of the page's other panels. */
+  urgent?: boolean;
 }
 
-export function Panel({ spec, fill = false, actions }: PanelProps) {
+export function Panel({ spec, fill = false, actions, onResult, urgent = false }: PanelProps) {
+  const queryOptions = urgent ? HIGH_PRIORITY : undefined;
   const fleetId = useScope((s) => s.fleetId);
   const deviceId = useScope((s) => s.deviceId);
   const region = useScope((s) => s.region);
@@ -85,7 +92,10 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
     forcedFault,
   ]);
 
-  const { result, refreshing } = useQuery(request, [request]);
+  const { result, refreshing } = useQuery(request, [request], queryOptions);
+  useEffect(() => {
+    onResult?.(result);
+  }, [result, onResult]);
 
   // Range bars' min/max band is two extra queries, same window, forced to
   // "min" and "max" — the Worker already computes both internally per bucket
@@ -105,8 +115,8 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
     () => (bandRequest ? { ...bandRequest, aggregation: "max" } : null),
     [bandRequest],
   );
-  const { result: bandMinResult } = useQuery(bandMinRequest, [bandMinRequest]);
-  const { result: bandMaxResult } = useQuery(bandMaxRequest, [bandMaxRequest]);
+  const { result: bandMinResult } = useQuery(bandMinRequest, [bandMinRequest], queryOptions);
+  const { result: bandMaxResult } = useQuery(bandMaxRequest, [bandMaxRequest], queryOptions);
 
   // Energy bridge and radar both compare this window to the one immediately
   // before it, same span — one extra query, only for these two, shifted back
@@ -117,7 +127,7 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
     const span = request.to - request.from;
     return { ...request, from: request.from - span, to: request.from };
   }, [spec.viz, request]);
-  const { result: previousResult } = useQuery(previousRequest, [previousRequest]);
+  const { result: previousResult } = useQuery(previousRequest, [previousRequest], queryOptions);
 
   const widen = () => {
     const i = RANGES.findIndex((r) => r.key === range);

@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DndContext, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { Panel } from "./Panel";
+import { PanelModal } from "./PanelModal";
 import { useDashboard } from "../data/dashboardsStore";
 import { useUi } from "../../../app/uiStore";
 import {
@@ -51,7 +52,7 @@ function DragHandle({ id }: { id: string }) {
       type="button"
       aria-label="Drag to move panel"
       title="Drag to move · or focus the panel and press Space"
-      className="cursor-grab touch-none rounded p-1 text-muted hover:text-ink active:cursor-grabbing"
+      className="cursor-grab touch-none rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90 active:cursor-grabbing"
     >
       <Icon name="drag" className="text-[12px]" />
     </button>
@@ -71,6 +72,7 @@ interface FrameProps {
   onRemove: () => void;
   onDuplicate: () => void;
   onHide: () => void;
+  onExpand: (opener: HTMLElement) => void;
 }
 
 function Frame({
@@ -86,6 +88,7 @@ function Frame({
   onRemove,
   onDuplicate,
   onHide,
+  onExpand,
 }: FrameProps) {
   const geometry = boxStyle(box, width, columns);
 
@@ -98,18 +101,31 @@ function Frame({
       onKeyDown={onKey}
       className={
         "group outline-none" +
-        (lifted ? " ring-2 ring-accent ring-offset-2 ring-offset-canvas rounded-[var(--radius-panel)]" : "")
+        (lifted ? " ring-2 ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-panel)]" : "")
       }
     >
       <Panel
         spec={spec}
         fill
         actions={
-          <div className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-full bg-surface/95 px-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-            <button type="button" onClick={onEdit} aria-label={`Edit ${spec.title}`} className="rounded p-1 text-muted hover:text-ink">
+          // One strip, one row, aligned to the header's own line (the panel's
+          // padding on top and right): the editing icons fade in on hover and
+          // focus, while Expand — the last icon — is always there. Same size and
+          // spacing for every icon, so they read as one set.
+          <div className="absolute top-[var(--spacing-panel)] right-[var(--spacing-panel)] z-10 flex items-center gap-0.5 rounded-full px-0.5 transition-colors duration-150 group-has-[:focus-visible]:bg-surface group-hover:bg-surface">
+          {/* A compact tile (two columns wide) cannot fit six icons beside its title,
+              so its editing icons drop to a row just under Expand instead of
+              covering the title. */}
+          <div
+            className={
+              "flex translate-x-1.5 items-center gap-0.5 opacity-0 transition duration-150 ease-out group-has-[:focus-visible]:translate-x-0 group-has-[:focus-visible]:opacity-100 group-hover:translate-x-0 group-hover:opacity-100" +
+              (box.w <= 2 ? " absolute top-full right-0 mt-1 rounded-full bg-surface px-1 shadow-[0_1px_4px_rgba(0,0,0,0.2)]" : "")
+            }
+          >
+            <button type="button" onClick={onEdit} aria-label={`Edit ${spec.title}`} className="rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90">
               <Icon name="edit" className="text-[12px]" />
             </button>
-            <button type="button" onClick={onDuplicate} aria-label={`Duplicate ${spec.title}`} className="rounded p-1 text-muted hover:text-ink">
+            <button type="button" onClick={onDuplicate} aria-label={`Duplicate ${spec.title}`} className="rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90">
               <Icon name="duplicate" className="text-[12px]" />
             </button>
             <button
@@ -117,14 +133,25 @@ function Frame({
               onClick={onHide}
               aria-label={`Remove ${spec.title} from this view`}
               title="Removes it from this view only — the panel itself isn't deleted, and you can bring it back from the panel below this grid"
-              className="rounded p-1 text-muted hover:text-ink"
+              className="rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90"
             >
               <Icon name="close" className="text-[12px]" />
             </button>
-            <button type="button" onClick={onRemove} aria-label={`Delete ${spec.title}`} className="rounded p-1 text-muted hover:text-crit-ink">
+            <button type="button" onClick={onRemove} aria-label={`Delete ${spec.title}`} className="rounded p-1 text-muted transition duration-150 hover:bg-crit/10 hover:text-crit-ink active:scale-90">
               <Icon name="delete" className="text-[12px]" />
             </button>
             {interactive && <DragHandle id={spec.id} />}
+          </div>
+            <button
+              type="button"
+              onClick={(event) => onExpand(event.currentTarget)}
+              aria-label={`Expand ${spec.title}`}
+              title="Expand"
+              className="group/expand rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90"
+            >
+              {/* The glyph itself grows a touch on hover — the one icon that is always on show. */}
+              <Icon name="expand" className="inline-block text-[12px] transition-transform duration-150 group-hover/expand:scale-125" />
+            </button>
           </div>
         }
       />
@@ -134,7 +161,7 @@ function Frame({
           onPointerDown={onResizeStart}
           role="presentation"
           title="Drag to resize · or press Shift with the arrow keys"
-          className="absolute right-0.5 bottom-0.5 h-4 w-4 cursor-se-resize touch-none opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+          className="absolute right-0.5 bottom-0.5 h-4 w-4 cursor-se-resize touch-none opacity-0 transition-opacity duration-150 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
         >
           <Icon name="resize" className="rotate-90 text-[10px] text-muted" />
         </span>
@@ -163,6 +190,8 @@ export function PanelGrid({ view }: { view: DashView }) {
   const [width, setWidth] = useState(1200);
   const [liftedId, setLiftedId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // The expanded panel, and the button that opened it (focus returns there).
+  const [expanded, setExpanded] = useState<{ id: string; opener: HTMLElement } | null>(null);
   const resizing = useRef<{ id: string; startX: number; startY: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -173,6 +202,9 @@ export function PanelGrid({ view }: { view: DashView }) {
     setWidth(host.clientWidth);
     return () => observer.disconnect();
   }, []);
+
+  // A panel deleted from elsewhere while expanded simply closes the view.
+  const expandedSpec = expanded ? panels.find((p) => p.id === expanded.id) : undefined;
 
   const narrow = width > 0 && width < NARROW;
   const columns = narrow ? 4 : columnsForView(view);
@@ -371,6 +403,7 @@ export function PanelGrid({ view }: { view: DashView }) {
                 onRemove={() => removePanel(spec.id)}
                 onDuplicate={() => duplicatePanel(spec.id)}
                 onHide={() => hideFromView(spec.id, view)}
+                onExpand={(opener) => setExpanded({ id: spec.id, opener })}
               />
             );
           })}
@@ -382,6 +415,8 @@ export function PanelGrid({ view }: { view: DashView }) {
           Narrow screen: panels are stacked in reading order and the saved layout is left untouched.
         </p>
       )}
+
+      {expandedSpec && <PanelModal spec={expandedSpec} opener={expanded!.opener} onClose={() => setExpanded(null)} />}
     </>
   );
 }

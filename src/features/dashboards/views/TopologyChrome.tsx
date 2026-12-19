@@ -56,7 +56,7 @@ function DetailsRail({ node, onViewDevices }: { node: TopologyNode; onViewDevice
   const level = nodeHealthLevel(node);
   const unhealthy = node.healthCounts.degraded + node.healthCounts.stale + node.healthCounts.dead;
   return (
-    <div className="w-full shrink-0 rounded-[var(--radius-panel)] border border-line bg-surface p-5 md:w-[300px]">
+    <div className="card-edge w-full shrink-0 rounded-[var(--radius-panel)] p-5 md:w-[300px]">
       <p className="text-[12px] text-muted">Selected · {DEPTH_LABELS[node.depth]}</p>
       <div className="mt-1 flex items-center justify-between gap-2">
         <h3 className="text-[22px] font-medium tracking-tight text-ink">{node.label}</h3>
@@ -153,7 +153,7 @@ function Graph({
                   key={n.id}
                   d={`M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`}
                   fill="none"
-                  stroke={hot ? "var(--color-accent)" : "var(--color-line-strong)"}
+                  stroke={hot ? "var(--color-accent-mark)" : "var(--color-line-strong)"}
                   strokeWidth={hot ? 2 : 1.25}
                   vectorEffect="non-scaling-stroke"
                 />
@@ -171,7 +171,7 @@ function Graph({
               aria-pressed={selected}
               className={
                 "absolute flex min-w-[84px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[10px] border bg-surface px-2 py-1.5 text-left shadow-sm transition-colors hover:bg-sunken " +
-                (selected ? "border-accent ring-2 ring-accent/25" : "border-line")
+                (selected ? "border-accent-mark ring-2 ring-accent-mark/25" : "border-line")
               }
               style={{ left: `${cx(n.depth)}%`, top: `${cy(n.x)}%` }}
             >
@@ -235,7 +235,7 @@ export function TopologyChrome() {
     <section className="mb-6" aria-label="Fleet topology">
       <TopologyKpis />
       <div className="flex flex-col gap-4 md:flex-row">
-        <div className="min-w-0 flex-1 rounded-[var(--radius-panel)] border border-line bg-surface p-5">
+        <div className="card-edge min-w-0 flex-1 rounded-[var(--radius-panel)] p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[18px] font-medium text-ink">Fleet topology</h2>

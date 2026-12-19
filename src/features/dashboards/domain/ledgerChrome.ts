@@ -8,7 +8,7 @@
  * dwelling on.
  */
 
-import { countBreaching, pickWorstSignal, type OrbitSignal, type ReportingBudget } from "./orbitChrome";
+import { countBreaching, pickWorstSignal, reportingLevel, type Level, type OrbitSignal, type ReportingBudget } from "./orbitChrome";
 
 export interface LedgerSummary {
   headline: string;
@@ -88,4 +88,30 @@ export function fleetHealthScore(inputs: {
   const parts: HealthPart[] = candidates.flatMap(([key, label, v]) => (v === null ? [] : [{ key, label, pct: clampPct(v) }]));
   const score = parts.length === 0 ? null : Math.round(parts.reduce((sum, p) => sum + p.pct, 0) / parts.length);
   return { score, parts };
+}
+
+/** The composite score's colour: 80+ is healthy, 60–79 needs a look, below 60
+ *  is trouble. Judgement cut-offs, kept here so the ring and its caption agree. */
+export function scoreLevel(score: number): Level {
+  if (score >= 80) return "ok";
+  return score >= 60 ? "warn" : "crit";
+}
+
+/**
+ * Whether one component of the score is good or bad — or neither. Charge is
+ * deliberately `null`: a fleet at 50% charge is not unhealthy, so colouring it
+ * would assert something the data does not say. Reporting uses the shared
+ * reporting rule; state of health and thermal headroom are "higher is better".
+ */
+export function partLevel(key: HealthPart["key"], pct: number): Level | null {
+  switch (key) {
+    case "reporting":
+      return reportingLevel(pct);
+    case "battery":
+      return pct >= 90 ? "ok" : pct >= 80 ? "warn" : "crit";
+    case "thermal":
+      return pct >= 50 ? "ok" : pct >= 20 ? "warn" : "crit";
+    case "charge":
+      return null;
+  }
 }
