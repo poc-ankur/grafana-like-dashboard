@@ -2,6 +2,8 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
 import { BytebeamLogo } from '../shared/brand/BytebeamLogo'
 import { useAuth } from '../features/auth/data/authStore'
+import { Icon } from '../shared/ui/Icon'
+import { ViewSwitcher } from '../features/dashboards/views/ViewSwitcher'
 
 export function AppShell() {
   const user = useAuth((s) => s.user)
@@ -28,8 +30,10 @@ export function AppShell() {
             }
             to="/dashboards"
           >
+            <Icon name="dashboards" />
             Dashboards
           </NavLink>
+          <ViewSwitcher />
         </nav>
         <div className="sidebar-footer">
           {user && (
@@ -38,6 +42,7 @@ export function AppShell() {
             </span>
           )}
           <button type="button" className="sidebar-logout" onClick={onLogout}>
+            <Icon name="logout" />
             Log out
           </button>
         </div>

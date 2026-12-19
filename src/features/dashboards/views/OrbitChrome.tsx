@@ -1,0 +1,430 @@
+/**
+ * Orbit's chrome (docs/ui-revamp-plan.md P6, Variant A — Ember Orbit): a
+ * full-bleed hero (computed headline, a large radial dial with the fleet's
+ * threshold-bearing panels orbiting it, two stat triplets) and a root-cause
+ * card, all above the same editable panel grid every other view reads. None
+ * of this is a panel — there is nothing here to drag or delete, only to
+ * recompute, per the "fixed chrome vs editable panel" line §2 draws.
+ */
+
+import { useCallback, useMemo, useState } from "react";
+import { useDashboard } from "../data/dashboardsStore";
+import { useScope } from "../../scope/data/scopeStore";
+import { useUi } from "../../../app/uiStore";
+import { useQuery } from "../../../shared/query/useQuery";
+import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
+import { effectiveThresholds } from "../domain/panelSpec";
+import { formatValue, resolveRange } from "../../../shared/time";
+import type { QueryRequest } from "../../../shared/query/types";
+import { reportingBudget, signalLevel, summarizeOrbit, type OrbitSignal } from "../domain/orbitChrome";
+import type { ScopeContext } from "../domain/panelQuery";
+import { LEVEL_COLOR } from "../../../shared/charts/types/helpers";
+import { getStream } from "../../../shared/catalog/streams";
+import { OrbitSignalProbe } from "./OrbitSignalProbe";
+import { useFleetMean } from "./useFleetMean";
+import { Icon } from "../../../shared/ui/Icon";
+
+// A heartbeat stream every device carries, independent of which panels a
+// user happens to have in Orbit's grid — the dial stays present even on a
+// brand-new dashboard with nothing tracked yet.
+const HEARTBEAT_STREAM = "device_shadow";
+const HEARTBEAT_FIELD = "online";
+
+// Dial geometry, in SVG user units. Measured off the Ember Orbit mock
+// (centre at the hero's bottom edge, nodes on two rings at ~222 and ~278,
+// tick arc just outside) so the proportions match rather than merely rhyme.
+const DIAL_W = 1000;
+const DIAL_H = 440;
+const CENTER = { x: 500, y: 440 };
+const DISC_R = 104;
+const GAUGE_R = 90;
+const RINGS = [222, 278, 336];
+const GAUGE_START = 160;
+const GAUGE_SWEEP = 220;
+
+// Where signals sit. The worst one always takes the first slot (upper right,
+// like the mock's highlighted node); the rest fill outward from the top.
+interface Slot {
+  angle: number;
+  radius: number;
+}
+const WORST_SLOT: Slot = { angle: 298, radius: 278 };
+const OTHER_SLOTS: Slot[] = [
+  { angle: 260, radius: 222 },
+  { angle: 330, radius: 222 },
+  { angle: 200, radius: 222 },
+  { angle: 232, radius: 278 },
+  { angle: 346, radius: 278 },
+];
+
+function polar(cx: number, cy: number, r: number, angleDeg: number): { x: number; y: number } {
+  const a = (angleDeg * Math.PI) / 180;
+  return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+}
+
+/** One signal's own reading, formatted the same way its panel shows it —
+ *  "no reading yet" is honest, never a placeholder number. */
+function nodeReading(signal: OrbitSignal): string | null {
+  const primary = signal.stats.series[0];
+  if (!primary) return null;
+  return formatValue(primary.last, signal.unit, signal.decimals);
+}
+
+function OrbitDial({
+  pct,
+  withinTarget,
+  label,
+  rangeLabel,
+  signals,
+  worstId,
+}: {
+  pct: number;
+  withinTarget: boolean;
+  label: string;
+  rangeLabel: string;
+  signals: OrbitSignal[];
+  worstId: string | null;
+}) {
+  const frac = Math.min(Math.max(pct / 100, 0), 1);
+  const gaugeColor = withinTarget ? "var(--color-accent)" : pct >= 90 ? "var(--color-warn)" : "var(--color-crit)";
+  const gaugeArc = (fromFrac: number, toFrac: number) => {
+    const p1 = polar(CENTER.x, CENTER.y, GAUGE_R, GAUGE_START + GAUGE_SWEEP * fromFrac);
+    const p2 = polar(CENTER.x, CENTER.y, GAUGE_R, GAUGE_START + GAUGE_SWEEP * toFrac);
+    const large = (toFrac - fromFrac) * GAUGE_SWEEP > 180 ? 1 : 0;
+    return `M${p1.x},${p1.y} A${GAUGE_R},${GAUGE_R} 0 ${large} 1 ${p2.x},${p2.y}`;
+  };
+  const knob = polar(CENTER.x, CENTER.y, GAUGE_R, GAUGE_START + GAUGE_SWEEP * frac);
+
+  // Worst first, then everyone else in stable order; anything past the free
+  // slots is dropped rather than crowded in (the grid below still shows it).
+  const ordered = [
+    ...signals.filter((s) => s.panelId === worstId),
+    ...signals.filter((s) => s.panelId !== worstId),
+  ];
+  const placed = ordered.slice(0, OTHER_SLOTS.length + 1).map((signal, i) => {
+    const isWorst = signal.panelId === worstId;
+    const slot = isWorst ? WORST_SLOT : OTHER_SLOTS[(worstId ? i - 1 : i) % OTHER_SLOTS.length]!;
+    return { signal, isWorst, slot, ...polar(CENTER.x, CENTER.y, slot.radius, slot.angle) };
+  });
+  const worst = placed.find((p) => p.isWorst);
+
+  return (
+    <svg viewBox={`0 0 ${DIAL_W} ${DIAL_H}`} className="block h-auto w-full" role="img" aria-label={label}>
+      <defs>
+        <radialGradient id="orbit-glow" cx="50%" cy="100%" r="60%">
+          <stop offset="0%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0.16 }} />
+          <stop offset="70%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0.04 }} />
+          <stop offset="100%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0 }} />
+        </radialGradient>
+      </defs>
+
+      {/* Decorative backdrop — rings, spokes, tick arc. Never load-bearing data. */}
+      <g aria-hidden="true">
+        <circle cx={CENTER.x} cy={CENTER.y} r={RINGS[2]! + 10} fill="url(#orbit-glow)" />
+        {RINGS.map((r, i) => (
+          <circle
+            key={r}
+            cx={CENTER.x}
+            cy={CENTER.y}
+            r={r}
+            fill="none"
+            stroke="var(--color-line)"
+            strokeWidth="1"
+            strokeDasharray={i === 1 ? "2 6" : undefined}
+          />
+        ))}
+        {Array.from({ length: 61 }, (_, i) => {
+          const angle = 190 + (160 * i) / 60;
+          const major = i % 5 === 0;
+          const a = polar(CENTER.x, CENTER.y, RINGS[2]! + 22, angle);
+          const b = polar(CENTER.x, CENTER.y, RINGS[2]! + (major ? 38 : 31), angle);
+          return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-line-strong)" strokeWidth="1" />;
+        })}
+        {placed.map(({ signal, x, y }) => (
+          <line key={signal.panelId} x1={CENTER.x} y1={CENTER.y} x2={x} y2={y} stroke="var(--color-line)" strokeDasharray="2 5" />
+        ))}
+      </g>
+
+      {worst && (
+        <line
+          x1={polar(CENTER.x, CENTER.y, GAUGE_R + 8, worst.slot.angle).x}
+          y1={polar(CENTER.x, CENTER.y, GAUGE_R + 8, worst.slot.angle).y}
+          x2={worst.x}
+          y2={worst.y}
+          stroke={LEVEL_COLOR[signalLevel(worst.signal)]}
+          strokeWidth="1.5"
+        />
+      )}
+
+      {/* The white half-disc the number sits in. */}
+      <path d={`M${CENTER.x - DISC_R},${CENTER.y} A${DISC_R},${DISC_R} 0 0 1 ${CENTER.x + DISC_R},${CENTER.y} Z`} fill="var(--color-surface)" />
+      <path d={gaugeArc(0, 1)} fill="none" stroke="var(--color-sunken)" strokeWidth="16" strokeLinecap="round" />
+      <path d={gaugeArc(0, Math.max(frac, 0.004))} fill="none" stroke={gaugeColor} strokeWidth="16" strokeLinecap="round" />
+      <circle cx={knob.x} cy={knob.y} r="6" fill="var(--color-ink)" stroke="var(--color-surface)" strokeWidth="2" />
+      <text x={CENTER.x} y={CENTER.y - 44} textAnchor="middle" className="fill-ink font-medium" style={{ fontSize: 46 }}>
+        {pct.toFixed(1)}
+        <tspan className="fill-muted" style={{ fontSize: 20 }} dx="2">
+          %
+        </tspan>
+      </text>
+      <text x={CENTER.x} y={CENTER.y - 16} textAnchor="middle" className="fill-muted" style={{ fontSize: 13 }}>
+        devices reporting · {rangeLabel}
+      </text>
+
+      {placed.map(({ signal, isWorst, slot, x, y }) => {
+        const level = signalLevel(signal);
+        const reading = nodeReading(signal);
+        const left = slot.angle < 270;
+        const color = LEVEL_COLOR[level];
+        return (
+          <g key={signal.panelId} transform={`translate(${x}, ${y})`}>
+            {isWorst && <circle r="26" fill={color} opacity="0.14" />}
+            {isWorst && <circle r="18" fill="none" stroke={color} strokeOpacity="0.5" />}
+            <circle r="17" fill="var(--color-surface)" stroke="var(--color-line)" />
+            <circle r="5.5" fill={color} />
+            <foreignObject x={left ? -226 : 26} y={isWorst ? -58 : -22} width={200} height={46}>
+              <div
+                className={
+                  "flex w-fit max-w-full flex-col rounded-[10px] px-2.5 py-1 leading-tight " +
+                  (left ? "ml-auto items-end text-right " : "") +
+                  (isWorst ? "bg-ink text-canvas" : "border border-line bg-surface text-ink shadow-sm")
+                }
+                style={{ fontSize: 13 }}
+              >
+                <span className="max-w-full truncate font-medium">{signal.title}</span>
+                {reading && (
+                  <span className={"font-mono " + (isWorst ? "text-canvas/80" : "text-muted")} style={{ fontSize: 11 }}>
+                    {reading}
+                  </span>
+                )}
+              </div>
+            </foreignObject>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "accent" }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-[12px] text-muted">{label}</span>
+      <span className={"font-mono text-[22px] font-medium tabular-nums " + (tone === "accent" ? "text-accent" : "text-ink")}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+export function OrbitChrome() {
+  const panels = useDashboard((s) => s.dashboard.panels);
+  const fleetId = useScope((s) => s.fleetId);
+  const deviceId = useScope((s) => s.deviceId);
+  const region = useScope((s) => s.region);
+  const range = useScope((s) => s.range);
+  const tick = useScope((s) => s.tick);
+  const forcedFault = useUi((s) => s.forcedFault);
+
+  const ctx = useMemo<ScopeContext>(
+    () => ({ fleetId, deviceId, region, range, now: Date.now() }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fleetId, deviceId, region, range, tick],
+  );
+
+  const scopeWindow = useMemo(() => {
+    const { from, to } = resolveRange(range, ctx.now);
+    return { fleetId, deviceId: deviceId ?? undefined, region: region ?? undefined, from, to };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fleetId, deviceId, region, range, ctx.now, forcedFault]);
+
+  const heartbeatRequest = useMemo<QueryRequest>(
+    () => ({ mode: "snapshot", stream: HEARTBEAT_STREAM, fields: [HEARTBEAT_FIELD], aggregation: "last", seriesLimit: 1, ...scopeWindow }),
+    [scopeWindow],
+  );
+  const { result: heartbeat } = useQuery(heartbeatRequest, [heartbeatRequest], HIGH_PRIORITY);
+
+  const avgSoc = useFleetMean("battery", "soc_pct", scopeWindow);
+  const avgSoh = useFleetMean("battery", "soh_pct", scopeWindow);
+  // Charging now: devices whose latest vehicle mode is "charge", over the
+  // whole fleet in scope (not the table-sized default row cap).
+  const modeRequest = useMemo<QueryRequest>(
+    () => ({ mode: "snapshot", stream: "vehicle", fields: ["mode"], seriesLimit: 5000, ...scopeWindow }),
+    [scopeWindow],
+  );
+  const { result: modes } = useQuery(modeRequest, [modeRequest], HIGH_PRIORITY);
+  // Enum readings arrive as indices into the catalog's value list.
+  const chargeIndex = useMemo(() => {
+    const field = getStream("vehicle")?.fields.find((f) => f.key === "mode");
+    return field && field.kind === "enum" ? (field.values ?? []).indexOf("charge") : -1;
+  }, []);
+  const charging = modes.status === "ok" ? modes.rows.filter((r) => !r.stale && r.value === chargeIndex).length : null;
+
+  const orbitPanels = useMemo(() => panels.filter((p) => p.layouts.orbit !== null), [panels]);
+  const trackedPanels = useMemo(() => orbitPanels.filter((p) => effectiveThresholds(p).length > 0), [orbitPanels]);
+  const trackedIds = useMemo(() => new Set(trackedPanels.map((p) => p.id)), [trackedPanels]);
+
+  const [signals, setSignals] = useState<Record<string, OrbitSignal>>({});
+  const handleSignal = useCallback((panelId: string, signal: OrbitSignal) => {
+    setSignals((prev) => (prev[panelId] === signal ? prev : { ...prev, [panelId]: signal }));
+  }, []);
+
+  const liveSignals = useMemo(
+    () => Object.entries(signals).filter(([id]) => trackedIds.has(id)).map(([, s]) => s),
+    [signals, trackedIds],
+  );
+  const summary = summarizeOrbit(liveSignals);
+  const worstSignal = liveSignals.find((s) => s.panelId === summary.worstPanelId) ?? null;
+
+  const [copied, setCopied] = useState(false);
+  const share = useCallback(() => {
+    void navigator.clipboard.writeText(window.location.href).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    });
+  }, []);
+  const scrollToRootCause = useCallback(() => {
+    document.getElementById("orbit-root-cause")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
+  /** Panels carry no DOM id, but each section is labelled "<title>, row …". */
+  const scrollToPanel = useCallback((title: string) => {
+    const el = Array.from(document.querySelectorAll<HTMLElement>("[aria-label]")).find((n) =>
+      n.getAttribute("aria-label")?.startsWith(`${title}, row`),
+    );
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.focus({ preventScroll: true });
+  }, []);
+
+  const budget = heartbeat.status === "ok" ? reportingBudget(heartbeat.freshness) : null;
+  const fmt = (v: number | null, suffix: string, digits = 0) => (v === null ? "—" : `${v.toFixed(digits)}${suffix}`);
+  const pctText = (v: number | null) => fmt(v, "%", 0);
+
+  return (
+    <section className="relative mb-6" aria-label="Fleet overview">
+      {trackedPanels.map((spec) => (
+        <OrbitSignalProbe key={spec.id} spec={spec} ctx={ctx} onSignal={handleSignal} />
+      ))}
+
+      <div className="relative md:min-h-[470px]">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden justify-center md:flex">
+          <div className="w-full max-w-[1000px]">
+            {budget ? (
+              <OrbitDial
+                pct={budget.reportingPct}
+                withinTarget={budget.withinTarget}
+                label={`${budget.reportingPct.toFixed(1)} percent of devices reporting`}
+                rangeLabel={range}
+                signals={liveSignals}
+                worstId={summary.worstPanelId}
+              />
+            ) : (
+              <p className="pointer-events-auto py-40 text-center text-[12px] text-muted">
+                {heartbeat.status === "loading"
+                  ? "Loading fleet health…"
+                  : heartbeat.status === "error"
+                    ? "Fleet health unavailable"
+                    : "No devices in scope"}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Left column: breadcrumb, headline, actions, the three KPIs. */}
+        <div className="relative z-10 flex flex-col md:absolute md:inset-y-0 md:left-0 md:w-[300px] md:justify-between">
+          <div>
+            <p className="font-mono text-[12px] text-muted">
+              {fleetId} / {deviceId ?? "all devices"} / {region ?? "all regions"}
+            </p>
+            <h2 className="mt-3 text-[36px] font-medium leading-[1.05] tracking-tight text-ink">{summary.headline}</h2>
+            <p className="mt-3 text-[13px] leading-relaxed text-muted">
+              {trackedPanels.length} of {orbitPanels.length} panel{orbitPanels.length === 1 ? "" : "s"} in this view define a
+              threshold to watch.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={scrollToRootCause}
+                className="min-h-[36px] rounded-full bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90"
+              >
+                Investigate <Icon name="arrowOut" className="ml-1 text-[11px]" />
+              </button>
+              <button
+                type="button"
+                onClick={share}
+                className="min-h-[36px] rounded-full border border-line-strong px-4 text-[13px] text-ink hover:bg-sunken"
+              >
+                <Icon name="share" className="mr-1.5 text-[12px]" />
+              {copied ? "Copied" : "Share"}
+              </button>
+            </div>
+          </div>
+          <div className="mt-6 flex gap-6">
+            <Stat label="Devices" value={budget ? String(budget.totalCount) : "—"} />
+            <Stat label="Reporting" value={budget ? String(budget.totalCount - budget.staleCount) : "—"} />
+            <Stat label="Panels watched" value={String(trackedPanels.length)} />
+          </div>
+        </div>
+
+        {/* Right column: two stat triplets, top and bottom, as in the mock. */}
+        <div className="relative z-10 mt-6 flex flex-col gap-6 md:absolute md:inset-y-0 md:right-0 md:mt-0 md:w-[300px] md:justify-between md:py-0">
+          <div className="flex justify-between gap-4 md:pt-14">
+            <Stat label="Reporting target" value="99.5%" />
+            <Stat label="Breaches" value={String(summary.breachingCount)} tone={summary.breachingCount > 0 ? "accent" : undefined} />
+            <Stat label="Silent devices" value={budget ? String(budget.staleCount) : "—"} tone={budget && budget.staleCount > 0 ? "accent" : undefined} />
+          </div>
+          <div className="flex justify-between gap-4">
+            <Stat label="Avg SOC" value={pctText(avgSoc)} />
+            <Stat label="Avg SOH" value={pctText(avgSoh)} />
+            <Stat label="Charging now" value={charging === null ? "—" : String(charging)} />
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="orbit-root-cause"
+        className="mt-5 rounded-[var(--radius-panel)] border border-line px-5 py-4"
+        style={{ background: "linear-gradient(135deg, var(--color-accent-weak), var(--color-surface) 70%)" }}
+      >
+        <p className="mb-1 flex items-center gap-2 text-[13px] font-medium text-ink">
+          <Icon name="sparkle" className="text-accent" />
+          Root cause
+          <span className="font-mono text-[11px] font-normal text-muted">
+            · analysed {liveSignals.length} signal{liveSignals.length === 1 ? "" : "s"}
+          </span>
+        </p>
+        <p className="text-[14px] leading-relaxed text-ink">{summary.rootCause ?? "Nothing above a threshold right now."}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[
+            `${summary.breachingCount} panel${summary.breachingCount === 1 ? "" : "s"} breaching`,
+            budget ? `${budget.staleCount} devices silent` : null,
+            worstSignal && nodeReading(worstSignal) ? `${worstSignal.title} ${nodeReading(worstSignal)}` : null,
+          ]
+            .filter((c): c is string => c !== null)
+            .map((chip) => (
+              <span key={chip} className="rounded-full border border-line bg-surface/70 px-2.5 py-1 font-mono text-[11px] text-ink">
+                {chip}
+              </span>
+            ))}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {worstSignal && (
+            <button
+              type="button"
+              onClick={() => scrollToPanel(worstSignal.title)}
+              className="min-h-[36px] rounded-full bg-ink px-4 text-[13px] font-medium text-canvas hover:opacity-90"
+            >
+              Open {worstSignal.title}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => scrollToPanel("Devices by last reading")}
+            className="min-h-[36px] rounded-full border border-line-strong px-4 text-[13px] text-ink hover:bg-sunken"
+          >
+            View devices
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

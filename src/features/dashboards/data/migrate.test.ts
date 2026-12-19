@@ -46,6 +46,24 @@ const v2 = {
   ],
 };
 
+/** A real v3 document: single `layout`, singular `query.field`, no
+ *  `extraFields` yet — exactly what SCHEMA_VERSION 3 wrote. */
+const v3 = {
+  id: "default",
+  name: "Fleet overview",
+  panels: [
+    {
+      id: "p3",
+      title: "Cell temperature",
+      viz: "gauge",
+      query: { stream: "battery", field: "cell_temp_max_c", scope: "inherit", aggregation: "max", groupBy: null },
+      options: { thresholds: [{ value: 55, level: "warn" }], decimals: 1, useCatalogThresholds: true },
+      layout: { x: 9, y: 0, w: 3, h: 6 },
+      meta: { createdBy: "seed", prompt: null, createdAt: 3 },
+    },
+  ],
+};
+
 describe("migrate", () => {
   it("turns v1 numeric thresholds into levelled ones", () => {
     const out = migrate(1, structuredClone(v1)) as typeof v1;
@@ -77,6 +95,38 @@ describe("migrate", () => {
   it("migrating from 1 straight through is the same as stopping at 2 and continuing from there", () => {
     const direct = migrate(1, structuredClone(v1));
     const staged = migrate(2, migrate(1, structuredClone(v1)));
+    expect(staged).toEqual(direct);
+  });
+
+  it("turns v3's single layout into all four views (ADR 0002), Board unchanged and the other three identical to it", () => {
+    const out = migrate(3, structuredClone(v3)) as {
+      panels: Array<{ layouts: Record<string, { x: number; y: number; w: number; h: number } | null>; layout?: unknown }>;
+    };
+    const panel = out.panels[0]!;
+    expect(panel.layout).toBeUndefined();
+    expect(panel.layouts.board).toEqual(v3.panels[0]!.layout);
+    expect(panel.layouts.orbit).toEqual(v3.panels[0]!.layout);
+    expect(panel.layouts.ledger).toEqual(v3.panels[0]!.layout);
+    expect(panel.layouts.topology).toEqual(v3.panels[0]!.layout);
+    // Each view's box is its own object, not a shared reference — resizing
+    // one later must never move the panel in another.
+    expect(panel.layouts.board).not.toBe(panel.layouts.orbit);
+  });
+
+  it("adds query.extraFields: [] to a v3 document that predates it", () => {
+    const out = migrate(3, structuredClone(v3)) as { panels: Array<{ query: Record<string, unknown> }> };
+    expect(out.panels[0]!.query.extraFields).toEqual([]);
+  });
+
+  it("produces something the current schema accepts, from v1 through v3", () => {
+    expect(dashboardSchema.safeParse(migrate(1, structuredClone(v1))).success).toBe(true);
+    expect(dashboardSchema.safeParse(migrate(2, structuredClone(v2))).success).toBe(true);
+    expect(dashboardSchema.safeParse(migrate(3, structuredClone(v3))).success).toBe(true);
+  });
+
+  it("migrating from 1 straight through to v4 is the same as stopping at 3 and continuing from there", () => {
+    const direct = migrate(1, structuredClone(v1));
+    const staged = migrate(3, migrate(1, structuredClone(v1)));
     expect(staged).toEqual(direct);
   });
 });

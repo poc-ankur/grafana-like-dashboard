@@ -8,17 +8,16 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { PanelShell } from "./PanelShell";
-import { UplotChart } from "../../../shared/charts/UplotChart";
-import { BarBody, GaugeBody, HistogramBody, StateTimelineBody, StatBody, TableBody } from "./bodies";
+import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { useQuery } from "../../../shared/query/useQuery";
 import type { QueryRequest } from "../../../shared/query/types";
 import { getField } from "../../../shared/catalog/streams";
-import { effectiveThresholds, SNAPSHOT_VIZ, unitFor, type PanelSpec } from "../domain/panelSpec";
+import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
 import { RANGES, resolveRange } from "../../../shared/time";
 import { useScope } from "../../scope/data/scopeStore";
 import { useUi } from "../../../app/uiStore";
-import { computeStats } from "../../ai/domain/stats";
-import { narrate, narrateLocally } from "../../ai/domain/narrate";
+import { computeStats } from "../../../shared/analytics/stats";
+import { narrate, narrateLocally } from "../../../shared/analytics/narrate";
 
 interface PanelProps {
   spec: PanelSpec;
@@ -38,6 +37,7 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
   const setRegion = useScope((s) => s.setRegion);
   const setDevice = useScope((s) => s.setDevice);
   const theme = useUi((s) => s.theme);
+  const dashView = useUi((s) => s.dashView);
   const forcedFault = useUi((s) => s.forcedFault);
 
   const [summary, setSummary] = useState<{ text: string; source: "model" | "computed" } | null>(null);
@@ -46,7 +46,8 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
   const fieldSpec = getField(spec.query.stream, spec.query.field);
   const unit = unitFor(spec);
   const thresholds = useMemo(() => effectiveThresholds(spec), [spec]);
-  const snapshot = SNAPSHOT_VIZ.includes(spec.viz);
+  const vizDef = VIZ_REGISTRY[spec.viz];
+  const snapshot = vizDef.mode === "snapshot";
 
   // A panel pinned to a scope ignores the bar; "inherit" follows it. This is
   // what lets one dashboard definition be read at two levels.
@@ -57,7 +58,7 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
     return {
       mode: snapshot ? "snapshot" : "timeseries",
       stream: spec.query.stream,
-      fields: [spec.query.field],
+      fields: [spec.query.field, ...spec.query.extraFields],
       fleetId,
       deviceId: effectiveDevice,
       region: region ?? undefined,
@@ -72,6 +73,7 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
     snapshot,
     spec.query.stream,
     spec.query.field,
+    spec.query.extraFields,
     spec.query.aggregation,
     spec.query.groupBy,
     fleetId,
@@ -84,6 +86,38 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
   ]);
 
   const { result, refreshing } = useQuery(request, [request]);
+
+  // Range bars' min/max band is two extra queries, same window, forced to
+  // "min" and "max" — the Worker already computes both internally per bucket
+  // (see generator.ts's aggregateSeries) but only ever emits the one
+  // requested aggregation, so this is the seam without touching that
+  // contract. Null under device scope: there is only one device's own
+  // reading there, so min/avg/max across devices would be nothing to show.
+  const bandRequest = useMemo<QueryRequest | null>(
+    () => (spec.viz === "rangeBars" && !effectiveDevice ? request : null),
+    [spec.viz, effectiveDevice, request],
+  );
+  const bandMinRequest = useMemo<QueryRequest | null>(
+    () => (bandRequest ? { ...bandRequest, aggregation: "min" } : null),
+    [bandRequest],
+  );
+  const bandMaxRequest = useMemo<QueryRequest | null>(
+    () => (bandRequest ? { ...bandRequest, aggregation: "max" } : null),
+    [bandRequest],
+  );
+  const { result: bandMinResult } = useQuery(bandMinRequest, [bandMinRequest]);
+  const { result: bandMaxResult } = useQuery(bandMaxRequest, [bandMaxRequest]);
+
+  // Energy bridge and radar both compare this window to the one immediately
+  // before it, same span — one extra query, only for these two, shifted back
+  // rather than reaching for a second live scope control that doesn't exist
+  // anywhere else on the page.
+  const previousRequest = useMemo<QueryRequest | null>(() => {
+    if (spec.viz !== "energyBridge" && spec.viz !== "radar") return null;
+    const span = request.to - request.from;
+    return { ...request, from: request.from - span, to: request.from };
+  }, [spec.viz, request]);
+  const { result: previousResult } = useQuery(previousRequest, [previousRequest]);
 
   const widen = () => {
     const i = RANGES.findIndex((r) => r.key === range);
@@ -120,77 +154,36 @@ export function Panel({ spec, fill = false, actions }: PanelProps) {
       summary={summary}
       onDismissSummary={() => setSummary(null)}
     >
-      {({ series, rows }) => {
-        switch (spec.viz) {
-          case "stat":
-            return <StatBody series={series} unit={unit} decimals={spec.options.decimals} thresholds={thresholds} />;
-          case "gauge":
-            return (
-              <GaugeBody
-                series={series}
-                unit={unit}
-                decimals={spec.options.decimals}
-                thresholds={thresholds}
-                min={fieldSpec?.min ?? 0}
-                max={fieldSpec?.max ?? 100}
-              />
-            );
-          case "bar":
-            return <BarBody series={series} unit={unit} decimals={spec.options.decimals} thresholds={thresholds} />;
-          case "table":
-            return (
-              <TableBody
-                rows={rows}
-                unit={unit}
-                decimals={spec.options.decimals}
-                thresholds={thresholds}
-                onPickDevice={setDevice}
-              />
-            );
-          case "histogram":
-            return <HistogramBody rows={rows} unit={unit} decimals={spec.options.decimals} />;
-          case "stateTimeline":
-            return <StateTimelineBody series={series} stream={spec.query.stream} field={spec.query.field} />;
-          case "timeseries":
-          default:
-            return (
-              <>
-                <UplotChart
-                  series={series}
-                  fill={fill}
-                  unit={unit}
-                  thresholds={thresholds}
-                  themeKey={theme}
-                  outliers={computeStats(series, rows, result.status === "ok" ? result.freshness : ({} as never), thresholds).outliers}
-                />
-                {series.length > 1 && (
-                  <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5">
-                    {series.map((s, i) => (
-                      <li key={s.key} className="flex items-center gap-1.5 text-[12px] text-muted">
-                        <span
-                          aria-hidden="true"
-                          className="inline-block h-0.5 w-3 rounded-full"
-                          style={
-                            s.stale
-                              ? {
-                                  // Matches the chart's own dash pattern for this
-                                  // series, so the legend swatch isn't the one
-                                  // place staleness is colour-only.
-                                  backgroundImage:
-                                    "repeating-linear-gradient(90deg, var(--color-stale) 0 3px, transparent 3px 5px)",
-                                }
-                              : { background: `var(--color-series-${(i % 4) + 1})` }
-                          }
-                        />
-                        {s.label}
-                        {s.stale && " (stale)"}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            );
-        }
+      {({ series, rows, freshness }) => {
+        // Every registered type renders through the same path — this is what
+        // makes "every chart type handles the stale state" mechanically
+        // checkable (shared/charts/registry.test.ts) rather than re-proven
+        // by hand for each new one.
+        const Body = vizDef.Body;
+        const outliers = spec.viz === "timeseries" ? computeStats(series, rows, freshness, thresholds).outliers : [];
+        return (
+          <Body
+            series={series}
+            rows={rows}
+            unit={unit}
+            decimals={spec.options.decimals}
+            thresholds={thresholds}
+            stream={spec.query.stream}
+            field={spec.query.field}
+            min={fieldSpec?.min ?? 0}
+            max={fieldSpec?.max ?? 100}
+            onPickDevice={setDevice}
+            fill={fill}
+            themeKey={`${theme}:${dashView}`}
+            outliers={outliers}
+            groupBy={spec.query.groupBy}
+            freshness={freshness}
+            bandMin={bandMinResult.status === "ok" ? bandMinResult.series : undefined}
+            bandMax={bandMaxResult.status === "ok" ? bandMaxResult.series : undefined}
+            previousRows={previousResult.status === "ok" ? previousResult.rows : undefined}
+            extraFields={spec.query.extraFields}
+          />
+        );
       }}
     </PanelShell>
   );

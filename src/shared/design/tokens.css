@@ -73,7 +73,9 @@
   --color-ink: #ececea;
   --color-muted: #9aa0a6;
   --color-line: #2e3237;
-  --color-line-strong: #666c74;
+  /* was #666c74 at 2.86:1 against dark surface — failed the same 3:1 floor
+     a control border needs (found by contrast.test.ts during P9). */
+  --color-line-strong: #838a93;
   --color-grid: #26292d;
 
   --color-accent: #3fb9a7;
@@ -82,6 +84,10 @@
 
   --color-warn-ink: #fbb315;
   --color-crit-ink: #ef7273;
+  /* light's --color-ok (#0a7a1a) is only 2.75:1 against dark surface — the
+     same 3:1 non-text floor warn/crit already carry here, so it needs its
+     own dark value too (found by contrast.test.ts during P9). */
+  --color-ok: #2fa83f;
 
   --color-series-1: #338ced;
   --color-series-2: #e76624;

@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AbortError, query } from "./queryClient";
+import { AbortError, query, type QueryOptions } from "./queryClient";
 import { recordQuery } from "../perf";
 import type { QueryRequest, QueryResult } from "./types";
 
@@ -26,7 +26,7 @@ export interface QueryOutcome {
   refreshing: boolean;
 }
 
-export function useQuery(request: QueryRequest | null, deps: unknown[]): QueryOutcome {
+export function useQuery(request: QueryRequest | null, deps: unknown[], options?: QueryOptions): QueryOutcome {
   const [result, setResult] = useState<QueryResult>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -51,7 +51,7 @@ export function useQuery(request: QueryRequest | null, deps: unknown[]): QueryOu
       setResult({ status: "loading" });
     }
 
-    query(request, controller.signal)
+    query(request, controller.signal, options)
       .then((response) => {
         if (cancelled || controller.signal.aborted) return;
         if (response.status !== "error") recordQuery(response.tookMs);

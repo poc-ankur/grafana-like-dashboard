@@ -3,11 +3,14 @@
    chrome used by the routed layout and the not-found page. Feature UI is styled
    with Tailwind utilities and the tokens above, never raw colours here. */
 @import 'tailwindcss';
+@import '@fortawesome/fontawesome-free/css/fontawesome.css';
+@import '@fortawesome/fontawesome-free/css/solid.css';
 @import './shared/design/tokens.css';
+@import './features/dashboards/views/viewPalettes.css';
 
 .app-shell {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
   background: #111217;
 }
 
@@ -17,6 +20,7 @@
   flex-direction: column;
   gap: 30px;
   padding: 22px 14px 16px;
+  overflow-y: auto;
   border-right: 1px solid #292b35;
   background: #181a20;
 }
@@ -49,16 +53,42 @@
 }
 
 .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   padding: 9px 11px;
   border-radius: 5px;
   color: #b7bac7;
   font-size: 13px;
 }
 
+.nav-link i {
+  width: 14px;
+  font-size: 12px;
+  text-align: center;
+}
+
 .nav-link:hover,
 .nav-link-active {
   background: #292b35;
   color: #fff;
+}
+
+.dash-view-list {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0 14px;
+  padding-left: 11px;
+  border-left: 1px solid #292b35;
+}
+
+.dash-view-link {
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
 }
 
 .sidebar-footer {
@@ -84,6 +114,9 @@
 }
 
 .sidebar-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   align-self: flex-start;
   padding: 6px 11px;
   border: 1px solid #383b48;
@@ -103,6 +136,7 @@
 .main-column {
   display: flex;
   min-width: 0;
+  height: 100vh;
   flex: 1;
   flex-direction: column;
 }
@@ -110,6 +144,7 @@
 .topbar {
   display: flex;
   min-height: 54px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   padding: 0 28px;
@@ -129,6 +164,7 @@
 .main-column > .main-content {
   flex: 1;
   min-width: 0;
+  overflow-y: auto;
 }
 
 .page-content {

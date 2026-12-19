@@ -13,11 +13,14 @@
 import { useEffect, useState } from 'react'
 import { ScopeBar } from '../../scope/pages/ScopeBar'
 import { useUrlSync } from '../../scope/useUrlSync'
+import { useDashViewUrlSync } from '../../../app/useDashViewUrlSync'
 import { AskBar } from '../../ai/pages/AskBar'
-import { DashboardGrid } from './DashboardGrid'
 import { PanelEditor } from './PanelEditor'
 import { useDashboard } from '../data/dashboardsStore'
 import { useScope } from '../../scope/data/scopeStore'
+import { useUi } from '../../../app/uiStore'
+import { DASH_VIEW_PAGES } from '../views'
+import { Icon } from '../../../shared/ui/Icon'
 import { snapshot, startMeasuring, type PerfSnapshot } from '../../../shared/perf'
 
 function LiveTicker() {
@@ -59,18 +62,57 @@ function PerfReadout() {
   )
 }
 
+/** Share copies the current URL (scope, range and view all live in it);
+ *  Add panel hands focus to the ask bar, the fast route to a panel. */
+function HeaderActions() {
+  const [copied, setCopied] = useState(false)
+  const pill =
+    'min-h-[36px] rounded-full border border-line-strong bg-surface px-4 text-[13px] text-ink hover:bg-sunken'
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        className={pill}
+        onClick={() => {
+          void navigator.clipboard.writeText(window.location.href).then(() => {
+            setCopied(true)
+            window.setTimeout(() => setCopied(false), 2000)
+          })
+        }}
+      >
+        <Icon name="share" className="mr-1.5 text-[12px]" />
+        {copied ? 'Copied' : 'Share'}
+      </button>
+      <button
+        type="button"
+        className="min-h-[36px] rounded-full bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90"
+        aria-label="New panel"
+        onClick={() => document.getElementById('ask')?.focus()}
+      >
+        <Icon name="add" className="mr-1.5 text-[11px]" />
+        Add panel
+      </button>
+    </div>
+  )
+}
+
 export function DashboardPage() {
   const hydrate = useDashboard((s) => s.hydrate)
   const hydrated = useDashboard((s) => s.hydrated)
   const dashboardName = useDashboard((s) => s.dashboard.name)
+  const dashView = useUi((s) => s.dashView)
+  const live = useScope((s) => s.live)
   useUrlSync()
+  useDashViewUrlSync()
 
   useEffect(() => {
     void hydrate()
   }, [hydrate])
 
+  const ActiveView = DASH_VIEW_PAGES[dashView]
+
   return (
-    <div className="min-h-full bg-canvas text-ink">
+    <div className="min-h-full bg-canvas text-ink" data-dash-view={dashView}>
       <LiveTicker />
 
       <a
@@ -80,15 +122,32 @@ export function DashboardPage() {
         Skip to dashboard
       </a>
 
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 pt-5 pb-2">
-        <h1 className="text-[19px] font-semibold tracking-[-0.01em]">BytePrism</h1>
-        <p className="text-[13px] text-muted">{dashboardName}</p>
+      <header className="flex flex-wrap items-end gap-x-3 gap-y-2 px-5 pt-5 pb-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[12px] text-muted">
+            Dashboards <span aria-hidden="true">/</span> {dashboardName} <span aria-hidden="true">/</span>{' '}
+            <span className="capitalize">{dashView}</span>
+          </p>
+          <div className="mt-1 flex items-center gap-3">
+            <h1 className="text-[28px] font-medium leading-none tracking-[-0.02em]">BytePrism</h1>
+            <span
+              className={
+                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] ' +
+                (live ? 'bg-sunken text-ink' : 'bg-sunken text-muted')
+              }
+            >
+              <Icon name="dot" className={'text-[7px] ' + (live ? 'text-ok' : 'text-muted')} />
+              {live ? 'Live · 5s' : 'Paused'}
+            </span>
+          </div>
+        </div>
         <span className="flex-1" />
-        <p className="font-mono text-[12px] text-muted">
+        <p className="hidden font-mono text-[12px] text-muted lg:block">
           <kbd className="rounded border border-line px-1 py-0.5">Ctrl</kbd>
           <span className="mx-0.5">+</span>
           <kbd className="rounded border border-line px-1 py-0.5">K</kbd> for commands
         </p>
+        <HeaderActions />
       </header>
 
       <ScopeBar />
@@ -99,7 +158,7 @@ export function DashboardPage() {
 
       <main id="dashboard" className="p-5">
         {hydrated ? (
-          <DashboardGrid />
+          <ActiveView />
         ) : (
           <p className="py-10 text-center text-[13px] text-muted">Restoring your dashboard…</p>
         )}

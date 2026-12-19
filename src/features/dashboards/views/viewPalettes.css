@@ -1,0 +1,69 @@
+/**
+ * One distinct accent colour per Dashboards view style, reproducing each
+ * reference mock's own identity (Ember Orbit / Volt Ledger / Paper Topology /
+ * Prism Board) rather than one shared colour across all four.
+ *
+ * Scope is deliberate: only `--color-accent(-ink|-weak)` and `--color-series-1`
+ * (the dominant chart colour) change per view — every status colour
+ * (`--color-ok/warn/crit`, `--color-stale`) and the rest of the categorical
+ * series stay the one shared, already-contrast-checked set from tokens.css.
+ * A breach must read the same crit red in Orbit as it does in Board; only the
+ * *brand* colour is allowed to vary. Applied via `[data-dash-view]` on
+ * DashboardPage's own root — the shell, nav, login and command palette never
+ * carry this attribute, so they are untouched (docs/ui-revamp-plan.md §3.1).
+ *
+ * Every value here is checked against both themes' surface colour in
+ * contrast.test.ts, the same way the base tokens are.
+ */
+
+[data-dash-view="orbit"] {
+  --color-accent: #b84a12;
+  --color-accent-ink: #ffffff;
+  --color-accent-weak: #f3ded2;
+  --color-series-1: #b84a12;
+}
+[data-theme="dark"] [data-dash-view="orbit"] {
+  --color-accent: #ff9552;
+  --color-accent-ink: #1a0f08;
+  --color-accent-weak: #3a2416;
+  --color-series-1: #ff9552;
+}
+
+[data-dash-view="ledger"] {
+  --color-accent: #4f7a00;
+  --color-accent-ink: #ffffff;
+  --color-accent-weak: #e3ecc9;
+  --color-series-1: #4f7a00;
+}
+[data-theme="dark"] [data-dash-view="ledger"] {
+  --color-accent: #b7e000;
+  --color-accent-ink: #0c1400;
+  --color-accent-weak: #1f2b0a;
+  --color-series-1: #b7e000;
+}
+
+[data-dash-view="topology"] {
+  --color-accent: #1f5fa8;
+  --color-accent-ink: #ffffff;
+  --color-accent-weak: #d7e3f2;
+  --color-series-1: #1f5fa8;
+}
+[data-theme="dark"] [data-dash-view="topology"] {
+  --color-accent: #5aa6ff;
+  --color-accent-ink: #071423;
+  --color-accent-weak: #16222f;
+  --color-series-1: #5aa6ff;
+}
+
+[data-dash-view="board"] {
+  --color-accent: #6b3fc9;
+  --color-accent-ink: #ffffff;
+  --color-accent-weak: #e6dcf7;
+  --color-series-1: #6b3fc9;
+}
+[data-theme="dark"] [data-dash-view="board"] {
+  --color-accent: #b79bff;
+  --color-accent-ink: #140b2b;
+  --color-accent-weak: #251a3a;
+  --color-series-1: #b79bff;
+}

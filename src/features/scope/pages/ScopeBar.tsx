@@ -14,12 +14,13 @@ import { devicesIn, FLEETS, getDevice } from "../../../shared/catalog/fleet";
 import { RANGES } from "../../../shared/time";
 import { useScope } from "../data/scopeStore";
 import { useUi } from "../../../app/uiStore";
+import { Icon } from "../../../shared/ui/Icon";
 
 // border-line-strong, not border-line: the border is the only boundary these
 // controls have (same fill as the surface around them), so it needs the 3:1
 // non-text contrast floor, not the panel-edge's decorative one.
 const control =
-  "min-h-[40px] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[13px] text-ink";
+  "min-h-[38px] rounded-full border border-line-strong bg-surface px-4 text-[13px] text-ink";
 
 export function ScopeBar() {
   const { scope, fleetId, deviceId, region, range, live } = useScope();
@@ -41,7 +42,7 @@ export function ScopeBar() {
   const deviceOptions = selectedDevice && !devices.some((d) => d.id === selectedDevice.id) ? [selectedDevice, ...devices] : devices;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-canvas px-5 py-3">
+    <div className="flex flex-wrap items-center gap-2 bg-canvas px-5 pb-3">
       <label className="sr-only" htmlFor="fleet">
         Fleet
       </label>
@@ -83,7 +84,7 @@ export function ScopeBar() {
         ))}
       </select>
 
-      <div className="flex items-center gap-1 rounded-[var(--radius-control)] border border-line bg-surface p-1" role="group" aria-label="Time range">
+      <div className="flex items-center gap-1 rounded-full border border-line-strong bg-surface p-1" role="group" aria-label="Time range">
         {RANGES.map((r) => (
           <button
             key={r.key}
@@ -92,8 +93,8 @@ export function ScopeBar() {
             onClick={() => setRange(r.key)}
             className={
               range === r.key
-                ? "min-h-[32px] rounded-md bg-accent px-2.5 text-[12px] font-medium text-accent-ink"
-                : "min-h-[32px] rounded-md px-2.5 text-[12px] text-muted hover:text-ink"
+                ? "min-h-[30px] rounded-full bg-accent px-3 text-[12px] font-medium text-accent-ink"
+                : "min-h-[30px] rounded-full px-3 text-[12px] text-muted hover:text-ink"
             }
           >
             {r.label.replace("Last ", "")}
@@ -131,6 +132,7 @@ export function ScopeBar() {
       </button>
 
       <button type="button" onClick={toggleTheme} className={control} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}>
+        <Icon name={theme === "light" ? "moon" : "sun"} className="mr-1.5 text-[12px]" />
         {theme === "light" ? "Dark" : "Light"}
       </button>
     </div>

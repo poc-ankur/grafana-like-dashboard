@@ -1,0 +1,115 @@
+/** TopologyChrome — the deterministic fleet graph, its details rail and the
+ *  KPI strip. The graph is built from the seeded catalog, never a query; only
+ *  the KPI tiles query, so useQuery is mocked. */
+
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useScope } from "../../scope/data/scopeStore";
+import { TopologyChrome } from "./TopologyChrome";
+
+vi.mock("../../../shared/query/useQuery", () => ({ useQuery: vi.fn() }));
+const { useQuery } = await import("../../../shared/query/useQuery");
+const mockedUseQuery = vi.mocked(useQuery);
+
+function seriesOutcome(values: number[]) {
+  const now = Date.now();
+  return {
+    refreshing: false,
+    result: {
+      status: "ok" as const,
+      series: [
+        {
+          key: "all",
+          label: "avg",
+          points: values.map((v, i) => [now - (values.length - i) * 60_000, v] as [number, number]),
+          lastAt: now,
+          stale: false,
+          deviceCount: 10,
+          staleCount: 0,
+        },
+      ],
+      rows: [],
+      freshness: { lastAt: now, expectedEverySec: 60, stale: false, staleCount: 0, totalCount: 10 },
+      tookMs: 1,
+    },
+  };
+}
+
+beforeEach(() => {
+  mockedUseQuery.mockReset();
+  mockedUseQuery.mockReturnValue(seriesOutcome([50, 60]));
+  useScope.setState({ fleetId: "pilot-pnq", deviceId: null, region: null, range: "6h", tick: 0 });
+});
+
+function railCounts() {
+  // TopologyChrome renders exactly one list — the selected node's health
+  // breakdown — so there is no ambiguity to disambiguate by container.
+  return screen.getAllByRole("listitem").map((li) => {
+    const [label, count] = within(li).getAllByText(/.+/).map((el) => el.textContent ?? "");
+    return { label, count: Number(count) };
+  });
+}
+
+describe("TopologyChrome", () => {
+  it("shows the fleet node selected by default, with its device total and health breakdown", () => {
+    render(<TopologyChrome />);
+    expect(screen.getByRole("button", { name: /Pune pilot/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "Pune pilot" })).toBeInTheDocument();
+
+    const counts = railCounts();
+    expect(counts.map((c) => c.label)).toEqual(["live", "degraded", "stale", "dead"]);
+    expect(counts.reduce((sum, c) => sum + c.count, 0)).toBe(40);
+  });
+
+  it("clicking a model node selects it, updates the breadcrumb and shows that model's own total", async () => {
+    render(<TopologyChrome />);
+    const modelButtons = screen.getAllByRole("button").filter((b) => /^EV-2W-/.test(b.textContent ?? ""));
+    expect(modelButtons.length).toBeGreaterThan(0);
+    const firstModel = modelButtons[0]!;
+    const label = firstModel.textContent!.match(/^(EV-2W-\w+)/)![1]!;
+
+    await userEvent.click(firstModel);
+
+    expect(firstModel).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: label })).toBeInTheDocument();
+    expect(screen.getByText(`Pune pilot / Pune / ${label}`)).toBeInTheDocument();
+
+    const counts = railCounts();
+    const total = counts.reduce((sum, c) => sum + c.count, 0);
+    expect(total).toBeGreaterThan(0);
+    expect(total).toBeLessThanOrEqual(40);
+  });
+
+  it("builds just the fleet node, with an honest zero breakdown, when scope narrows to no devices", () => {
+    useScope.setState({ fleetId: "zypp-del", region: "Bangalore" });
+    render(<TopologyChrome />);
+    expect(screen.getByRole("heading", { name: "Zypp Delhi" })).toBeInTheDocument();
+    expect(railCounts().reduce((sum, c) => sum + c.count, 0)).toBe(0);
+  });
+
+  it("shows four KPI tiles with their latest value and change from the first reading", () => {
+    render(<TopologyChrome />);
+    for (const label of ["Fleet SOC", "Pack voltage", "Peak cell temperature", "Average speed"]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    // 50 -> 60 is +20%, on every tile since the mock returns the same series.
+    expect(screen.getAllByText("20.0%")).toHaveLength(4);
+  });
+
+  it("draws no trend, and no invented change, from fewer than two readings", () => {
+    mockedUseQuery.mockReturnValue(seriesOutcome([50]));
+    render(<TopologyChrome />);
+    expect(screen.queryByText(/^\d+\.\d%$/)).not.toBeInTheDocument();
+  });
+
+  it("names the model holding the most unhealthy devices as the likely cause, from catalog health", () => {
+    render(<TopologyChrome />);
+    expect(screen.getByText(/holds \d+ of the \d+ devices that are degraded, stale or dead/)).toBeInTheDocument();
+  });
+
+  it("has a View devices action in the details rail", () => {
+    render(<TopologyChrome />);
+    expect(screen.getByRole("button", { name: "View devices" })).toBeInTheDocument();
+  });
+});

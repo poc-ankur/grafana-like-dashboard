@@ -1,5 +1,6 @@
 /**
- * Dashboard grid.
+ * Panel grid — the editable, free-form layout one Dashboards view style reads
+ * and writes (today: Board; see docs/ui-revamp-plan.md P4 for the others).
  *
  * Pointer drag and resize run through dnd-kit sensors; the keyboard path is
  * first-class rather than an afterthought, which is the whole justification for
@@ -7,7 +8,10 @@
  * live region, so the layout is operable without sight of it.
  *
  * All layout maths lives in gridEngine.ts and is unit-tested; this file is the
- * React and input binding only.
+ * React and input binding only. Which view it renders is a prop, not
+ * something it decides — every mutator it calls (`setLayouts`, `removePanel`)
+ * is already keyed by view, per ADR 0002, so a drag here can never move a
+ * panel in another view.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -18,7 +22,6 @@ import { useUi } from "../../../app/uiStore";
 import {
   autoFit,
   boxStyle,
-  COLUMNS,
   deltaToGrid,
   GAP,
   gridHeight,
@@ -28,7 +31,9 @@ import {
   ROW_HEIGHT,
   type Box,
 } from "../domain/gridEngine";
-import { readableMin, type PanelSpec } from "../domain/panelSpec";
+import { readableMin, type DashView, type PanelSpec } from "../domain/panelSpec";
+import { columnsForView } from "../domain/viewLayout";
+import { Icon } from "../../../shared/ui/Icon";
 
 const NARROW = 640;
 // Space below the grid that isn't a panel — the footer's own text plus the
@@ -48,14 +53,7 @@ function DragHandle({ id }: { id: string }) {
       title="Drag to move · or focus the panel and press Space"
       className="cursor-grab touch-none rounded p-1 text-muted hover:text-ink active:cursor-grabbing"
     >
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="currentColor">
-        <circle cx="3" cy="2" r="1" />
-        <circle cx="9" cy="2" r="1" />
-        <circle cx="3" cy="6" r="1" />
-        <circle cx="9" cy="6" r="1" />
-        <circle cx="3" cy="10" r="1" />
-        <circle cx="9" cy="10" r="1" />
-      </svg>
+      <Icon name="drag" className="text-[12px]" />
     </button>
   );
 }
@@ -72,6 +70,7 @@ interface FrameProps {
   onEdit: () => void;
   onRemove: () => void;
   onDuplicate: () => void;
+  onHide: () => void;
 }
 
 function Frame({
@@ -86,6 +85,7 @@ function Frame({
   onEdit,
   onRemove,
   onDuplicate,
+  onHide,
 }: FrameProps) {
   const geometry = boxStyle(box, width, columns);
 
@@ -105,22 +105,24 @@ function Frame({
         spec={spec}
         fill
         actions={
-          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+          <div className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-full bg-surface/95 px-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
             <button type="button" onClick={onEdit} aria-label={`Edit ${spec.title}`} className="rounded p-1 text-muted hover:text-ink">
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                <path d="M8.2 1.8l2 2L4 10H2V8z" />
-              </svg>
+              <Icon name="edit" className="text-[12px]" />
             </button>
             <button type="button" onClick={onDuplicate} aria-label={`Duplicate ${spec.title}`} className="rounded p-1 text-muted hover:text-ink">
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                <rect x="1.5" y="1.5" width="6" height="6" rx="1" />
-                <rect x="4.5" y="4.5" width="6" height="6" rx="1" />
-              </svg>
+              <Icon name="duplicate" className="text-[12px]" />
+            </button>
+            <button
+              type="button"
+              onClick={onHide}
+              aria-label={`Remove ${spec.title} from this view`}
+              title="Removes it from this view only — the panel itself isn't deleted, and you can bring it back from the panel below this grid"
+              className="rounded p-1 text-muted hover:text-ink"
+            >
+              <Icon name="close" className="text-[12px]" />
             </button>
             <button type="button" onClick={onRemove} aria-label={`Delete ${spec.title}`} className="rounded p-1 text-muted hover:text-crit-ink">
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                <path d="M2.5 3.5h7M4.8 3.5V2.2h2.4v1.3M3.6 3.5l.5 6.3h3.8l.5-6.3" />
-              </svg>
+              <Icon name="delete" className="text-[12px]" />
             </button>
             {interactive && <DragHandle id={spec.id} />}
           </div>
@@ -134,9 +136,7 @@ function Frame({
           title="Drag to resize · or press Shift with the arrow keys"
           className="absolute right-0.5 bottom-0.5 h-4 w-4 cursor-se-resize touch-none opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="var(--color-muted)" strokeWidth="1.2">
-            <path d="M15 9L9 15M15 13l-2 2" />
-          </svg>
+          <Icon name="resize" className="rotate-90 text-[10px] text-muted" />
         </span>
       )}
 
@@ -149,12 +149,14 @@ function Frame({
   );
 }
 
-export function DashboardGrid() {
+export function PanelGrid({ view }: { view: DashView }) {
   const panels = useDashboard((s) => s.dashboard.panels);
   const setLayouts = useDashboard((s) => s.setLayouts);
   const setEditing = useDashboard((s) => s.setEditing);
   const removePanel = useDashboard((s) => s.removePanel);
   const duplicatePanel = useDashboard((s) => s.duplicatePanel);
+  const hideFromView = useDashboard((s) => s.hideFromView);
+  const showInView = useDashboard((s) => s.showInView);
   const autoFitRequest = useUi((s) => s.autoFitRequest);
 
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -173,8 +175,13 @@ export function DashboardGrid() {
   }, []);
 
   const narrow = width > 0 && width < NARROW;
-  const columns = narrow ? 4 : COLUMNS;
-  const stored: Box[] = panels.map((p) => ({ id: p.id, ...p.layout }));
+  const columns = narrow ? 4 : columnsForView(view);
+  // A panel with no slot in this view's `layouts` is hidden from it (ADR
+  // 0002) and simply does not appear here — not an error, not a crash, the
+  // same way any other view will treat it.
+  const stored: Box[] = panels
+    .filter((p) => p.layouts[view] !== null)
+    .map((p) => ({ id: p.id, ...p.layouts[view]! }));
   // Below the tablet breakpoint the dashboard reflows to one column in reading
   // order rather than shrinking panels into illegibility. The stored layout is
   // untouched, so going back to a wide screen restores it exactly.
@@ -184,10 +191,10 @@ export function DashboardGrid() {
 
   const commit = useCallback(
     (next: Box[], message: string) => {
-      setLayouts(next);
+      setLayouts(view, next);
       setAnnouncement(message);
     },
-    [setLayouts],
+    [setLayouts, view],
   );
 
   const performAutoFit = useCallback(() => {
@@ -242,7 +249,7 @@ export function DashboardGrid() {
       if (dx === 0 && dy === 0) return;
       resizing.current = { ...state, startX: event.clientX, startY: event.clientY };
       const next = resizeBy(stored, state.id, dx, dy, columns);
-      setLayouts(next);
+      setLayouts(view, next);
     };
     const onUp = () => {
       if (resizing.current) setAnnouncement("Resized");
@@ -254,7 +261,7 @@ export function DashboardGrid() {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [stored, width, columns, setLayouts]);
+  }, [stored, width, columns, setLayouts, view]);
 
   const onKey = (id: string) => (event: React.KeyboardEvent) => {
     if (narrow) return;
@@ -300,11 +307,36 @@ export function DashboardGrid() {
     }
   };
 
+  const hidden = panels.filter((p) => p.layouts[view] === null);
+
   return (
     <>
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
+
+      {hidden.length > 0 && (
+        <details className="mb-3 rounded-[var(--radius-panel)] border border-line bg-sunken px-3 py-2 text-[13px]">
+          <summary className="cursor-pointer text-muted">
+            {hidden.length} panel{hidden.length === 1 ? "" : "s"} hidden from this view
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {hidden.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3">
+                <span className="text-ink">{p.title}</span>
+                <button
+                  type="button"
+                  onClick={() => showInView(p.id, view)}
+                  aria-label={`Show ${p.title} here`}
+                  className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-0.5 text-[12px] text-ink hover:bg-canvas"
+                >
+                  Show here
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {!narrow && (
         <div className="mb-3 flex justify-end">
@@ -338,6 +370,7 @@ export function DashboardGrid() {
                 onEdit={() => setEditing(spec.id)}
                 onRemove={() => removePanel(spec.id)}
                 onDuplicate={() => duplicatePanel(spec.id)}
+                onHide={() => hideFromView(spec.id, view)}
               />
             );
           })}

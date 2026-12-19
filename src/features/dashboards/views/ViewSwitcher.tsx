@@ -1,0 +1,46 @@
+/**
+ * Switches which of the four Dashboards layout styles is showing. Lives in
+ * the primary sidebar, nested under "Dashboards" — the same list idiom the
+ * reference mocks use for a dashboard tree (Platform / Checkout service,
+ * Payments, Inventory) — rather than a segmented control in the page header,
+ * so it reads as navigation, not a page-local toggle.
+ *
+ * Styled with the shell's own existing `nav-link`/`nav-link-active` classes
+ * (index.css) rather than the Dashboards token system: the shell, nav, login
+ * and command palette stay exactly as they were (see docs/ui-revamp-plan.md
+ * §3.1) — only Dashboards' own chrome and panels get a style per view.
+ */
+
+import { useUi } from "../../../app/uiStore";
+import { DASH_VIEWS } from "../domain/panelSpec";
+import { DASH_VIEW_LABELS } from "./index";
+import { Icon, type IconName } from "../../../shared/ui/Icon";
+
+const VIEW_ICONS: Record<(typeof DASH_VIEWS)[number], IconName> = {
+  orbit: "orbit",
+  ledger: "ledger",
+  topology: "topology",
+  board: "board",
+};
+
+export function ViewSwitcher() {
+  const dashView = useUi((s) => s.dashView);
+  const setDashView = useUi((s) => s.setDashView);
+
+  return (
+    <div className="dash-view-list" role="group" aria-label="Dashboard view">
+      {DASH_VIEWS.map((view) => (
+        <button
+          key={view}
+          type="button"
+          aria-pressed={dashView === view}
+          onClick={() => setDashView(view)}
+          className={dashView === view ? "nav-link nav-link-active dash-view-link" : "nav-link dash-view-link"}
+        >
+          <Icon name={VIEW_ICONS[view]} />
+          {DASH_VIEW_LABELS[view]}
+        </button>
+      ))}
+    </div>
+  );
+}

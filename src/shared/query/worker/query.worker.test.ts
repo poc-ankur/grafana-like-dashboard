@@ -335,3 +335,60 @@ describe("existing behaviour this file does not change", () => {
     if (res.status === "empty") expect(res.reason).toBe("no-devices");
   });
 });
+
+describe("extra fields — bubbleScatter, radar, geoScatter (ADR 0002)", () => {
+  it("adds extraValues in request.fields order, one entry per field past the first", () => {
+    const res = handle(
+      {
+        mode: "snapshot",
+        stream: "battery",
+        fields: ["soc_pct", "pack_voltage_v", "cell_temp_max_c"],
+        fleetId: "zypp-del",
+        from: NOW - 3_600_000,
+        to: NOW,
+      },
+      null,
+    );
+    expect(res.status).toBe("ok");
+    if (res.status === "ok") {
+      expect(res.rows.length).toBeGreaterThan(0);
+      for (const row of res.rows) {
+        expect(row.extraValues).toHaveLength(2);
+        expect(typeof row.extraValues![0]).toBe("number");
+        expect(typeof row.extraValues![1]).toBe("number");
+      }
+    }
+  });
+
+  it("leaves extraValues undefined when only one field is requested", () => {
+    const res = handle(
+      { mode: "snapshot", stream: "battery", fields: ["soc_pct"], fleetId: "zypp-del", from: NOW - 3_600_000, to: NOW },
+      null,
+    );
+    expect(res.status).toBe("ok");
+    if (res.status === "ok") {
+      for (const row of res.rows) expect(row.extraValues).toBeUndefined();
+    }
+  });
+
+  it("refuses an unknown extra field the same way it refuses an unknown primary one", () => {
+    const res = handle(
+      { mode: "snapshot", stream: "battery", fields: ["soc_pct", "ghost_field"], fleetId: "zypp-del", from: NOW - 3_600_000, to: NOW },
+      null,
+    );
+    expect(res.status).toBe("error");
+    if (res.status === "error") {
+      expect(res.error.code).toBe("bad-request");
+      expect(res.error.message).toMatch(/ghost_field/);
+    }
+  });
+
+  it("refuses a text-kind extra field, never faking it as a number", () => {
+    const res = handle(
+      { mode: "snapshot", stream: "logs", fields: ["level", "message"], fleetId: "zypp-del", from: NOW - 3_600_000, to: NOW },
+      null,
+    );
+    expect(res.status).toBe("error");
+    if (res.status === "error") expect(res.error.message).toMatch(/text field/i);
+  });
+});

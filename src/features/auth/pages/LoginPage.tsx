@@ -17,6 +17,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../data/authStore'
 import { BytebeamLogo } from '../../../shared/brand/BytebeamLogo'
+import { Icon } from "../../../shared/ui/Icon";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -90,9 +91,7 @@ export function LoginPage() {
               {BENEFITS.map((benefit) => (
                 <li key={benefit} className="flex items-start gap-3 text-[14px] text-white/90">
                   <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/15">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
+                    <Icon name="check" className="text-[11px]" />
                   </span>
                   {benefit}
                 </li>
@@ -156,17 +155,9 @@ export function LoginPage() {
                 className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted hover:text-ink"
               >
                 {showPassword ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M3 3l18 18" />
-                    <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-                    <path d="M16.7 16.7A8.7 8.7 0 0 1 12 18c-5 0-9-6-9-6a16 16 0 0 1 3.1-3.6" />
-                    <path d="M9.5 5.2A8.9 8.9 0 0 1 12 5c5 0 9 6 9 6a16.6 16.6 0 0 1-2.2 2.8" />
-                  </svg>
+                  <Icon name="eyeOff" className="text-[16px]" />
                 ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
+                  <Icon name="eye" className="text-[16px]" />
                 )}
               </button>
             </div>

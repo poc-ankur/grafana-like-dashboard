@@ -1,0 +1,43 @@
+/**
+ * Reports one panel's current PanelStats up to OrbitChrome, without
+ * rendering anything itself. One of these mounts per Orbit panel that
+ * defines a threshold — the same panels PanelGrid renders below, read
+ * through the same request builder Panel.tsx uses (panelQuery.ts), so the
+ * chrome can never show a number the panel itself disagrees with.
+ */
+
+import { useEffect, useMemo } from "react";
+import { useQuery } from "../../../shared/query/useQuery";
+import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
+import { useUi } from "../../../app/uiStore";
+import { computeStats } from "../../../shared/analytics/stats";
+import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
+import { buildPanelRequest, type ScopeContext } from "../domain/panelQuery";
+import type { OrbitSignal } from "../domain/orbitChrome";
+
+interface OrbitSignalProbeProps {
+  spec: PanelSpec;
+  ctx: ScopeContext;
+  onSignal: (panelId: string, signal: OrbitSignal) => void;
+}
+
+export function OrbitSignalProbe({ spec, ctx, onSignal }: OrbitSignalProbeProps) {
+  const forcedFault = useUi((s) => s.forcedFault);
+  const request = useMemo(() => buildPanelRequest(spec, ctx), [spec, ctx, forcedFault]);
+  const { result } = useQuery(request, [request], HIGH_PRIORITY);
+  const thresholds = useMemo(() => effectiveThresholds(spec), [spec]);
+  const unit = unitFor(spec);
+
+  useEffect(() => {
+    if (result.status !== "ok") return;
+    const stats = computeStats(result.series, result.rows, result.freshness, thresholds);
+    onSignal(spec.id, { panelId: spec.id, title: spec.title, unit, decimals: spec.options.decimals, stats, series: result.series });
+    // onSignal is a stable setState-backed callback from OrbitChrome; omitting
+    // it here (and spec/unit, derived from the same spec already in deps)
+    // keeps this from re-reporting on every parent render, only on a real
+    // change in what the query returned.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, thresholds, spec.id, spec.title, spec.options.decimals]);
+
+  return null;
+}

@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow } from "../../../shared/query/types";
 import { ago } from "../../../shared/time";
+import { Icon } from "../../../shared/ui/Icon";
 
 interface PanelShellProps {
   title: string;
@@ -70,17 +71,14 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
   if (freshness.stale) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 font-mono text-[12px] text-warn-ink">
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-          <circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M5 2.6v2.6l1.6 1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <Icon name="clock" className="text-[10px]" />
         stale · {label}
       </span>
     );
   }
 
   return (
-    <span className="shrink-0 font-mono text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
+    <span className="@max-[300px]:hidden shrink-0 font-mono text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
       {label}
     </span>
   );
@@ -106,7 +104,7 @@ export function PanelShell({
   return (
     <section
       className={
-        "@container flex flex-col rounded-[var(--radius-panel)] bg-surface p-[var(--spacing-panel)] shadow-[0_1px_2px_rgba(11,11,11,0.08),0_4px_12px_rgba(11,11,11,0.05)] dark:shadow-none dark:ring-1 dark:ring-line-strong" +
+        "@container relative flex flex-col rounded-[var(--radius-panel)] bg-surface p-[var(--spacing-panel)] shadow-[0_1px_2px_rgba(11,11,11,0.08),0_4px_12px_rgba(11,11,11,0.05)] dark:shadow-none dark:ring-1 dark:ring-line-strong" +
         (fill ? " h-full" : "")
       }
       aria-busy={result.status === "loading"}
@@ -167,10 +165,7 @@ export function PanelShell({
         {result.status === "error" && (
           <div className="flex h-full flex-col items-start justify-center gap-1.5 py-2">
             <p className="flex items-center gap-1.5 text-[13px] font-medium text-crit-ink">
-              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M7 4v3.6M7 9.8v.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="error" className="text-[14px]" />
               Query failed
             </p>
             <p className="max-w-[46ch] font-mono text-[12px] leading-relaxed text-muted">{result.error.message}</p>

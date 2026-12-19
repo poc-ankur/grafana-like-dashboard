@@ -1,0 +1,86 @@
+/**
+ * Donut — categorical share of devices. Grouped by region, model or firmware
+ * when the panel asks for it; otherwise by health, which is always present
+ * and is the one grouping that must never quietly drop a state — a "stale"
+ * or "dead" slice is exactly the thing this chart exists to make visible,
+ * not something to filter out for a tidier circle.
+ */
+
+import type { ChartProps } from "./shared";
+import { formatValue } from "../../time";
+import { groupRows, HEALTH_COLOR } from "./helpers";
+
+const SERIES_TOKENS = ["--color-series-1", "--color-series-2", "--color-series-3", "--color-series-4"];
+
+const R = 40;
+const CIRCUMFERENCE = 2 * Math.PI * R;
+const MAX_SLICES = 8;
+
+export function DonutBody({ rows, groupBy }: Pick<ChartProps, "rows" | "groupBy">) {
+  const byHealth = groupBy !== "region" && groupBy !== "model" && groupBy !== "firmware";
+  const grouped = groupRows(rows, groupBy)
+    .map((g) => ({ key: g.key, count: g.rows.length }))
+    .sort((a, b) => b.count - a.count);
+
+  const groups =
+    grouped.length > MAX_SLICES
+      ? [
+          ...grouped.slice(0, MAX_SLICES - 1),
+          { key: "other", count: grouped.slice(MAX_SLICES - 1).reduce((sum, g) => sum + g.count, 0) },
+        ]
+      : grouped;
+
+  const total = groups.reduce((sum, g) => sum + g.count, 0);
+  if (total === 0) return null;
+
+  const { arcs } = groups.reduce<{ offset: number; arcs: Array<{ key: string; count: number; dashArray: string; dashOffset: number; color: string }> }>(
+    (acc, g, i) => {
+      const length = (g.count / total) * CIRCUMFERENCE;
+      acc.arcs.push({
+        key: g.key,
+        count: g.count,
+        dashArray: `${length} ${CIRCUMFERENCE - length}`,
+        dashOffset: -acc.offset,
+        color: byHealth ? (HEALTH_COLOR[g.key] ?? "var(--color-grid)") : `var(${SERIES_TOKENS[i % 4]})`,
+      });
+      return { offset: acc.offset + length, arcs: acc.arcs };
+    },
+    { offset: 0, arcs: [] },
+  );
+
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 @container">
+      <svg viewBox="0 0 100 100" className="w-full max-w-[160px]" role="img" aria-label={`${total} devices by ${byHealth ? "health" : groupBy}`}>
+        <circle cx="50" cy="50" r={R} fill="none" stroke="var(--color-grid)" strokeWidth="14" />
+        {arcs.map((a) => (
+          <circle
+            key={a.key}
+            cx="50"
+            cy="50"
+            r={R}
+            fill="none"
+            stroke={a.color}
+            strokeWidth="14"
+            strokeDasharray={a.dashArray}
+            strokeDashoffset={a.dashOffset}
+            transform="rotate(-90 50 50)"
+          />
+        ))}
+        <text x="50" y="47" textAnchor="middle" className="fill-ink" style={{ font: "600 15px var(--font-mono)" }}>
+          {total}
+        </text>
+        <text x="50" y="61" textAnchor="middle" className="fill-muted" style={{ font: "10px var(--font-sans)" }}>
+          devices
+        </text>
+      </svg>
+      <ul className="flex w-full flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-muted">
+        {arcs.map((a) => (
+          <li key={a.key} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="inline-block h-2 w-2 rounded-[2px]" style={{ background: a.color }} />
+            {a.key} · {formatValue((a.count / total) * 100, "%", 0)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

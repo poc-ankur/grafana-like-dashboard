@@ -7,8 +7,8 @@
  * can be wrong about wording and one that can be wrong about the data.
  */
 
-import type { Freshness, Series, SnapshotRow } from "../../../shared/query/types";
-import type { PanelThreshold } from "../../dashboards/domain/panelSpec";
+import type { Freshness, Series, SnapshotRow } from "../query/types";
+import type { Threshold } from "./types";
 
 export interface SeriesStats {
   key: string;
@@ -103,7 +103,7 @@ export function findOutliers(series: Series[], z = 2.8): Outlier[] {
   return out.sort((a, b) => b.zScore - a.zScore).slice(0, 6);
 }
 
-export function findBreaches(series: Series[], thresholds: PanelThreshold[]): Breach[] {
+export function findBreaches(series: Series[], thresholds: Threshold[]): Breach[] {
   const out: Breach[] = [];
   for (const s of series) {
     for (const t of thresholds) {
@@ -125,7 +125,7 @@ export function computeStats(
   series: Series[],
   rows: SnapshotRow[],
   freshness: Freshness,
-  thresholds: PanelThreshold[],
+  thresholds: Threshold[],
 ): PanelStats {
   const lowest = thresholds.reduce<number | null>((min, t) => (min === null || t.value < min ? t.value : min), null);
   return {

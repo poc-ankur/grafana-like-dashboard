@@ -11,7 +11,7 @@
  * one implementation of "what does this panel show" rather than two that drift.
  */
 
-import { ago, formatValue } from "../../../shared/time";
+import { ago, formatValue } from "../time";
 import type { PanelStats } from "./stats";
 
 export function narrateLocally(stats: PanelStats, title: string, unit?: string, decimals = 1): string {

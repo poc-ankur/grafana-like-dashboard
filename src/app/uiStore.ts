@@ -8,11 +8,13 @@
 
 import { create } from "zustand";
 import { setFaults } from "../shared/query/queryClient";
+import { DASH_VIEWS, type DashView } from "../features/dashboards/domain/panelSpec";
 
 export type Theme = "light" | "dark";
 export type ForcedFault = "error" | "empty" | "slow" | null;
 
 const THEME_KEY = "byteprism.theme";
+const DASH_VIEW_KEY = "byteprism.dashView";
 
 function initialTheme(): Theme {
   const stored = localStorage.getItem(THEME_KEY);
@@ -24,9 +26,23 @@ function apply(theme: Theme): void {
   document.documentElement.setAttribute("data-theme", theme);
 }
 
+/** Board — today's behaviour — so nobody's dashboard changes on first load
+ *  after this ships (docs/ui-revamp-plan.md §1). */
+const DEFAULT_DASH_VIEW: DashView = "board";
+
+function initialDashView(): DashView {
+  const stored = localStorage.getItem(DASH_VIEW_KEY);
+  return stored && (DASH_VIEWS as readonly string[]).includes(stored) ? (stored as DashView) : DEFAULT_DASH_VIEW;
+}
+
 interface UiState {
   theme: Theme;
   forcedFault: ForcedFault;
+  /** Which of the four Dashboards layout styles is showing. URL-synced by
+   *  app/useDashViewUrlSync.ts, the same way scope is synced by the scope
+   *  feature's own hook — kept separate because this is app-wide UI state,
+   *  not scope. */
+  dashView: DashView;
   /** Bumped to ask the grid to auto-fit. The grid owns the viewport
    *  measurement the fit needs, so this is a request, not the fit itself —
    *  same shape as scope.tick asking panels to refetch. */
@@ -35,6 +51,7 @@ interface UiState {
   toggleTheme: () => void;
   setForcedFault: (fault: ForcedFault) => void;
   requestAutoFit: () => void;
+  setDashView: (view: DashView) => void;
 }
 
 export const useUi = create<UiState>((set, get) => {
@@ -44,6 +61,7 @@ export const useUi = create<UiState>((set, get) => {
   return {
     theme,
     forcedFault: null,
+    dashView: initialDashView(),
     autoFitRequest: 0,
     setTheme: (next) => {
       apply(next);
@@ -56,5 +74,9 @@ export const useUi = create<UiState>((set, get) => {
       set({ forcedFault: fault });
     },
     requestAutoFit: () => set((s) => ({ autoFitRequest: s.autoFitRequest + 1 })),
+    setDashView: (view) => {
+      localStorage.setItem(DASH_VIEW_KEY, view);
+      set({ dashView: view });
+    },
   };
 });

@@ -1,0 +1,44 @@
+/**
+ * The one place an icon is drawn (docs/adr/0003-font-awesome-icon-font.md).
+ *
+ * Callers pass a name from a closed union instead of writing `fa-*` classes, so
+ * the union is the inventory of icons the product uses and a misspelt or
+ * removed icon is a type error, not a silently blank square. Icons are
+ * decorative and always `aria-hidden`: anything that matters has text or an
+ * `aria-label` beside it.
+ */
+
+const ICONS = {
+  add: "plus",
+  arrowOut: "arrow-up-right-from-square",
+  board: "grip",
+  caretDown: "caret-down",
+  caretUp: "caret-up",
+  check: "check",
+  clock: "clock",
+  close: "xmark",
+  dashboards: "table-columns",
+  delete: "trash",
+  dot: "circle",
+  drag: "grip-vertical",
+  duplicate: "clone",
+  edit: "pen",
+  error: "circle-exclamation",
+  eye: "eye",
+  eyeOff: "eye-slash",
+  ledger: "table-list",
+  logout: "right-from-bracket",
+  moon: "moon",
+  orbit: "bullseye",
+  resize: "up-right-and-down-left-from-center",
+  share: "share-nodes",
+  sparkle: "wand-magic-sparkles",
+  sun: "sun",
+  topology: "diagram-project",
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
+  return <i aria-hidden="true" className={`fa-solid fa-${ICONS[name]} ${className}`.trim()} />;
+}

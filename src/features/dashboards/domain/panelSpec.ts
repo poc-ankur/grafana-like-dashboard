@@ -8,22 +8,15 @@
 
 import { z } from "zod";
 import { getField, getStream, STREAMS } from "../../../shared/catalog/streams";
+import { VIZ_IDS, VIZ_LABELS, type VizId } from "../../../shared/charts/registry";
 
-export const VIZ_TYPES = ["timeseries", "stat", "bar", "table", "stateTimeline", "gauge", "histogram"] as const;
-export type VizType = (typeof VIZ_TYPES)[number];
-
-export const VIZ_LABELS: Record<VizType, string> = {
-  timeseries: "Line chart",
-  stat: "Single stat",
-  bar: "Bar chart",
-  table: "Table",
-  stateTimeline: "State timeline",
-  gauge: "Gauge",
-  histogram: "Histogram",
-};
-
-/** Which visualizations read per-device snapshot rows rather than a time series. */
-export const SNAPSHOT_VIZ: readonly VizType[] = ["table", "histogram"];
+/** The vocabulary of visualization kinds lives in `shared/charts/registry.ts`
+ *  — every Dashboards view style reads the same charts, so `shared/` owns it,
+ *  the same way it already owns the field catalog. Re-exported here so the
+ *  rest of this feature keeps calling them `VIZ_TYPES`/`VizType`. */
+export const VIZ_TYPES = VIZ_IDS;
+export type VizType = VizId;
+export { VIZ_LABELS };
 
 /**
  * The smallest a panel of this kind can go before it stops being readable —
@@ -39,6 +32,18 @@ export const READABLE_MIN: Record<VizType, { w: number; h: number }> = {
   stateTimeline: { w: 4, h: 4 },
   gauge: { w: 3, h: 6 },
   histogram: { w: 4, h: 6 },
+  donut: { w: 3, h: 6 },
+  boxPlot: { w: 4, h: 6 },
+  heatmap: { w: 4, h: 6 },
+  rangeBars: { w: 4, h: 6 },
+  uptimeStrip: { w: 4, h: 4 },
+  funnel: { w: 3, h: 6 },
+  treemap: { w: 4, h: 6 },
+  calendar: { w: 4, h: 4 },
+  energyBridge: { w: 4, h: 6 },
+  bubbleScatter: { w: 4, h: 6 },
+  radar: { w: 4, h: 6 },
+  geoScatter: { w: 4, h: 6 },
 };
 
 export function readableMin(viz: VizType): { w: number; h: number } {
@@ -57,6 +62,28 @@ export const panelLayoutSchema = z.object({
   h: z.number().int().min(2).max(16),
 });
 
+/**
+ * The four Dashboards layout styles (see docs/ui-revamp-plan.md and
+ * ADR 0002). Each is a switchable composition of the same panels, all of
+ * them editable — so each panel needs its own position per style, not one
+ * shared box.
+ */
+export const DASH_VIEWS = ["orbit", "ledger", "topology", "board"] as const;
+export type DashView = (typeof DASH_VIEWS)[number];
+
+/**
+ * `null` for a view means the panel is not placed in that view's grid — it
+ * still exists (its query, options and identity are shared across all four),
+ * it simply has no slot there. That is what makes "remove from this view"
+ * and "delete the panel" two different, honest actions instead of one.
+ */
+export const panelLayoutsSchema = z.object({
+  orbit: panelLayoutSchema.nullable(),
+  ledger: panelLayoutSchema.nullable(),
+  topology: panelLayoutSchema.nullable(),
+  board: panelLayoutSchema.nullable(),
+});
+
 export const panelSpecSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(80),
@@ -65,6 +92,9 @@ export const panelSpecSchema = z.object({
   query: z.object({
     stream: z.string().min(1),
     field: z.string().min(1),
+    /** Additive (ADR 0002): only bubble scatter and radar read this; every
+     *  other visualization ignores it and it defaults to empty. */
+    extraFields: z.array(z.string()).default([]),
     scope: z.enum(["inherit", "fleet", "device"]).default("inherit"),
     groupBy: z.enum(["fleet", "region", "model", "firmware", "device"]).nullish(),
     aggregation: z.enum(["avg", "min", "max", "sum", "count", "last", "p95"]).default("avg"),
@@ -78,7 +108,7 @@ export const panelSpecSchema = z.object({
     useCatalogThresholds: z.boolean().default(true),
   }),
 
-  layout: panelLayoutSchema,
+  layouts: panelLayoutsSchema,
 
   meta: z.object({
     createdBy: z.enum(["user", "ai", "seed"]),
@@ -89,6 +119,7 @@ export const panelSpecSchema = z.object({
 
 export type PanelSpec = z.infer<typeof panelSpecSchema>;
 export type PanelThreshold = z.infer<typeof thresholdSchema>;
+export type PanelLayout = z.infer<typeof panelLayoutSchema>;
 
 export const dashboardSchema = z.object({
   id: z.string(),
@@ -118,18 +149,23 @@ export function unitFor(spec: PanelSpec): string | undefined {
   return spec.options.unit ?? getField(spec.query.stream, spec.query.field)?.unit;
 }
 
-/** A spec with everything defaulted — what the editor and the AI layer build on. */
+/** A spec with everything defaulted — what the editor and the AI layer build on.
+ *  `layout` is one convenience box, not one per view: a brand-new panel starts
+ *  out identical in all four views, and `dashboardsStore.addPanel` re-slots
+ *  each view independently against whatever else is already there. */
 export function makePanel(partial: {
   title: string;
   viz: VizType;
   stream: string;
   field: string;
+  extraFields?: string[];
   aggregation?: PanelSpec["query"]["aggregation"];
   groupBy?: PanelSpec["query"]["groupBy"];
-  layout?: Partial<PanelSpec["layout"]>;
+  layout?: Partial<PanelLayout>;
   createdBy?: PanelSpec["meta"]["createdBy"];
   prompt?: string;
 }): PanelSpec {
+  const layout = { x: 0, y: 0, w: 6, h: 7, ...partial.layout };
   return panelSpecSchema.parse({
     id: newPanelId(),
     title: partial.title,
@@ -137,12 +173,18 @@ export function makePanel(partial: {
     query: {
       stream: partial.stream,
       field: partial.field,
+      extraFields: partial.extraFields ?? [],
       scope: "inherit",
       groupBy: partial.groupBy ?? null,
       aggregation: partial.aggregation ?? "avg",
     },
     options: { thresholds: [], useCatalogThresholds: true, decimals: 1 },
-    layout: { x: 0, y: 0, w: 6, h: 7, ...partial.layout },
+    layouts: {
+      orbit: { ...layout },
+      ledger: { ...layout },
+      topology: { ...layout },
+      board: { ...layout },
+    },
     meta: {
       createdBy: partial.createdBy ?? "user",
       prompt: partial.prompt ?? null,
