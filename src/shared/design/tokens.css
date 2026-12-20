@@ -153,10 +153,22 @@ body {
 }
 
 /* Visible focus from a token, never outline:none */
-:focus-visible {
+:focus-visible:not(input, select, textarea) {
   outline: 2px solid var(--color-accent-mark);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* Fields already have a border, so an outside outline read as two rings with a
+   gap between them (and the 4px radius above reshaped the field on focus).
+   Instead the outline is pulled in over the border and the border takes the
+   accent colour: one ring, the field's own shape. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-accent-mark);
+  outline-offset: -1px;
+  border-color: var(--color-accent-mark);
 }
 
 @media (prefers-reduced-motion: reduce) {

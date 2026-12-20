@@ -126,9 +126,11 @@ test.describe('dashboard view switcher', () => {
     await expect(page.getByRole('heading', { name: 'Fleet SOC' })).not.toBeVisible()
   })
 
-  test('the page header offers Share and an Add panel that hands focus to the ask bar', async ({ page }) => {
+  // Share is hidden for now (SHOW_SHARE in src/app/featureFlags.ts) — assert that,
+  // and flip this back to toBeVisible() when the flag is turned on.
+  test('the page header hides Share for now and offers an Add panel that hands focus to the ask bar', async ({ page }) => {
     await signIn(page)
-    await expect(page.getByRole('button', { name: 'Share' }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0)
     await page.getByRole('button', { name: 'New panel' }).click()
     await expect(page.locator('#ask')).toBeFocused()
   })

@@ -212,8 +212,14 @@ export function PanelShell({
                 <span className="@max-[260px]:hidden">
                   {result.freshness.staleCount}/{result.freshness.totalCount} not reporting
                 </span>
-                <span className="hidden @max-[260px]:inline" aria-hidden="true">
+                <span className="hidden @max-[260px]:inline @max-[170px]:hidden" aria-hidden="true">
                   {result.freshness.staleCount} silent
+                </span>
+                {/* Narrowest tiles (~75px of footer): the count alone, coloured by
+                    severity, beside the Explain icon; the sentence is the tooltip. */}
+                <span className="hidden items-center gap-1 @max-[170px]:inline-flex" aria-hidden="true">
+                  <Icon name="dot" className="text-[5px]" />
+                  {result.freshness.staleCount}
                 </span>
               </>
             )}
@@ -226,9 +232,15 @@ export function PanelShell({
               // Revealed on hover or focus where a pointer exists (twelve always-on Explain
               // buttons across the stat row are noise); always shown on touch, and a
               // keyboard user reaches it, which reveals it.
-              className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink focus-visible:opacity-100 disabled:opacity-60 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+              // In the narrowest tiles the footer is ~75px wide: the silent-device count
+              // plus a 63px text button cannot share the line (the button ran off the
+              // panel and under the resize grip). There it collapses to an icon, and
+              // the aria-label keeps the accessible name.
+              aria-label={explaining ? "Reading…" : "Explain"}
+              className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink focus-visible:opacity-100 disabled:opacity-60 @max-[170px]:inline-flex @max-[170px]:size-[22px] @max-[170px]:items-center @max-[170px]:justify-center @max-[170px]:p-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
             >
-              {explaining ? "Reading…" : "Explain"}
+              <span className="@max-[170px]:hidden">{explaining ? "Reading…" : "Explain"}</span>
+              <Icon name="sparkle" className="hidden text-[11px] @max-[170px]:inline" />
             </button>
           )}
         </footer>

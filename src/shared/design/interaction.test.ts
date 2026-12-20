@@ -77,3 +77,30 @@ describe("card edge", () => {
     expect(ruleFor(".card-edge:hover {")).toContain("box-shadow");
   });
 });
+
+// Regression: a focused field showed two rings — its own grey border plus the
+// global outline 2px outside it — and the global 4px radius reshaped the field.
+describe("focus ring on form fields", () => {
+  /** The body of the rule with exactly this selector text in tokens.css. */
+  function tokenRule(selector: string): string {
+    const at = tokens.indexOf(selector);
+    expect(at, `tokens.css has no rule for ${selector}`).toBeGreaterThanOrEqual(0);
+    return tokens.slice(tokens.indexOf("{", at) + 1, tokens.indexOf("}", at));
+  }
+
+  it("draws one ring on inputs, selects and textareas: outline pulled over the border, border in the accent colour", () => {
+    const rule = tokenRule("input:focus-visible,\nselect:focus-visible,\ntextarea:focus-visible");
+    expect(rule).toMatch(/outline:\s*2px solid var\(--color-accent-mark\)/);
+    expect(rule).toMatch(/outline-offset:\s*-1px/);
+    expect(rule).toMatch(/border-color:\s*var\(--color-accent-mark\)/);
+    // Never outline:none — the ring stays visible.
+    expect(rule).not.toMatch(/outline:\s*none/);
+  });
+
+  it("keeps the offset outline and 4px radius for everything that is not a field, and does not reshape fields", () => {
+    const rule = tokenRule(":focus-visible:not(input, select, textarea)");
+    expect(rule).toMatch(/outline-offset:\s*2px/);
+    expect(rule).toMatch(/border-radius:\s*4px/);
+    expect(tokenRule("input:focus-visible,\nselect:focus-visible,\ntextarea:focus-visible")).not.toMatch(/border-radius/);
+  });
+});

@@ -3,12 +3,22 @@
  *  Panel's own query is mocked: the grid and its menu don't need real data
  *  to prove this, and a real Worker doesn't exist in jsdom. */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDashboard } from "../data/dashboardsStore";
 import { makePanel } from "../domain/panelSpec";
+import { boxStyle } from "../domain/gridEngine";
 import { PanelGrid } from "./PanelGrid";
+
+// A live getter so a test can flip the flag the way a developer would in featureFlags.ts.
+const flags = vi.hoisted(() => ({ autoFit: false }));
+vi.mock("../../../app/featureFlags", () => ({
+  get SHOW_AUTO_FIT() {
+    return flags.autoFit;
+  },
+  SHOW_SHARE: false,
+}));
 
 vi.mock("../../../shared/query/useQuery", () => ({
   useQuery: () => ({ result: { status: "loading" }, refreshing: false }),
@@ -30,6 +40,23 @@ function resetDashboard(): void {
 
 beforeEach(() => {
   resetDashboard();
+  flags.autoFit = false;
+});
+
+// Auto-fit is parked behind SHOW_AUTO_FIT (src/app/featureFlags.ts): hidden now,
+// but turning the flag on must bring the working button straight back.
+describe("PanelGrid — Auto-fit button flag", () => {
+  it("does not render the Auto-fit button while SHOW_AUTO_FIT is off", () => {
+    render(<PanelGrid view="board" />);
+    expect(screen.queryByRole("button", { name: "Auto-fit panels" })).not.toBeInTheDocument();
+  });
+
+  it("renders it again, and it still announces the result, once the flag is on", async () => {
+    flags.autoFit = true;
+    render(<PanelGrid view="board" />);
+    await userEvent.click(screen.getByRole("button", { name: "Auto-fit panels" }));
+    expect(await screen.findByText(/^Auto-fit: arranged 2 panels/)).toBeInTheDocument();
+  });
 });
 
 // Regression for the tablet overflow the UI audit found: panels animated their
@@ -95,6 +122,88 @@ describe("PanelGrid — remove from this view / show here (ADR 0002, P9)", () =>
     await userEvent.click(screen.getByRole("button", { name: "Remove Pack temperature from this view" }));
 
     expect(useDashboard.getState().dashboard.panels).toHaveLength(before);
+  });
+});
+
+// While a panel is dragged the user must see where it will land: a dashed slot
+// at the target cell, with neighbours already laid out as they will be after the
+// drop. Pointer events are driven by hand — jsdom has no layout, so the grid's
+// measured width is stubbed to make one column step a known number of pixels.
+describe("PanelGrid — drag preview (drop slot)", () => {
+  const GRID_WIDTH = 1212; // one column step is (1212 - 11 gaps) / 12 + gap ≈ 102px
+  const STEP = 102;
+
+  function stubWidth() {
+    const spy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(GRID_WIDTH);
+    return () => spy.mockRestore();
+  }
+
+  function beginDrag(name: string) {
+    const frame = screen.getByRole("group", { name: new RegExp(`^${name}, row`) });
+    const handle = within(frame).getByRole("button", { name: "Drag to move panel" });
+    fireEvent.pointerDown(handle, { button: 0, isPrimary: true, clientX: 0, clientY: 0, pointerId: 1 });
+    return handle;
+  }
+
+  const moveTo = (x: number, y: number) => fireEvent.pointerMove(document, { clientX: x, clientY: y, isPrimary: true, pointerId: 1 });
+
+  it("shows no slot until a drag starts", () => {
+    const restore = stubWidth();
+    render(<PanelGrid view="board" />);
+    expect(screen.queryByTestId("drop-slot")).not.toBeInTheDocument();
+    restore();
+  });
+
+  it("shows a slot at the target cell while dragging, leaves the panel at its origin, and removes the slot on drop", async () => {
+    const restore = stubWidth();
+    render(<PanelGrid view="board" />);
+    const before = useDashboard.getState().dashboard.panels.find((p) => p.title === "Pack temperature")!.layouts.board!;
+
+    beginDrag("Pack temperature");
+    moveTo(STEP * 2, 0); // two columns right
+    moveTo(STEP * 2, 1); // a second event, as a real drag sends many
+
+    const slot = await screen.findByTestId("drop-slot");
+    expect(slot).toHaveAttribute("aria-hidden", "true");
+    // Two columns right of the origin, in the engine's own pixel maths.
+    expect(slot.style.left).toBe(`${boxStyle({ id: "x", ...before, x: before.x + 2 }, GRID_WIDTH).left}px`);
+
+    // Nothing is committed mid-drag: the stored layout is still the origin.
+    expect(useDashboard.getState().dashboard.panels.find((p) => p.title === "Pack temperature")!.layouts.board!.x).toBe(before.x);
+
+    fireEvent.pointerUp(document, { clientX: STEP * 2, clientY: 1, isPrimary: true, pointerId: 1 });
+    await waitFor(() => expect(screen.queryByTestId("drop-slot")).not.toBeInTheDocument());
+    expect(useDashboard.getState().dashboard.panels.find((p) => p.title === "Pack temperature")!.layouts.board!.x).toBe(before.x + 2);
+    restore();
+  });
+
+  it("Escape cancels the drag: the slot goes away and the layout is untouched", async () => {
+    const restore = stubWidth();
+    render(<PanelGrid view="board" />);
+    const before = useDashboard.getState().dashboard.panels.find((p) => p.title === "Pack temperature")!.layouts.board!;
+
+    beginDrag("Pack temperature");
+    moveTo(STEP * 2, 0);
+    moveTo(STEP * 2, 1);
+    await screen.findByTestId("drop-slot");
+
+    fireEvent.keyDown(document, { key: "Escape", code: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("drop-slot")).not.toBeInTheDocument());
+    expect(useDashboard.getState().dashboard.panels.find((p) => p.title === "Pack temperature")!.layouts.board!.x).toBe(before.x);
+    restore();
+  });
+});
+
+describe("PanelGrid — resize handle placement", () => {
+  // The grip sits just in from the corner, but must stay inside the panel's
+  // 18px padding strip (6px inset + 12px box): insetting it further put it on
+  // top of the footer's "Explain" button in compact tiles.
+  it("insets the resize grip from the corner without entering the panel's content area", () => {
+    render(<PanelGrid view="board" />);
+    const frame = screen.getByRole("group", { name: /^Fleet SOC, row/ });
+    const grip = frame.querySelector<HTMLElement>('[title^="Drag to resize"]')!;
+    expect(grip).toHaveClass("right-1.5", "bottom-1.5", "h-3", "w-3"); // 6 + 12 = 18px = --spacing-panel
+    expect(grip).not.toHaveClass("right-[var(--spacing-panel)]");
   });
 });
 

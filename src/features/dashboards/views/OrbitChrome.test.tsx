@@ -226,3 +226,18 @@ describe("OrbitChrome", () => {
     expect(strokes).toContain("var(--color-warn)");
   });
 });
+
+// Share is parked behind SHOW_SHARE (src/app/featureFlags.ts); Investigate stays.
+describe("OrbitChrome — Share button flag", () => {
+  beforeEach(() => {
+    resetStores();
+    mockedUseQuery.mockReset();
+  });
+
+  it("hides Share while SHOW_SHARE is off but keeps Investigate", () => {
+    setResponder({}, okOutcome({}));
+    render(<OrbitChrome />);
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Investigate/ })).toBeInTheDocument();
+  });
+});

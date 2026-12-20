@@ -19,6 +19,7 @@ import { PanelEditor } from './PanelEditor'
 import { useDashboard } from '../data/dashboardsStore'
 import { useScope } from '../../scope/data/scopeStore'
 import { useUi } from '../../../app/uiStore'
+import { SHOW_SHARE } from '../../../app/featureFlags'
 import { DASH_VIEW_PAGES } from '../views'
 import { Icon } from '../../../shared/ui/Icon'
 import { snapshot, startMeasuring, type PerfSnapshot } from '../../../shared/perf'
@@ -70,19 +71,22 @@ function HeaderActions() {
     'min-h-[var(--control-height)] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3.5 text-[13px] text-ink hover:bg-sunken'
   return (
     <div className="flex items-center gap-2">
-      <button
-        type="button"
-        className={pill}
-        onClick={() => {
-          void navigator.clipboard.writeText(window.location.href).then(() => {
-            setCopied(true)
-            window.setTimeout(() => setCopied(false), 2000)
-          })
-        }}
-      >
-        <Icon name="share" className="mr-1.5 text-[12px]" />
-        {copied ? 'Copied' : 'Share'}
-      </button>
+      {/* Hidden for now (SHOW_SHARE in app/featureFlags.ts); set it to true to bring it back. */}
+      {SHOW_SHARE && (
+        <button
+          type="button"
+          className={pill}
+          onClick={() => {
+            void navigator.clipboard.writeText(window.location.href).then(() => {
+              setCopied(true)
+              window.setTimeout(() => setCopied(false), 2000)
+            })
+          }}
+        >
+          <Icon name="share" className="mr-1.5 text-[12px]" />
+          {copied ? 'Copied' : 'Share'}
+        </button>
+      )}
       <button
         type="button"
         className="min-h-[var(--control-height)] rounded-[var(--radius-control)] bg-accent px-3.5 text-[13px] font-medium text-accent-ink hover:opacity-90"

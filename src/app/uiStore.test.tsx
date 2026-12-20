@@ -49,3 +49,26 @@ describe("dashView", () => {
     expect(localStorage.getItem(DASH_VIEW_KEY)).toBe("ledger");
   });
 });
+
+describe("sidebarCollapsed", () => {
+  const SIDEBAR_KEY = "byteprism.sidebarCollapsed";
+
+  it("starts expanded with nothing stored", async () => {
+    const { useUi } = await import("./uiStore");
+    expect(useUi.getState().sidebarCollapsed).toBe(false);
+  });
+
+  it("toggling flips it and persists the choice for the next load", async () => {
+    const { useUi } = await import("./uiStore");
+    useUi.getState().toggleSidebar();
+    expect(useUi.getState().sidebarCollapsed).toBe(true);
+    expect(localStorage.getItem(SIDEBAR_KEY)).toBe("1");
+
+    vi.resetModules();
+    const fresh = await import("./uiStore");
+    expect(fresh.useUi.getState().sidebarCollapsed).toBe(true);
+
+    fresh.useUi.getState().toggleSidebar();
+    expect(localStorage.getItem(SIDEBAR_KEY)).toBe("0");
+  });
+});

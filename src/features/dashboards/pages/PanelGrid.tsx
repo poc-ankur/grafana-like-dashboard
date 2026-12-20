@@ -15,11 +15,21 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DndContext, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import {
+  DndContext,
+  PointerSensor,
+  useDraggable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
 import { Panel } from "./Panel";
 import { PanelModal } from "./PanelModal";
 import { useDashboard } from "../data/dashboardsStore";
 import { useUi } from "../../../app/uiStore";
+import { SHOW_AUTO_FIT } from "../../../app/featureFlags";
 import {
   autoFit,
   boxStyle,
@@ -42,11 +52,12 @@ const NARROW = 640;
 // footer under the last row instead of hiding the scrollbar.
 const BELOW_GRID_RESERVE = 96;
 
-function DragHandle({ id }: { id: string }) {
-  const { attributes, listeners, setNodeRef } = useDraggable({ id });
+type DraggableBinding = Pick<ReturnType<typeof useDraggable>, "attributes" | "listeners" | "setActivatorNodeRef">;
+
+function DragHandle({ attributes, listeners, setActivatorNodeRef }: DraggableBinding) {
   return (
     <button
-      ref={setNodeRef}
+      ref={setActivatorNodeRef}
       {...listeners}
       {...attributes}
       type="button"
@@ -66,6 +77,9 @@ interface FrameProps {
   columns: number;
   interactive: boolean;
   lifted: boolean;
+  /** True while this panel is pointer-dragged: it rides the cursor from its
+   *  origin box, and the drop slot (not this frame) marks where it will land. */
+  dragging: boolean;
   /** False until the grid has painted once at its measured width: the first
    *  layout must not animate in from the unmeasured (width 0) positions. */
   animate: boolean;
@@ -85,6 +99,7 @@ function Frame({
   columns,
   interactive,
   lifted,
+  dragging,
   animate,
   onKey,
   onResizeStart,
@@ -95,10 +110,19 @@ function Frame({
   onExpand,
 }: FrameProps) {
   const geometry = boxStyle(box, width, columns);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform } = useDraggable({ id: spec.id, disabled: !interactive });
 
   return (
     <div
-      style={{ position: "absolute", ...geometry, transition: lifted || !animate ? "none" : "left var(--motion-base) var(--ease-out), top var(--motion-base) var(--ease-out)" }}
+      ref={setNodeRef}
+      style={{
+        position: "absolute",
+        ...geometry,
+        transition: lifted || dragging || !animate ? "none" : "left var(--motion-base) var(--ease-out), top var(--motion-base) var(--ease-out)",
+        ...(dragging && transform
+          ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 30, opacity: 0.92, boxShadow: "0 12px 32px rgba(0,0,0,0.28)" }
+          : null),
+      }}
       tabIndex={0}
       role="group"
       aria-label={`${spec.title}, row ${box.y + 1}, column ${box.x + 1}, ${box.w} by ${box.h}${lifted ? ", lifted" : ""}`}
@@ -144,7 +168,7 @@ function Frame({
             <button type="button" onClick={onRemove} aria-label={`Delete ${spec.title}`} className="rounded p-1 text-muted transition duration-150 hover:bg-crit/10 hover:text-crit-ink active:scale-90">
               <Icon name="delete" className="text-[12px]" />
             </button>
-            {interactive && <DragHandle id={spec.id} />}
+            {interactive && <DragHandle attributes={attributes} listeners={listeners} setActivatorNodeRef={setActivatorNodeRef} />}
           </div>
             <button
               type="button"
@@ -165,7 +189,7 @@ function Frame({
           onPointerDown={onResizeStart}
           role="presentation"
           title="Drag to resize · or press Shift with the arrow keys"
-          className="absolute right-0.5 bottom-0.5 h-4 w-4 cursor-se-resize touch-none opacity-0 transition-opacity duration-150 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
+          className="absolute right-1.5 bottom-1.5 h-3 w-3 cursor-se-resize touch-none opacity-0 transition-opacity duration-150 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
         >
           <Icon name="resize" className="rotate-90 text-[10px] text-muted" />
         </span>
@@ -196,6 +220,10 @@ export function PanelGrid({ view }: { view: DashView }) {
   const [announcement, setAnnouncement] = useState("");
   // The expanded panel, and the button that opened it (focus returns there).
   const [expanded, setExpanded] = useState<{ id: string; opener: HTMLElement } | null>(null);
+  // The panel a pointer drag has lifted, and how many grid cells it is over from
+  // its origin. Held in cells, not pixels, so state (and the live re-layout)
+  // only changes when the target cell does.
+  const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const resizing = useRef<{ id: string; startX: number; startY: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -231,7 +259,11 @@ export function PanelGrid({ view }: { view: DashView }) {
   // Below the tablet breakpoint the dashboard reflows to one column in reading
   // order rather than shrinking panels into illegibility. The stored layout is
   // untouched, so going back to a wide screen restores it exactly.
-  const boxes = narrow ? reflow(stored, columns) : stored;
+  const settled = narrow ? reflow(stored, columns) : stored;
+  // While dragging, every other panel is laid out as it will be after the drop
+  // (a live preview), and the dragged panel's landing box becomes the slot.
+  const boxes = drag && !narrow ? moveBy(stored, drag.id, drag.dx, drag.dy, columns) : settled;
+  const slot = drag && !narrow ? boxes.find((b) => b.id === drag.id) : undefined;
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -270,7 +302,16 @@ export function PanelGrid({ view }: { view: DashView }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoFitRequest]);
 
+  const onDragStart = (event: DragStartEvent) => setDrag({ id: String(event.active.id), dx: 0, dy: 0 });
+
+  const onDragMove = (event: DragMoveEvent) => {
+    const id = String(event.active.id);
+    const { dx, dy } = deltaToGrid(event.delta.x, event.delta.y, width, columns);
+    setDrag((current) => (current && current.dx === dx && current.dy === dy ? current : { id, dx, dy }));
+  };
+
   const onDragEnd = (event: DragEndEvent) => {
+    setDrag(null);
     const id = String(event.active.id);
     const { dx, dy } = deltaToGrid(event.delta.x, event.delta.y, width, columns);
     if (dx === 0 && dy === 0) return;
@@ -361,7 +402,9 @@ export function PanelGrid({ view }: { view: DashView }) {
         {announcement}
       </div>
 
-      {!narrow && (
+      {/* Hidden for now (SHOW_AUTO_FIT in app/featureFlags.ts). Set it to true to
+          bring the button back; performAutoFit and the palette command are intact. */}
+      {SHOW_AUTO_FIT && !narrow && (
         <div className="mb-3 flex justify-end">
           <button
             type="button"
@@ -374,10 +417,25 @@ export function PanelGrid({ view }: { view: DashView }) {
         </div>
       )}
 
-      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => setDrag(null)}>
         <div ref={hostRef} className="relative w-full" style={{ height: gridHeight(boxes) }}>
+          {slot && (
+            <div
+              data-testid="drop-slot"
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                ...boxStyle(slot, width, columns),
+                transition: animate ? "left var(--motion-base) var(--ease-out), top var(--motion-base) var(--ease-out)" : "none",
+              }}
+              className="pointer-events-none rounded-[var(--radius-panel)] border-2 border-dashed border-accent-mark bg-accent/10"
+            />
+          )}
           {panels.map((spec) => {
-            const box = boxes.find((b) => b.id === spec.id);
+            const dragging = drag?.id === spec.id;
+            // The dragged panel stays at its origin and rides the cursor; the
+            // slot, not the panel, shows where it will land.
+            const box = (dragging ? stored : boxes).find((b) => b.id === spec.id);
             if (!box) return null;
             return (
               <Frame
@@ -388,6 +446,7 @@ export function PanelGrid({ view }: { view: DashView }) {
                 columns={columns}
                 interactive={!narrow}
                 lifted={liftedId === spec.id}
+                dragging={dragging}
                 animate={animate}
                 onKey={onKey(spec.id)}
                 onResizeStart={onResizeStart(spec.id)}

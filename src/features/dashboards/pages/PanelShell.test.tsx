@@ -4,7 +4,7 @@
  * thinnest-tested layer in the app.
  */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { makeFreshness, result } from '../../../test/factories'
@@ -176,6 +176,34 @@ describe('PanelShell — the ok state', () => {
     expect(explain).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     expect(onExplain).toHaveBeenCalledOnce()
+  })
+
+  // Regression: in a ~75px-wide tile the footer holds the "N silent" count and a
+  // 63px text button; Explain overflowed the panel and sat under the resize grip.
+  // At that width it collapses to an icon, and keeps its accessible name.
+  it('collapses Explain to an icon in the narrowest tiles without losing its accessible name', () => {
+    render(
+      <PanelShell title="x" result={result.ok({})} onExplain={() => {}}>
+        {() => null}
+      </PanelShell>,
+    )
+    const explain = screen.getByRole('button', { name: 'Explain' })
+    expect(explain).toHaveAttribute('aria-label', 'Explain')
+    expect(within(explain).getByText('Explain')).toHaveClass('@max-[170px]:hidden')
+    expect(explain).toHaveClass('@max-[170px]:size-[22px]')
+  })
+
+  it('offers a count-only stale label for the narrowest tiles, keeping the full sentence as the tooltip', () => {
+    render(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ staleCount: 59, totalCount: 1200 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    const compact = screen.getByText('59', { selector: 'span.\\@max-\\[170px\\]\\:inline-flex' })
+    expect(compact).toHaveAttribute('aria-hidden', 'true')
+    expect(compact.closest('p')).toHaveAttribute('title', '59 of 1200 devices are not reporting and are excluded from this panel')
+    // The 260px "N silent" label steps aside at that width rather than stacking with it.
+    expect(screen.getByText('59 silent')).toHaveClass('@max-[170px]:hidden')
   })
 
   it('renders no stale line at all when every device is reporting', () => {

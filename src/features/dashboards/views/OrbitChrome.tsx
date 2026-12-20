@@ -11,6 +11,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useDashboard } from "../data/dashboardsStore";
 import { useScope } from "../../scope/data/scopeStore";
 import { useUi } from "../../../app/uiStore";
+import { SHOW_SHARE } from "../../../app/featureFlags";
 import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import { effectiveThresholds } from "../domain/panelSpec";
@@ -364,14 +365,17 @@ export function OrbitChrome() {
               >
                 Investigate <Icon name="arrowOut" className="ml-1 text-[12px]" />
               </button>
-              <button
-                type="button"
-                onClick={share}
-                className="min-h-[36px] rounded-full border border-line-strong px-4 text-[13px] text-ink hover:bg-sunken"
-              >
-                <Icon name="share" className="mr-1.5 text-[12px]" />
-              {copied ? "Copied" : "Share"}
-              </button>
+              {/* Hidden for now (SHOW_SHARE in app/featureFlags.ts); set it to true to bring it back. */}
+              {SHOW_SHARE && (
+                <button
+                  type="button"
+                  onClick={share}
+                  className="min-h-[36px] rounded-full border border-line-strong px-4 text-[13px] text-ink hover:bg-sunken"
+                >
+                  <Icon name="share" className="mr-1.5 text-[12px]" />
+                  {copied ? "Copied" : "Share"}
+                </button>
+              )}
             </div>
           </div>
           <div className="mt-6 flex gap-6">

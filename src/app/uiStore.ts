@@ -35,8 +35,15 @@ function initialDashView(): DashView {
   return stored && (DASH_VIEWS as readonly string[]).includes(stored) ? (stored as DashView) : DEFAULT_DASH_VIEW;
 }
 
+const SIDEBAR_KEY = "byteprism.sidebarCollapsed";
+
 interface UiState {
   theme: Theme;
+  /** The user's choice to shrink the sidebar to its icon rail. Narrow screens
+   *  force the rail regardless (AppShell), without touching this preference. */
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleSidebar: () => void;
   forcedFault: ForcedFault;
   /** Which of the four Dashboards layout styles is showing. URL-synced by
    *  app/useDashViewUrlSync.ts, the same way scope is synced by the scope
@@ -60,6 +67,12 @@ export const useUi = create<UiState>((set, get) => {
 
   return {
     theme,
+    sidebarCollapsed: localStorage.getItem(SIDEBAR_KEY) === "1",
+    setSidebarCollapsed: (collapsed) => {
+      localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+      set({ sidebarCollapsed: collapsed });
+    },
+    toggleSidebar: () => get().setSidebarCollapsed(!get().sidebarCollapsed),
     forcedFault: null,
     dashView: initialDashView(),
     autoFitRequest: 0,

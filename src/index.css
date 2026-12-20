@@ -324,57 +324,72 @@
   display: inline;
 }
 
-/* Tablet and below: the sidebar becomes a 64px icon rail. The page, not the
-   viewport, decides its own layout from the width it is left with (container
-   queries in the views), so the rail is what hands them that width back. */
-@media (max-width: 1024px) {
-  .sidebar {
-    flex-basis: 64px;
-    align-items: center;
-    padding-right: 8px;
-    padding-left: 8px;
-  }
+/* The sidebar as a 64px icon rail. AppShell adds .is-rail when the user has
+   collapsed it or the viewport is tablet-width or narrower — it owns that rule,
+   rather than a media query, so both causes share one set of styles. The page,
+   not the viewport, decides its own layout from the width it is left with
+   (container queries in the views), so the rail is what hands them that width
+   back. */
+.sidebar {
+  transition: flex-basis var(--motion-base) var(--ease-out);
+}
 
-  .brand {
-    padding: 0;
-  }
+.is-rail .sidebar {
+  flex-basis: 64px;
+  align-items: center;
+  padding-right: 8px;
+  padding-left: 8px;
+}
 
-  .brand-logo {
-    width: 40px;
-  }
+.is-rail .brand {
+  padding: 0;
+}
 
-  .rail-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+.is-rail .brand-logo {
+  width: 40px;
+}
 
-  .sidebar nav,
-  .sidebar-footer,
-  .sidebar-actions {
-    align-items: center;
-  }
+.is-rail .rail-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
-  .nav-caption {
-    display: none;
-  }
+.is-rail .sidebar nav,
+.is-rail .sidebar-footer,
+.is-rail .sidebar-actions {
+  align-items: center;
+}
 
-  .nav-link {
-    justify-content: center;
-    padding: 8px;
-  }
+.is-rail .nav-caption {
+  display: none;
+}
 
-  .dash-view-list {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: none;
-  }
+.is-rail .nav-link {
+  justify-content: center;
+  padding: 8px;
+}
 
-  .sidebar-user,
-  .environment-badge {
-    display: none;
-  }
+.is-rail .dash-view-list {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: none;
+}
+
+.is-rail .sidebar-user,
+.is-rail .environment-badge {
+  display: none;
+}
+
+/* The collapse control spans the footer when expanded, and is just its icon in
+   the rail like every other footer button. */
+.sidebar-toggle {
+  align-self: stretch;
+}
+
+.is-rail .sidebar-toggle {
+  align-self: center;
 }

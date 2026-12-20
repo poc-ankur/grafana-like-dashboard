@@ -10,6 +10,8 @@
 
 const ICONS = {
   add: "plus",
+  collapseNav: "angles-left",
+  expandNav: "angles-right",
   arrowOut: "arrow-up-right-from-square",
   board: "grip",
   caretDown: "caret-down",
