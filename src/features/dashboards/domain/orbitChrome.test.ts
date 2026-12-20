@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PanelStats } from "../../../shared/analytics/stats";
 import type { Freshness } from "../../../shared/query/types";
-import { breachLevel, countBreaching, pickWorstSignal, reportingBudget, reportingLevel, signalLevel, summarizeOrbit, type OrbitSignal } from "./orbitChrome";
+import { breachLevel, countBreaching, hasPendingSignals, pickWorstSignal, reportingBudget, reportingLevel, signalLevel, summarizeOrbit, type OrbitSignal } from "./orbitChrome";
 
 function stats(partial: Partial<PanelStats>): PanelStats {
   return {
@@ -146,5 +146,24 @@ describe("breachLevel", () => {
     expect(breachLevel([clean, warn, crit])).toBe("crit");
     expect(breachLevel([clean, warn])).toBe("warn");
     expect(breachLevel([clean, clean])).toBe("ok");
+  });
+});
+
+// Regression for the UI audit (E2): Ledger's chrome described the fleet from a
+// partial set of signals on first paint — "no panels with thresholds to watch"
+// while the probes were still loading. Pending must be knowable.
+describe("hasPendingSignals", () => {
+  it("is pending until every tracked panel has settled", () => {
+    expect(hasPendingSignals(["a", "b"], new Set())).toBe(true);
+    expect(hasPendingSignals(["a", "b"], new Set(["a"]))).toBe(true);
+    expect(hasPendingSignals(["a", "b"], new Set(["a", "b"]))).toBe(false);
+  });
+
+  it("is never pending when nothing is tracked — that really is an empty dashboard", () => {
+    expect(hasPendingSignals([], new Set())).toBe(false);
+  });
+
+  it("ignores settled panels that are no longer tracked", () => {
+    expect(hasPendingSignals(["a"], new Set(["a", "gone"]))).toBe(false);
   });
 });

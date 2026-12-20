@@ -63,7 +63,7 @@ export function HeatmapBody({ series, unit, decimals }: Pick<ChartProps, "series
           ),
         )}
       </svg>
-      <div className="mt-1.5 flex justify-between font-mono text-[11px] text-muted">
+      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
         <span>{clockHM(tMin)}</span>
         <span>
           {formatValue(vMin, unit, decimals)}–{formatValue(vMax, unit, decimals)}

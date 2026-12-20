@@ -104,7 +104,7 @@ export function RangeBarsBody({
           return <rect key={b.t} x={cx - slot * 0.2} y={avgY} width={slot * 0.4} height={Math.max(yBottom - avgY, 0.5)} fill={color} />;
         })}
       </svg>
-      <div className="mt-1.5 flex justify-between font-mono text-[11px] text-muted">
+      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
         <span>{clockHM(avg.points[0]![0])}</span>
         <span>
           {formatValue(lo, unit, decimals)}–{formatValue(hi, unit, decimals)}

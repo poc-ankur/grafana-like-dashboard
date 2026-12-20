@@ -3,7 +3,7 @@
  *  Panel's own query is mocked: the grid and its menu don't need real data
  *  to prove this, and a real Worker doesn't exist in jsdom. */
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDashboard } from "../data/dashboardsStore";
@@ -32,10 +32,34 @@ beforeEach(() => {
   resetDashboard();
 });
 
+// Regression for the tablet overflow the UI audit found: panels animated their
+// first layout in from unmeasured (width 0) positions, so right after load they
+// sat far off to the side. The first layout must snap; later ones may glide.
+describe("PanelGrid — first layout", () => {
+  it("does not animate panels into their first layout, then allows it", async () => {
+    render(<PanelGrid view="board" />);
+    const frame = screen.getByRole("group", { name: /^Fleet SOC, row/ });
+    expect(frame.style.transition).toBe("none");
+
+    await waitFor(() => expect(frame.style.transition).toContain("left"));
+  });
+});
+
 describe("PanelGrid — remove from this view / show here (ADR 0002, P9)", () => {
   it("has no 'hidden from this view' disclosure while every panel has a slot", () => {
     render(<PanelGrid view="board" />);
     expect(screen.queryByText(/hidden from this view/)).not.toBeInTheDocument();
+  });
+
+  // UI audit (A5): a disclosure above the grid pushes the first chart down for
+  // what is the exception, not the rule.
+  it("puts the 'hidden from this view' disclosure after the grid, not above it", async () => {
+    render(<PanelGrid view="board" />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Pack temperature from this view" }));
+
+    const disclosure = screen.getByText("1 panel hidden from this view").closest("details")!;
+    const remainingPanel = screen.getByRole("group", { name: /^Fleet SOC, row/ });
+    expect(remainingPanel.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("removing a panel from this view hides it here but keeps it everywhere else", async () => {

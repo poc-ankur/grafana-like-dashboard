@@ -29,7 +29,7 @@ test.describe('dashboard', () => {
     const before = await page.getByRole('group', { name: /, row \d+, column \d+/ }).count()
 
     await page.getByLabel('Describe a panel to add').fill('pack voltage for the last 6 hours')
-    await page.getByRole('button', { name: 'Add panel', exact: true }).click()
+    await page.getByRole('button', { name: 'Generate panel', exact: true }).click()
 
     const panels = page.getByRole('group', { name: /, row \d+, column \d+/ })
     await expect(async () => {
@@ -48,7 +48,7 @@ test.describe('dashboard', () => {
   test('the add-panel button is unavailable until something is asked', async ({ page }) => {
     await signIn(page)
 
-    const add = page.getByRole('button', { name: 'Add panel', exact: true })
+    const add = page.getByRole('button', { name: 'Generate panel', exact: true })
     await expect(add).toBeDisabled()
 
     await page.getByLabel('Describe a panel to add').fill('motor temperature')

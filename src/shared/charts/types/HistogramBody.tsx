@@ -35,7 +35,7 @@ export function HistogramBody({ rows, unit, decimals }: Pick<ChartProps, "rows" 
           />
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-[12px] text-muted">
+      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
         <span>{formatValue(lo, unit, decimals)}</span>
         <span>{live.length} devices</span>
         <span>{formatValue(hi, unit, decimals)}</span>

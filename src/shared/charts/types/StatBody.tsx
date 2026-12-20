@@ -24,13 +24,13 @@ export function StatBody({ series, unit, decimals, thresholds }: Pick<ChartProps
   return (
     <div className="flex h-full min-h-0 flex-col justify-center overflow-hidden">
       <div
-        className="font-mono text-[clamp(26px,5cqw,40px)] leading-none font-medium tabular-nums"
+        className="font-mono text-[clamp(26px,5cqw,40px)] leading-none font-semibold tabular-nums"
         style={{ color: latest.stale ? "var(--color-stale)" : LEVEL_COLOR[level] }}
       >
         {latest.value.toFixed(decimals)}
         {unit && <span className="ml-1 text-[0.45em] text-muted">{unit}</span>}
       </div>
-      <div className="mt-1.5 font-mono text-[12px] text-muted">
+      <div className="mt-1.5 text-[12px] text-muted">
         {delta >= 0 ? "+" : ""}
         {delta.toFixed(decimals)} over the window
       </div>

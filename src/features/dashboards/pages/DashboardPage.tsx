@@ -63,11 +63,11 @@ function PerfReadout() {
 }
 
 /** Share copies the current URL (scope, range and view all live in it);
- *  Add panel hands focus to the ask bar, the fast route to a panel. */
+ *  New panel hands focus to the ask bar, the fast route to a panel. */
 function HeaderActions() {
   const [copied, setCopied] = useState(false)
   const pill =
-    'min-h-[36px] rounded-full border border-line-strong bg-surface px-4 text-[13px] text-ink hover:bg-sunken'
+    'min-h-[var(--control-height)] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3.5 text-[13px] text-ink hover:bg-sunken'
   return (
     <div className="flex items-center gap-2">
       <button
@@ -85,12 +85,11 @@ function HeaderActions() {
       </button>
       <button
         type="button"
-        className="min-h-[36px] rounded-full bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90"
-        aria-label="New panel"
+        className="min-h-[var(--control-height)] rounded-[var(--radius-control)] bg-accent px-3.5 text-[13px] font-medium text-accent-ink hover:opacity-90"
         onClick={() => document.getElementById('ask')?.focus()}
       >
-        <Icon name="add" className="mr-1.5 text-[11px]" />
-        Add panel
+        <Icon name="add" className="mr-1.5 text-[12px]" />
+        New panel
       </button>
     </div>
   )
@@ -101,7 +100,6 @@ export function DashboardPage() {
   const hydrated = useDashboard((s) => s.hydrated)
   const dashboardName = useDashboard((s) => s.dashboard.name)
   const dashView = useUi((s) => s.dashView)
-  const live = useScope((s) => s.live)
   useUrlSync()
   useDashViewUrlSync()
 
@@ -122,35 +120,23 @@ export function DashboardPage() {
         Skip to dashboard
       </a>
 
-      <header className="flex flex-wrap items-end gap-x-3 gap-y-2 px-5 pt-5 pb-3">
+      {/* The H1 is the dashboard's own name; the product name lives in the
+          sidebar logo. The view style is chosen in the sidebar, so it is not
+          repeated here as a fake breadcrumb segment. */}
+      <header className="flex flex-wrap items-end gap-x-3 gap-y-1 px-5 pt-5 pb-3">
         <div className="min-w-0">
-          <p className="font-mono text-[12px] text-muted">
-            Dashboards <span aria-hidden="true">/</span> {dashboardName} <span aria-hidden="true">/</span>{' '}
-            <span className="capitalize">{dashView}</span>
-          </p>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-[28px] font-medium leading-none tracking-[-0.02em]">BytePrism</h1>
-            <span
-              className={
-                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] ' +
-                (live ? 'bg-sunken text-ink' : 'bg-sunken text-muted')
-              }
-            >
-              <Icon name="dot" className={'text-[7px] ' + (live ? 'text-ok' : 'text-muted')} />
-              {live ? 'Live · 5s' : 'Paused'}
-            </span>
-          </div>
+          <p className="text-[12px] font-medium text-muted">Dashboards</p>
+          <h1 className="mt-0.5 text-[24px] leading-tight font-semibold tracking-[-0.01em]">{dashboardName}</h1>
         </div>
         <span className="flex-1" />
-        <p className="hidden font-mono text-[12px] text-muted lg:block">
-          <kbd className="rounded border border-line px-1 py-0.5">Ctrl</kbd>
+        <p className="hidden text-[12px] text-muted lg:block">
+          <kbd className="rounded border border-line px-1 py-0.5 font-mono">Ctrl</kbd>
           <span className="mx-0.5">+</span>
-          <kbd className="rounded border border-line px-1 py-0.5">K</kbd> for commands
+          <kbd className="rounded border border-line px-1 py-0.5 font-mono">K</kbd> for commands
         </p>
-        <HeaderActions />
       </header>
 
-      <ScopeBar />
+      <ScopeBar actions={<HeaderActions />} />
 
       <div className="px-5 pt-4">
         <AskBar />

@@ -1,8 +1,8 @@
 /**
- * Light/dark switch for the top navigation. It lives in the shell's top bar,
+ * Light/dark switch in the shell's sidebar. It lives there,
  * not in a page's scope bar, because the theme is app-wide: every Dashboards
  * view (and every other page) reads it, so it belongs where all of them
- * share a header. The label names the theme you will *get*, which is what a
+ * share the sidebar. The label names the theme you will *get*, which is what a
  * screen-reader user needs to hear; the icon is the same, as a glance cue.
  */
 
@@ -15,9 +15,9 @@ export function ThemeToggle() {
   const target = theme === "light" ? "dark" : "light";
 
   return (
-    <button type="button" className="topbar-button" onClick={toggleTheme} aria-label={`Switch to ${target} theme`}>
+    <button type="button" className="shell-button" onClick={toggleTheme} aria-label={`Switch to ${target} theme`} title={`Switch to ${target} theme`}>
       <Icon name={target === "dark" ? "moon" : "sun"} />
-      <span>{target === "dark" ? "Dark" : "Light"}</span>
+      <span className="rail-label" aria-hidden="true">{target === "dark" ? "Dark" : "Light"}</span>
     </button>
   );
 }

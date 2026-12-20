@@ -56,7 +56,7 @@ export function TreemapBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
           </g>
         ))}
       </svg>
-      <p className="mt-1.5 font-mono text-[11px] text-muted">
+      <p className="mt-1.5 text-[12px] text-muted">
         {formatValue(total, unit, decimals)} across {sampleSize} sampled device{sampleSize === 1 ? "" : "s"}
       </p>
     </div>

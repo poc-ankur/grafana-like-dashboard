@@ -61,13 +61,13 @@ function DetailsRail({ node, onViewDevices }: { node: TopologyNode; onViewDevice
       <div className="mt-1 flex items-center justify-between gap-2">
         <h3 className="text-[22px] font-medium tracking-tight text-ink">{node.label}</h3>
         <span
-          className="rounded-full px-2.5 py-1 font-mono text-[11px]"
+          className="rounded-full px-2.5 py-1 text-[12px]"
           style={{ background: "var(--color-sunken)", color: LEVEL_COLOR[level] }}
         >
           <Icon name="dot" className="mr-1 text-[7px]" />{level === "ok" ? "Healthy" : level === "warn" ? "Degraded" : "Needs attention"}
         </span>
       </div>
-      <p className="mt-1 font-mono text-[12px] text-muted">
+      <p className="mt-1 text-[12px] text-muted">
         {node.deviceCount} device{node.deviceCount === 1 ? "" : "s"} · {unhealthy} not fully live
       </p>
       <ul className="mt-4 flex flex-col gap-3 border-t border-line pt-4 text-[13px]">
@@ -80,7 +80,7 @@ function DetailsRail({ node, onViewDevices }: { node: TopologyNode; onViewDevice
                 style={{ width: `${pct(node.healthCounts[health], node.deviceCount)}%`, background: HEALTH_BAR[health] }}
               />
             </span>
-            <span className="font-mono tabular-nums text-ink">{node.healthCounts[health]}</span>
+            <span className="tabular-nums text-ink">{node.healthCounts[health]}</span>
           </li>
         ))}
       </ul>
@@ -177,7 +177,7 @@ function Graph({
             >
               {selected && bad > 0 && (
                 <span
-                  className="absolute -top-3 left-2 whitespace-nowrap rounded-md bg-accent px-1.5 py-0.5 font-mono text-[10px] text-accent-ink"
+                  className="absolute -top-3 left-2 whitespace-nowrap rounded-md bg-accent px-1.5 py-0.5 text-[10px] text-accent-ink"
                   aria-hidden="true"
                 >
                   <Icon name="caretUp" className="mr-0.5" /> {bad} not live
@@ -187,7 +187,7 @@ function Graph({
                 <span aria-hidden="true" className="size-2 rounded-full" style={{ background: nodeColor(n) }} />
                 {n.label}{" "}
               </span>
-              <span className="font-mono text-[11px] text-muted">{n.deviceCount}</span>
+              <span className="text-[12px] text-muted">{n.deviceCount}</span>
             </button>
           );
         })}
@@ -248,7 +248,7 @@ export function TopologyChrome() {
           </div>
           {cause && (
             <div className="mx-auto mt-5 max-w-[560px] rounded-[14px] bg-ink px-4 py-3 text-canvas">
-              <p className="font-mono text-[11px] opacity-70"><Icon name="sparkle" className="mr-1" />Likely cause · from device health</p>
+              <p className="text-[12px] opacity-70"><Icon name="sparkle" className="mr-1" />Likely cause · from device health</p>
               <p className="mt-1 text-[13px]">
                 {cause.node.label} holds {cause.bad} of the {cause.total} devices that are degraded, stale or dead.
               </p>

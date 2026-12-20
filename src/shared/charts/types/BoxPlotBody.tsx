@@ -89,7 +89,7 @@ export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
           );
         })}
       </svg>
-      <ul className="mt-1.5 flex justify-around font-mono text-[11px] text-muted">
+      <ul className="mt-1.5 flex justify-around text-[12px] text-muted">
         {boxes.map((b) => (
           <li key={b.key} className="truncate px-0.5 text-center" title={b.key}>
             {b.key}

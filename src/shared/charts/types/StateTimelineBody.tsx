@@ -57,7 +57,7 @@ export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "s
         ))}
       </div>
       {/* Only worth the row where the band is wide enough to read a time against. */}
-      <div className="mt-1.5 hidden justify-between font-mono text-[11px] text-muted @min-[480px]:flex">
+      <div className="mt-1.5 hidden justify-between text-[12px] text-muted @min-[480px]:flex">
         <span>{clockHM(from)}</span>
         <span>{clockHM(to)}</span>
       </div>

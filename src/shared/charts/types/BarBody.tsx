@@ -45,7 +45,7 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
                 />
               ))}
             </span>
-            <span className="font-mono text-[12px] tabular-nums" style={{ color: LEVEL_COLOR[level] }}>
+            <span className="text-[12px] tabular-nums" style={{ color: LEVEL_COLOR[level] }}>
               {formatValue(bar.value, unit, decimals)}
             </span>
           </li>

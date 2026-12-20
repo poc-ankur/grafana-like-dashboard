@@ -60,7 +60,7 @@ export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }
         ))}
       </svg>
       </div>
-      <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-muted">
+      <div className="mt-1.5 flex items-center justify-between text-[12px] text-muted">
         <span>{xField?.label ?? field} →</span>
         <span>↑ {yField?.label ?? yKey}</span>
       </div>

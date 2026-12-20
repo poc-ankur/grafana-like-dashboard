@@ -89,11 +89,11 @@ function KpiTile({ tile }: { tile: Tile }) {
       <p className="text-[13px] text-muted">{tile.label}</p>
       <div className="mt-1 flex items-end justify-between gap-3">
         <div>
-          <p className="whitespace-nowrap font-mono text-[22px] font-medium leading-none tabular-nums" style={{ color: level ? LEVEL_COLOR[level] : "var(--color-ink)" }}>
+          <p className="font-mono whitespace-nowrap text-[22px] font-semibold leading-none tabular-nums" style={{ color: level ? LEVEL_COLOR[level] : "var(--color-ink)" }}>
             {last === undefined ? "—" : formatValue(last, tile.unit, tile.decimals)}
           </p>
           {change !== null && (
-            <span className="mt-2 inline-block rounded-full bg-sunken px-2 py-0.5 font-mono text-[11px] text-muted">
+            <span className="mt-2 inline-block rounded-full bg-sunken px-2 py-0.5 text-[12px] text-muted">
               <Icon name={change >= 0 ? "caretUp" : "caretDown"} className="mr-1" />
               {Math.abs(change).toFixed(1)}%
             </span>

@@ -71,7 +71,7 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 
   if (freshness.stale) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 font-mono text-[12px] text-warn-ink">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 text-[12px] text-warn-ink">
         <Icon name="clock" className="text-[10px]" />
         stale · {label}
       </span>
@@ -79,7 +79,7 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
   }
 
   return (
-    <span className="@max-[300px]:hidden shrink-0 font-mono text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
+    <span className="@max-[300px]:hidden shrink-0 text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
       {label}
     </span>
   );
@@ -105,7 +105,7 @@ export function PanelShell({
   return (
     <section
       className={
-        "card-edge @container relative flex flex-col rounded-[var(--radius-panel)] p-[var(--spacing-panel)]" +
+        "card-edge group @container relative flex flex-col rounded-[var(--radius-panel)] p-[var(--spacing-panel)]" +
         (fill ? " h-full" : "")
       }
       aria-busy={result.status === "loading"}
@@ -114,7 +114,9 @@ export function PanelShell({
           header clear of the one icon that is always showing. */}
       <header className={"mb-2.5 flex items-start justify-between gap-2" + (actions ? " pr-8" : "")}>
         <div className="min-w-0">
-          <h2 className="truncate text-[14px] font-semibold text-ink">{title}</h2>
+          <h2 className="truncate text-[14px] font-semibold text-ink" title={title}>
+            {title}
+          </h2>
           {/* Drops before the title ever does: on a narrow panel, two
               truncated lines is worse than one, and the full string is
               still one hover away. */}
@@ -187,14 +189,16 @@ export function PanelShell({
 
       {result.status === "ok" && (
         <footer className="mt-2 flex h-[22px] shrink-0 items-center justify-between gap-2">
-          {/* One line, always. A wrapping footer steals height from small
-              panels, which is how a stat tile ends up with its number cut in
-              half. */}
+          {/* One line, always — a wrapping footer steals height from small panels,
+              which is how a stat tile ends up with its number cut in half. But
+              this is the line that keeps the product honest, so it is never
+              truncated: on a narrow panel it shortens to "N silent" (the count is
+              what matters) and the full sentence stays in the tooltip. */}
           <p
             // Amber for a few silent devices, red once a tenth or more are — the
             // same reporting rule the Orbit dial and Ledger use.
             className={
-              "truncate font-mono text-[12px] " +
+              "shrink-0 text-[12px] whitespace-nowrap " +
               (reportingLevel(100 * (1 - result.freshness.staleCount / Math.max(result.freshness.totalCount, 1))) === "crit" ? "text-crit-ink" : "text-warn-ink")
             }
             title={
@@ -203,16 +207,26 @@ export function PanelShell({
                 : undefined
             }
           >
-            {result.freshness.staleCount > 0
-              ? `${result.freshness.staleCount}/${result.freshness.totalCount} not reporting`
-              : ""}
+            {result.freshness.staleCount > 0 && (
+              <>
+                <span className="@max-[260px]:hidden">
+                  {result.freshness.staleCount}/{result.freshness.totalCount} not reporting
+                </span>
+                <span className="hidden @max-[260px]:inline" aria-hidden="true">
+                  {result.freshness.staleCount} silent
+                </span>
+              </>
+            )}
           </p>
           {onExplain && (
             <button
               type="button"
               onClick={onExplain}
               disabled={explaining}
-              className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink disabled:opacity-60"
+              // Revealed on hover or focus where a pointer exists (twelve always-on Explain
+              // buttons across the stat row are noise); always shown on touch, and a
+              // keyboard user reaches it, which reveals it.
+              className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink focus-visible:opacity-100 disabled:opacity-60 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
             >
               {explaining ? "Reading…" : "Explain"}
             </button>
@@ -224,7 +238,7 @@ export function PanelShell({
         <div className="mt-2 rounded-[8px] bg-sunken p-2.5">
           <p className="text-[12px] leading-relaxed text-ink">{summary.text}</p>
           <div className="mt-1.5 flex items-center justify-between">
-            <span className="font-mono text-[12px] text-muted">
+            <span className="text-[12px] text-muted">
               {summary.source === "model" ? "phrased by model · figures computed" : "computed locally"}
             </span>
             {onDismissSummary && (

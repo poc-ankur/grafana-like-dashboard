@@ -16,7 +16,7 @@ import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import { effectiveThresholds } from "../domain/panelSpec";
 import { formatValue, resolveRange } from "../../../shared/time";
 import type { QueryRequest } from "../../../shared/query/types";
-import { breachLevel, reportingBudget, reportingLevel, signalLevel, summarizeOrbit, type Level, type OrbitSignal } from "../domain/orbitChrome";
+import { breachLevel, hasPendingSignals, reportingBudget, reportingLevel, signalLevel, summarizeOrbit, type Level, type OrbitSignal } from "../domain/orbitChrome";
 import type { ScopeContext } from "../domain/panelQuery";
 import { LEVEL_COLOR, LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
 import { getStream } from "../../../shared/catalog/streams";
@@ -195,7 +195,7 @@ function OrbitDial({
               >
                 <span className="max-w-full truncate font-medium">{signal.title}</span>
                 {reading && (
-                  <span className={"font-mono " + (isWorst ? "text-canvas/80" : "text-muted")} style={{ fontSize: 11 }}>
+                  <span className={"" + (isWorst ? "text-canvas/80" : "text-muted")} style={{ fontSize: 11 }}>
                     {reading}
                   </span>
                 )}
@@ -212,7 +212,7 @@ function Stat({ label, value, level }: { label: string; value: string; level?: L
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-[12px] text-muted">{label}</span>
-      <span className="font-mono text-[22px] font-medium tabular-nums" style={{ color: level ? LEVEL_STATUS_INK[level] : "var(--color-ink)" }}>
+      <span className="font-mono text-[22px] font-semibold tabular-nums" style={{ color: level ? LEVEL_STATUS_INK[level] : "var(--color-ink)" }}>
         {value}
       </span>
     </div>
@@ -271,6 +271,14 @@ export function OrbitChrome() {
     setSignals((prev) => (prev[panelId] === signal ? prev : { ...prev, [panelId]: signal }));
   }, []);
 
+  // Which tracked panels have answered at all — gates the headline and hero so
+  // an empty first paint is never read as "nothing is wrong / nothing to watch".
+  const [settled, setSettled] = useState<ReadonlySet<string>>(() => new Set());
+  const handleSettle = useCallback((panelId: string) => {
+    setSettled((prev) => (prev.has(panelId) ? prev : new Set(prev).add(panelId)));
+  }, []);
+  const pending = hasPendingSignals(trackedIds, settled);
+
   const liveSignals = useMemo(
     () => Object.entries(signals).filter(([id]) => trackedIds.has(id)).map(([, s]) => s),
     [signals, trackedIds],
@@ -301,14 +309,18 @@ export function OrbitChrome() {
   const fmt = (v: number | null, suffix: string, digits = 0) => (v === null ? "—" : `${v.toFixed(digits)}${suffix}`);
   const pctText = (v: number | null) => fmt(v, "%", 0);
 
+  // A container, not the viewport, decides the layout: the sidebar (or the
+  // 64px rail) always leaves the page narrower than the window, and two
+  // absolutely placed 300px columns over the dial only fit when the page itself
+  // is wide. Below that the text stacks and the dial flows underneath.
   return (
-    <section className="relative mb-6" aria-label="Fleet overview">
+    <section className="@container relative mb-6" aria-label="Fleet overview">
       {trackedPanels.map((spec) => (
-        <OrbitSignalProbe key={spec.id} spec={spec} ctx={ctx} onSignal={handleSignal} />
+        <OrbitSignalProbe key={spec.id} spec={spec} ctx={ctx} onSignal={handleSignal} onSettle={handleSettle} />
       ))}
 
-      <div className="relative md:min-h-[470px]">
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden justify-center md:flex">
+      <div className="relative flex flex-col @5xl:block @5xl:min-h-[470px]">
+        <div className="pointer-events-none order-3 mt-6 flex justify-center @5xl:absolute @5xl:inset-x-0 @5xl:bottom-0 @5xl:mt-0">
           <div className="w-full max-w-[1000px]">
             {budget ? (
               <OrbitDial
@@ -331,15 +343,18 @@ export function OrbitChrome() {
         </div>
 
         {/* Left column: breadcrumb, headline, actions, the three KPIs. */}
-        <div className="relative z-10 flex flex-col md:absolute md:inset-y-0 md:left-0 md:w-[300px] md:justify-between">
+        <div className="relative z-10 order-1 flex flex-col @5xl:absolute @5xl:inset-y-0 @5xl:left-0 @5xl:w-[300px] @5xl:justify-between">
           <div>
-            <p className="font-mono text-[12px] text-muted">
+            <p className="text-[12px] text-muted">
               {fleetId} / {deviceId ?? "all devices"} / {region ?? "all regions"}
             </p>
-            <h2 className="mt-3 text-[36px] font-medium leading-[1.05] tracking-tight text-ink">{summary.headline}</h2>
+            <h2 className="mt-3 max-w-[22ch] text-[30px] leading-[1.1] font-semibold tracking-tight text-balance text-ink @5xl:text-[32px]">
+              {pending ? `Reading ${trackedPanels.length} panel${trackedPanels.length === 1 ? "" : "s"}…` : summary.headline}
+            </h2>
             <p className="mt-3 text-[13px] leading-relaxed text-muted">
-              {trackedPanels.length} of {orbitPanels.length} panel{orbitPanels.length === 1 ? "" : "s"} in this view define a
-              threshold to watch.
+              {pending
+                ? "Checking thresholds…"
+                : `${trackedPanels.length} of ${orbitPanels.length} panel${orbitPanels.length === 1 ? "" : "s"} in this view define a threshold to watch.`}
             </p>
             <div className="mt-4 flex gap-2">
               <button
@@ -347,7 +362,7 @@ export function OrbitChrome() {
                 onClick={scrollToRootCause}
                 className="min-h-[36px] rounded-full bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90"
               >
-                Investigate <Icon name="arrowOut" className="ml-1 text-[11px]" />
+                Investigate <Icon name="arrowOut" className="ml-1 text-[12px]" />
               </button>
               <button
                 type="button"
@@ -367,10 +382,10 @@ export function OrbitChrome() {
         </div>
 
         {/* Right column: two stat triplets, top and bottom, as in the mock. */}
-        <div className="relative z-10 mt-6 flex flex-col gap-6 md:absolute md:inset-y-0 md:right-0 md:mt-0 md:w-[300px] md:justify-between md:py-0">
-          <div className="flex justify-between gap-4 md:pt-14">
+        <div className="relative z-10 order-2 mt-6 flex flex-col gap-6 @5xl:absolute @5xl:inset-y-0 @5xl:right-0 @5xl:mt-0 @5xl:w-[300px] @5xl:justify-between @5xl:py-0">
+          <div className="flex justify-between gap-4 @5xl:pt-14">
             <Stat label="Reporting target" value="99.5%" />
-            <Stat label="Breaches" value={String(summary.breachingCount)} level={liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
+            <Stat label="Breaches" value={pending ? "—" : String(summary.breachingCount)} level={!pending && liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
             <Stat label="Silent devices" value={budget ? String(budget.staleCount) : "—"} level={budget ? reportingLevel(budget.reportingPct) : undefined} />
           </div>
           <div className="flex justify-between gap-4">
@@ -389,7 +404,7 @@ export function OrbitChrome() {
         <p className="mb-1 flex items-center gap-2 text-[13px] font-medium text-ink">
           <Icon name="sparkle" className="text-accent-mark" />
           Root cause
-          <span className="font-mono text-[11px] font-normal text-muted">
+          <span className="text-[12px] font-normal text-muted">
             · analysed {liveSignals.length} signal{liveSignals.length === 1 ? "" : "s"}
           </span>
         </p>
@@ -407,7 +422,7 @@ export function OrbitChrome() {
             .map((chip) => (
               <span
                 key={chip.text}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/70 px-2.5 py-1 font-mono text-[11px] text-ink"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/70 px-2.5 py-1 text-[12px] text-ink"
               >
                 {chip.level && <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: LEVEL_FILL[chip.level] }} />}
                 {chip.text}

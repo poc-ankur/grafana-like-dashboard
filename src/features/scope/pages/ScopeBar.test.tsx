@@ -11,6 +11,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useScope } from '../data/scopeStore'
+import { useUi } from '../../../app/uiStore'
 import { ScopeBar } from './ScopeBar'
 
 describe('ScopeBar', () => {
@@ -97,5 +98,36 @@ describe('ScopeBar', () => {
     const device = screen.getByLabelText('Device', { exact: true }) as HTMLSelectElement
     expect(device.value).toBe('ZYPP-DEL-0050')
     expect(screen.getByRole('option', { name: /^ZYPP-DEL-0050/ })).toBeVisible()
+  })
+
+  it('is the page toolbar: the page hands its actions in on the right', () => {
+    render(<ScopeBar actions={<button type="button">New panel</button>} />)
+    expect(screen.getByRole('button', { name: 'New panel' })).toBeInTheDocument()
+  })
+
+  it('names the live state in the one Live control and toggles it', async () => {
+    render(<ScopeBar />)
+    const live = screen.getByRole('button', { name: 'Live · 5s' })
+    expect(live).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(live)
+    expect(useScope.getState().live).toBe(false)
+    expect(screen.getByRole('button', { name: 'Paused' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  // The demo control left the toolbar (it is in the command palette), but a
+  // forced state must never be silent: every panel is lying on purpose.
+  it('has no force-state dropdown, and shows a clearable chip only while one is in force', async () => {
+    useUi.setState({ forcedFault: null })
+    const { rerender } = render(<ScopeBar />)
+    expect(screen.queryByLabelText('Force a panel state')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Forced:/)).not.toBeInTheDocument()
+
+    useUi.setState({ forcedFault: 'error' })
+    rerender(<ScopeBar />)
+    expect(screen.getByText(/Forced: error/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Forced: error/ }))
+    expect(useUi.getState().forcedFault).toBeNull()
   })
 })

@@ -135,3 +135,16 @@ export function breachLevel(signals: OrbitSignal[]): Level {
   }
   return worst;
 }
+
+/**
+ * True while any tracked panel's probe has not yet reported back (ok, empty or
+ * error — anything but loading). Chrome must not describe the fleet from a
+ * partial set of signals: before the first probe lands "no panels have a
+ * threshold" is false, and saying it is the product misrepresenting its own
+ * data. Settled, not ok, so a probe that errors does not hold the chrome in
+ * "reading…" forever.
+ */
+export function hasPendingSignals(trackedIds: Iterable<string>, settled: ReadonlySet<string>): boolean {
+  for (const id of trackedIds) if (!settled.has(id)) return true;
+  return false;
+}

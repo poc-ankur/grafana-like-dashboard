@@ -38,3 +38,21 @@ export function parseTokenBlock(css: string): Record<string, string> {
   }
   return out;
 }
+
+/** Perceptual chroma (OKLCH C) of a hex colour. 0 is pure grey; a typical
+ *  "neutral" dark UI grey (GitHub, Linear, Vercel) sits at 0.004–0.016. Used to
+ *  keep dark neutrals from tinting a whole screen one hue. */
+export function oklchChroma(hex: string): number {
+  const clean = hex.replace("#", "");
+  const ch = [0, 2, 4].map((i) => {
+    const v = Number.parseInt(clean.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const [r, g, b] = ch as [number, number, number];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return Math.hypot(a, bb);
+}

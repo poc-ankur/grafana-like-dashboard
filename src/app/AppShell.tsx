@@ -21,10 +21,13 @@ export function AppShell() {
       {/* Command palette is chrome for the signed-in app, not the login screen. */}
       <CommandPalette />
       <aside className="sidebar" aria-label="Primary navigation">
-        <Link className="brand" to="/dashboards" aria-label="Bytebeam — Dashboards">
-          <BytebeamLogo height={34} />
+        <Link className="brand" to="/dashboards" aria-label="BytePrism — Dashboards">
+          <span className="brand-logo">
+            <BytebeamLogo height={34} />
+          </span>
         </Link>
-        <nav>
+        <nav aria-label="Dashboards">
+          <p className="nav-caption">Metrics workspace</p>
           <NavLink
             className={({ isActive }) =>
               isActive ? 'nav-link nav-link-active' : 'nav-link'
@@ -32,7 +35,7 @@ export function AppShell() {
             to="/dashboards"
           >
             <Icon name="dashboards" />
-            Dashboards
+            <span className="rail-label">Dashboards</span>
           </NavLink>
           <ViewSwitcher />
         </nav>
@@ -42,20 +45,17 @@ export function AppShell() {
               Signed in as <strong>{user}</strong>
             </span>
           )}
-          <button type="button" className="sidebar-logout" onClick={onLogout}>
-            <Icon name="logout" />
-            Log out
-          </button>
+          <div className="sidebar-actions">
+            <ThemeToggle />
+            <button type="button" className="shell-button" onClick={onLogout} title="Log out">
+              <Icon name="logout" />
+              <span className="rail-label">Log out</span>
+            </button>
+          </div>
+          <span className="environment-badge">Local demo</span>
         </div>
       </aside>
       <div className="main-column">
-        <header className="topbar">
-          <span>Metrics workspace</span>
-          <div className="topbar-actions">
-            <ThemeToggle />
-            <span className="environment-badge">Local demo</span>
-          </div>
-        </header>
         <main className="main-content" id="main-content">
           <Outlet />
         </main>

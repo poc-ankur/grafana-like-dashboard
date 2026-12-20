@@ -22,6 +22,17 @@
   --color-line-strong: #7b86a0;
   --color-grid: #e8ebf3;
 
+  /* app shell (sidebar) — follows the theme, so a bright outdoor screen does
+     not get a dark slab down one side. The shell never carries a view's
+     palette, so these are not overridden per Dashboards view. */
+  --color-shell-bg: #eef0f6;
+  --color-shell-panel: #f5f7fb;
+  --color-shell-line: #dbdee5;
+  --color-shell-hover: #e5e8ef;
+  --color-shell-active: #ffffff;
+  --color-shell-ink: #171a24;
+  --color-shell-muted: #585d6c;
+
   /* brand accent — used for selection and primary action, never for data */
   /* The accent is three colours, because it does three jobs and no single value
      does them all well. `accent` is the FILL (buttons, active pills): vivid,
@@ -63,8 +74,10 @@
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   /* form */
-  --radius-panel: 10px;
-  --radius-control: 10px;
+  /* Scale: 4 inner marks, 8 controls, 12 cards, pill for chips and toggles only. */
+  --radius-panel: 12px;
+  --radius-control: 8px;
+  --control-height: 38px;
   --spacing-panel: 18px;
 
   /* motion — collapsed to opacity under prefers-reduced-motion, see below */
@@ -74,24 +87,34 @@
 }
 
 [data-theme="dark"] {
-  --color-canvas: #0f1118;
+  /* Neutral ramp: chroma <= 0.011 on surfaces, so dark reads as grey with a
+     whisper of cool, never as a tinted screen (contrast.test.ts enforces it). */
+  --color-canvas: #0d0e12;
   /* lifted from #1d1f23 — at 1.09:1 against canvas the card had no visible
      edge in dark; this plus line-strong on the ring gives it one. */
-  --color-surface: #1a1d28;
-  --color-sunken: #0b0d13;
-  --color-ink: #eceffa;
-  --color-muted: #9ba3bb;
-  --color-line: #2a2f3f;
-  /* was #666c74 at 2.86:1 against dark surface — failed the same 3:1 floor
-     a control border needs (found by contrast.test.ts during P9). */
-  --color-line-strong: #8590ab;
-  --color-grid: #232736;
+  --color-surface: #18191f;
+  --color-sunken: #08090c;
+  --color-ink: #eceef4;
+  --color-muted: #a0a4b2;
+  --color-line: #2b2e35;
+  --color-line-strong: #828691;
+  --color-grid: #202127;
 
-  --color-accent: #3fd8c4;
-  --color-accent-ink: #06241f;
-  --color-accent-weak: #16302d;
-  --color-accent-mark: #3fd8c4;
-  --color-accent-text: #3fd8c4;
+  /* Stepped, not one value three times: the fill is the brightest, the mark
+     and the text are calmer so links and rings do not glow at fill strength. */
+  --color-accent: #50d7c3;
+  --color-accent-ink: #001c17;
+  --color-accent-weak: #062f29;
+  --color-accent-mark: #70d2c2;
+  --color-accent-text: #86cec1;
+
+  --color-shell-bg: #0a0b0e;
+  --color-shell-panel: #121316;
+  --color-shell-line: #24252a;
+  --color-shell-hover: #1c1e22;
+  --color-shell-active: #26272d;
+  --color-shell-ink: #edeef3;
+  --color-shell-muted: #a1a4ae;
 
   --color-warn: #fbbf24;
   --color-warn-ink: #fbbf24;

@@ -66,6 +66,9 @@ interface FrameProps {
   columns: number;
   interactive: boolean;
   lifted: boolean;
+  /** False until the grid has painted once at its measured width: the first
+   *  layout must not animate in from the unmeasured (width 0) positions. */
+  animate: boolean;
   onKey: (event: React.KeyboardEvent) => void;
   onResizeStart: (event: React.PointerEvent) => void;
   onEdit: () => void;
@@ -82,6 +85,7 @@ function Frame({
   columns,
   interactive,
   lifted,
+  animate,
   onKey,
   onResizeStart,
   onEdit,
@@ -94,7 +98,7 @@ function Frame({
 
   return (
     <div
-      style={{ position: "absolute", ...geometry, transition: lifted ? "none" : "left var(--motion-base) var(--ease-out), top var(--motion-base) var(--ease-out)" }}
+      style={{ position: "absolute", ...geometry, transition: lifted || !animate ? "none" : "left var(--motion-base) var(--ease-out), top var(--motion-base) var(--ease-out)" }}
       tabIndex={0}
       role="group"
       aria-label={`${spec.title}, row ${box.y + 1}, column ${box.x + 1}, ${box.w} by ${box.h}${lifted ? ", lifted" : ""}`}
@@ -205,6 +209,16 @@ export function PanelGrid({ view }: { view: DashView }) {
 
   // A panel deleted from elsewhere while expanded simply closes the view.
   const expandedSpec = expanded ? panels.find((p) => p.id === expanded.id) : undefined;
+
+  // Panels glide between layouts (a drag, an auto-fit) but must not glide into
+  // their first layout: the measured width arrives after the first render, and
+  // without this every panel slid in from a width-0 position on mount — which
+  // is also what pushed Ledger, Orbit and Topology sideways at tablet width.
+  const [animate, setAnimate] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setAnimate(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const narrow = width > 0 && width < NARROW;
   const columns = narrow ? 4 : columnsForView(view);
@@ -347,29 +361,6 @@ export function PanelGrid({ view }: { view: DashView }) {
         {announcement}
       </div>
 
-      {hidden.length > 0 && (
-        <details className="mb-3 rounded-[var(--radius-panel)] border border-line bg-sunken px-3 py-2 text-[13px]">
-          <summary className="cursor-pointer text-muted">
-            {hidden.length} panel{hidden.length === 1 ? "" : "s"} hidden from this view
-          </summary>
-          <ul className="mt-2 flex flex-col gap-1.5">
-            {hidden.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-3">
-                <span className="text-ink">{p.title}</span>
-                <button
-                  type="button"
-                  onClick={() => showInView(p.id, view)}
-                  aria-label={`Show ${p.title} here`}
-                  className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-0.5 text-[12px] text-ink hover:bg-canvas"
-                >
-                  Show here
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
       {!narrow && (
         <div className="mb-3 flex justify-end">
           <button
@@ -397,6 +388,7 @@ export function PanelGrid({ view }: { view: DashView }) {
                 columns={columns}
                 interactive={!narrow}
                 lifted={liftedId === spec.id}
+                animate={animate}
                 onKey={onKey(spec.id)}
                 onResizeStart={onResizeStart(spec.id)}
                 onEdit={() => setEditing(spec.id)}
@@ -409,6 +401,32 @@ export function PanelGrid({ view }: { view: DashView }) {
           })}
         </div>
       </DndContext>
+
+      {/* After the grid, not before it: panels a view does not place are the
+          exception, and a disclosure above the first chart pushes the data down. */}
+      {hidden.length > 0 && (
+        <details className="mt-4 rounded-[var(--radius-panel)] border border-line bg-sunken px-3 py-2 text-[13px]">
+          <summary className="cursor-pointer text-muted">
+            {hidden.length} panel{hidden.length === 1 ? "" : "s"} hidden from this view
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {hidden.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3">
+                <span className="text-ink">{p.title}</span>
+                <button
+                  type="button"
+                  onClick={() => showInView(p.id, view)}
+                  aria-label={`Show ${p.title} here`}
+                  className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-0.5 text-[12px] text-ink hover:bg-canvas"
+                >
+                  Show here
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
 
       {narrow && (
         <p className="mt-3 text-[12px] text-muted">

@@ -91,7 +91,7 @@ export function LoginPage() {
               {BENEFITS.map((benefit) => (
                 <li key={benefit} className="flex items-start gap-3 text-[14px] text-white/90">
                   <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/15">
-                    <Icon name="check" className="text-[11px]" />
+                    <Icon name="check" className="text-[12px]" />
                   </span>
                   {benefit}
                 </li>

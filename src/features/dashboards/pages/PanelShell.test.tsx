@@ -132,14 +132,60 @@ describe('PanelShell — the ok state', () => {
         {() => null}
       </PanelShell>,
     )
-    expect(screen.getByText('3/40 not reporting')).toHaveClass('text-warn-ink')
+    expect(screen.getByText('3/40 not reporting').closest('p')).toHaveClass('text-warn-ink')
 
     rerender(
       <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ stale: true, staleCount: 8, totalCount: 40 }) })}>
         {() => null}
       </PanelShell>,
     )
-    expect(screen.getByText('8/40 not reporting')).toHaveClass('text-crit-ink')
+    expect(screen.getByText('8/40 not reporting').closest('p')).toHaveClass('text-crit-ink')
+  })
+
+  // Regression for the UI audit (E1): the stale line used to be `truncate`, so a
+  // narrow stat tile showed "59/1200 …" — the one sentence that keeps the product
+  // honest was the one that got cut.
+  it('never truncates the not-reporting line: it shortens to a count and keeps the full sentence', () => {
+    render(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ stale: true, staleCount: 59, totalCount: 1200 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    const line = screen.getByText('59/1200 not reporting').closest('p')!
+    expect(line).not.toHaveClass('truncate')
+    expect(line).toHaveClass('whitespace-nowrap')
+    // The compact form a narrow panel swaps to, for sighted users only.
+    expect(screen.getByText('59 silent')).toHaveAttribute('aria-hidden', 'true')
+    expect(line).toHaveAttribute(
+      'title',
+      '59 of 1200 devices are not reporting and are excluded from this panel',
+    )
+  })
+
+  // UI audit (D3): Explain is revealed on hover/focus where a pointer exists, so
+  // it must stay in the tree and keyboard-reachable — hidden visually only.
+  it('keeps Explain reachable by role and keyboard even though it is revealed on hover', async () => {
+    const onExplain = vi.fn()
+    render(
+      <PanelShell title="x" result={result.ok({})} onExplain={onExplain}>
+        {() => null}
+      </PanelShell>,
+    )
+    const explain = screen.getByRole('button', { name: 'Explain' })
+    explain.focus()
+    expect(explain).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(onExplain).toHaveBeenCalledOnce()
+  })
+
+  it('renders no stale line at all when every device is reporting', () => {
+    render(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ staleCount: 0, totalCount: 40 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    expect(screen.queryByText(/not reporting/)).toBeNull()
+    expect(screen.queryByText(/silent/)).toBeNull()
   })
 })
 

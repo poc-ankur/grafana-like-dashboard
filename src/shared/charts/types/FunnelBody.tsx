@@ -47,7 +47,7 @@ export function FunnelBody({ rows, freshness, thresholds }: Pick<ChartProps, "ro
           <li key={s.label}>
             <div className="flex items-center justify-between text-[12px] text-muted">
               <span>{s.label}</span>
-              <span className="font-mono tabular-nums text-ink">
+              <span className="tabular-nums text-ink">
                 {s.approx ? "≈" : ""}
                 {s.count} · {Math.round(pct)}%
               </span>

@@ -17,7 +17,7 @@ import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import { effectiveThresholds } from "../domain/panelSpec";
 import { resolveRange, clockHM, formatValue, ago } from "../../../shared/time";
 import type { QueryRequest } from "../../../shared/query/types";
-import { breachLevel, reportingBudget, reportingLevel, type Level, type OrbitSignal } from "../domain/orbitChrome";
+import { breachLevel, hasPendingSignals, reportingBudget, reportingLevel, type Level, type OrbitSignal } from "../domain/orbitChrome";
 import { LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
 import { fleetHealthScore, partLevel, scoreLevel, summarizeLedger, thermalHeadroomPct } from "../domain/ledgerChrome";
 import { getStream } from "../../../shared/catalog/streams";
@@ -31,7 +31,7 @@ const HEARTBEAT_FIELD = "online";
 function Kpi({ label, value, level }: { label: string; value: string; level?: Level }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="font-mono text-[30px] font-medium leading-none tabular-nums text-ink" style={{ color: level ? LEVEL_STATUS_INK[level] : undefined }}>{value}</span>
+      <span className="font-mono text-[30px] font-semibold leading-none tabular-nums text-ink" style={{ color: level ? LEVEL_STATUS_INK[level] : undefined }}>{value}</span>
       <span className="text-[12px] text-muted">{label}</span>
     </div>
   );
@@ -133,7 +133,7 @@ function HeroChart({ hero, unit, decimals }: { hero: OrbitSignal; unit?: string;
           strokeDasharray={series?.stale ? "5 4" : undefined}
         />
       </svg>
-      <div className="mt-1.5 flex justify-between font-mono text-[11px] text-muted">
+      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
         <span>{clockHM(t0)}</span>
         <span>
           {formatValue(lo, unit, decimals)}–{formatValue(hi, unit, decimals)}
@@ -145,7 +145,7 @@ function HeroChart({ hero, unit, decimals }: { hero: OrbitSignal; unit?: string;
           {markers.map((b) => (
             <li
               key={`pill-${b.level}`}
-              className="rounded-full border px-2 py-0.5 text-[11px]"
+              className="rounded-full border px-2 py-0.5 text-[12px]"
               style={{
                 borderColor: b.level === "crit" ? "var(--color-crit)" : "var(--color-warn)",
                 color: b.level === "crit" ? "var(--color-crit-ink)" : "var(--color-warn-ink)",
@@ -188,7 +188,7 @@ function ScoreRing({ score }: { score: number | null }) {
       <text x="80" y="86" textAnchor="middle" className="fill-ink font-medium" style={{ fontSize: 44 }}>
         {score ?? "—"}
       </text>
-      <text x="80" y="106" textAnchor="middle" className="fill-muted font-mono" style={{ fontSize: 11 }}>
+      <text x="80" y="106" textAnchor="middle" className="fill-muted" style={{ fontSize: 11 }}>
         of 100
       </text>
     </svg>
@@ -273,6 +273,14 @@ export function LedgerChrome() {
     setSignals((prev) => (prev[panelId] === signal ? prev : { ...prev, [panelId]: signal }));
   }, []);
 
+  // Which tracked panels have answered at all — gates the headline and hero so
+  // an empty first paint is never read as "nothing is wrong / nothing to watch".
+  const [settled, setSettled] = useState<ReadonlySet<string>>(() => new Set());
+  const handleSettle = useCallback((panelId: string) => {
+    setSettled((prev) => (prev.has(panelId) ? prev : new Set(prev).add(panelId)));
+  }, []);
+  const pending = hasPendingSignals(trackedIds, settled);
+
   const liveSignals = useMemo(
     () => Object.entries(signals).filter(([id]) => trackedIds.has(id)).map(([, s]) => s),
     [signals, trackedIds],
@@ -295,16 +303,18 @@ export function LedgerChrome() {
   return (
     <section className="mb-6" aria-label="Fleet reporting summary">
       {trackedPanels.map((spec) => (
-        <OrbitSignalProbe key={spec.id} spec={spec} ctx={ctx} onSignal={handleSignal} />
+        <OrbitSignalProbe key={spec.id} spec={spec} ctx={ctx} onSignal={handleSignal} onSettle={handleSettle} />
       ))}
 
-      <p className="font-mono text-[12px] text-muted">
+      <p className="text-[12px] text-muted">
         Window {range} · {fleetId}
       </p>
       <h2 className="mt-2 max-w-[24ch] text-[44px] font-medium leading-[1.05] tracking-[-0.02em] text-ink">
         {budget ? summary.headline : "Loading fleet health…"}
       </h2>
-      <p className="mt-3 text-[15px] text-muted">{summary.subheadline}</p>
+      <p className="mt-3 text-[15px] text-muted">
+        {pending ? `Checking thresholds on ${trackedPanels.length} panel${trackedPanels.length === 1 ? "" : "s"}…` : summary.subheadline}
+      </p>
 
       <div className="mt-5 flex flex-col gap-4 lg:flex-row">
       <div className="card-edge min-w-0 flex-1 rounded-[var(--radius-panel)] p-5">
@@ -314,17 +324,17 @@ export function LedgerChrome() {
           label="Peak value"
           value={hero && hero.series[0] ? formatValue(Math.max(...hero.series[0].points.map((p) => p[1])), hero.unit, hero.decimals) : "—"}
         />
-        <Kpi label="Breaches" value={String(summary.breachingCount)} level={liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
+        <Kpi label="Breaches" value={pending ? "—" : String(summary.breachingCount)} level={!pending && liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
         <Kpi label="First breach" value={firstBreach ? ago(firstBreach.firstAt) : "—"} />
       </div>
 
       <div className="mt-4 rounded-[var(--radius-panel)] border border-line bg-sunken p-4">
-        <p className="mb-2 text-[13px] font-medium text-ink">{hero ? hero.title : "No panel to show yet"}</p>
+        <p className="mb-2 text-[13px] font-medium text-ink">{hero ? hero.title : pending ? "Reading panels…" : "No panel to show yet"}</p>
         {hero ? (
           <HeroChart hero={hero} unit={hero.unit} decimals={hero.decimals} />
         ) : (
           <p className="flex h-[160px] items-center justify-center text-[13px] text-muted">
-            Give a panel in this view a threshold to make it the hero chart.
+            {pending ? "Reading thresholds…" : "Give a panel in this view a threshold to make it the hero chart."}
           </p>
         )}
       </div>

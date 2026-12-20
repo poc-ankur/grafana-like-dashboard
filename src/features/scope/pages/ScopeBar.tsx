@@ -6,12 +6,18 @@
  * per-panel overrides; here the controls are visible chips and there is nowhere
  * else to look.
  *
+ * It is also the page's one toolbar: sticky, one row where the width allows,
+ * with the page's own actions handed in on the right so nothing sits above it.
+ *
  * Picking a device is also what switches the dashboard from fleet scope to
  * device scope — the same panels, re-interpreted.
  */
 
+import type { ReactNode } from "react";
 import { devicesIn, FLEETS, getDevice } from "../../../shared/catalog/fleet";
 import { RANGES } from "../../../shared/time";
+import { Select } from "../../../shared/ui/Select";
+import { Icon } from "../../../shared/ui/Icon";
 import { useScope } from "../data/scopeStore";
 import { useUi } from "../../../app/uiStore";
 
@@ -19,9 +25,11 @@ import { useUi } from "../../../app/uiStore";
 // controls have (same fill as the surface around them), so it needs the 3:1
 // non-text contrast floor, not the panel-edge's decorative one.
 const control =
-  "min-h-[38px] rounded-full border border-line-strong bg-surface px-4 text-[13px] text-ink";
+  "min-h-[var(--control-height)] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[13px] text-ink hover:bg-sunken";
 
-export function ScopeBar() {
+const FAULT_LABEL = { slow: "slow", empty: "empty", error: "error" } as const;
+
+export function ScopeBar({ actions }: { actions?: ReactNode }) {
   const { scope, fleetId, deviceId, region, range, live } = useScope();
   const { setFleet, setDevice, setRegion, setRange, toggleLive } = useScope();
   const forcedFault = useUi((s) => s.forcedFault);
@@ -39,27 +47,25 @@ export function ScopeBar() {
   const deviceOptions = selectedDevice && !devices.some((d) => d.id === selectedDevice.id) ? [selectedDevice, ...devices] : devices;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 bg-canvas px-5 pb-3">
+    // Sticky so scope is always one glance away while a long board scrolls.
+    // The "force a panel state" demo control is not here any more: it lives in
+    // the command palette, and shows below only while it is actually in force.
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-canvas/95 px-5 py-2.5 backdrop-blur">
       <label className="sr-only" htmlFor="fleet">
         Fleet
       </label>
-      <select id="fleet" className={control} value={fleetId} onChange={(e) => setFleet(e.target.value)}>
+      <Select id="fleet" value={fleetId} onChange={(e) => setFleet(e.target.value)}>
         {FLEETS.map((f) => (
           <option key={f.id} value={f.id}>
             {f.name} · {f.size}
           </option>
         ))}
-      </select>
+      </Select>
 
       <label className="sr-only" htmlFor="device">
         Device
       </label>
-      <select
-        id="device"
-        className={control}
-        value={deviceId ?? ""}
-        onChange={(e) => setDevice(e.target.value || null)}
-      >
+      <Select id="device" value={deviceId ?? ""} onChange={(e) => setDevice(e.target.value || null)}>
         <option value="">All devices (fleet scope)</option>
         {deviceOptions.map((d) => (
           <option key={d.id} value={d.id}>
@@ -67,21 +73,25 @@ export function ScopeBar() {
             {d.health !== "live" ? ` · ${d.health}` : ""}
           </option>
         ))}
-      </select>
+      </Select>
 
       <label className="sr-only" htmlFor="region">
         Region
       </label>
-      <select id="region" className={control} value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
+      <Select id="region" value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
         <option value="">All regions</option>
         {regions.map((r) => (
           <option key={r} value={r}>
             {r}
           </option>
         ))}
-      </select>
+      </Select>
 
-      <div className="flex items-center gap-1 rounded-full border border-line-strong bg-surface p-1" role="group" aria-label="Time range">
+      <div
+        className="flex items-center gap-0.5 rounded-[var(--radius-control)] border border-line-strong bg-surface p-[3px]"
+        role="group"
+        aria-label="Time range"
+      >
         {RANGES.map((r) => (
           <button
             key={r.key}
@@ -90,8 +100,8 @@ export function ScopeBar() {
             onClick={() => setRange(r.key)}
             className={
               range === r.key
-                ? "min-h-[30px] rounded-full bg-accent px-3 text-[12px] font-medium text-accent-ink"
-                : "min-h-[30px] rounded-full px-3 text-[12px] text-muted hover:text-ink"
+                ? "min-h-[30px] rounded-[6px] bg-accent px-3 text-[12px] font-medium text-accent-ink"
+                : "min-h-[30px] rounded-[6px] px-3 text-[12px] text-muted hover:text-ink"
             }
           >
             {r.label.replace("Last ", "")}
@@ -101,33 +111,32 @@ export function ScopeBar() {
 
       <span className="flex-1" />
 
+      {forcedFault && (
+        <button
+          type="button"
+          onClick={() => setForcedFault(null)}
+          className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full bg-warn/15 px-3 text-[12px] text-warn-ink"
+          title="Demo control: every panel is being forced into one state. Click to clear."
+        >
+          Forced: {FAULT_LABEL[forcedFault]}
+          <Icon name="close" className="text-[10px]" />
+          <span className="sr-only">Clear the forced panel state</span>
+        </button>
+      )}
+
       <span
-        className="rounded-full bg-accent-weak px-2.5 py-1 font-mono text-[12px] text-ink"
+        className="hidden rounded-full bg-accent-weak px-2.5 py-1 text-[12px] text-ink xl:inline"
         title="Fleet scope aggregates; device scope shows raw series"
       >
         {scope} scope
       </span>
 
-      <label className="sr-only" htmlFor="fault">
-        Force a panel state
-      </label>
-      <select
-        id="fault"
-        className={control}
-        value={forcedFault ?? ""}
-        onChange={(e) => setForcedFault((e.target.value || null) as typeof forcedFault)}
-        title="Demo control: force every panel into one state"
-      >
-        <option value="">No forced state</option>
-        <option value="slow">Force slow</option>
-        <option value="empty">Force empty</option>
-        <option value="error">Force error</option>
-      </select>
-
-      <button type="button" onClick={toggleLive} aria-pressed={live} className={control}>
-        {live ? "Live" : "Paused"}
+      <button type="button" onClick={toggleLive} aria-pressed={live} className={`${control} inline-flex items-center gap-2`}>
+        <Icon name="dot" className={"text-[7px] " + (live ? "text-ok" : "text-muted")} />
+        {live ? "Live · 5s" : "Paused"}
       </button>
 
+      {actions}
     </div>
   );
 }

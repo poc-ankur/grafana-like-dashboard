@@ -70,11 +70,11 @@ export function GaugeBody({
         />
       </svg>
       </div>
-      <div className="-mt-3 shrink-0 font-mono text-[22px] @min-[320px]:text-[32px] font-medium tabular-nums" style={{ color: latest.stale ? "var(--color-stale)" : LEVEL_COLOR[level] }}>
+      <div className="font-mono -mt-3 shrink-0 text-[22px] @min-[320px]:text-[32px] font-semibold tabular-nums" style={{ color: latest.stale ? "var(--color-stale)" : LEVEL_COLOR[level] }}>
         {latest.value.toFixed(decimals)}
         {unit && <span className="ml-0.5 text-[12px] text-muted">{unit}</span>}
       </div>
-      <div className="mt-0.5 shrink-0 font-mono text-[12px] text-muted">
+      <div className="mt-0.5 shrink-0 text-[12px] text-muted">
         {min}–{max}
       </div>
       {window && (
@@ -87,8 +87,8 @@ export function GaugeBody({
             ] as const
           ).map(([label, v]) => (
             <div key={label}>
-              <dd className="font-mono text-[14px] font-medium tabular-nums text-ink">{v.toFixed(decimals)}</dd>
-              <dt className="text-[11px] text-muted">{label}</dt>
+              <dd className="font-mono text-[14px] font-semibold tabular-nums text-ink">{v.toFixed(decimals)}</dd>
+              <dt className="text-[12px] text-muted">{label}</dt>
             </div>
           ))}
         </dl>

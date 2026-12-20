@@ -39,7 +39,7 @@ export function EnergyBridgeBody({ rows, previousRows, groupBy, unit, decimals }
     if (endTotal === 0) return null;
     return (
       <div className="flex h-full flex-col items-center justify-center gap-1">
-        <p className="font-mono text-[20px] font-medium text-ink">{formatValue(endTotal, unit, decimals)}</p>
+        <p className="text-[20px] font-medium text-ink">{formatValue(endTotal, unit, decimals)}</p>
         <p className="text-[12px] text-muted">this period · comparison loading</p>
       </div>
     );
@@ -100,7 +100,7 @@ export function EnergyBridgeBody({ rows, previousRows, groupBy, unit, decimals }
           );
         })}
       </svg>
-      <ul className="mt-1.5 flex justify-around font-mono text-[10px] text-muted">
+      <ul className="mt-1.5 flex justify-around text-[10px] text-muted">
         {steps.map((s) => (
           <li key={s.label} className="max-w-[20%] truncate text-center" title={s.label}>
             {s.label}

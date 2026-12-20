@@ -1,4 +1,4 @@
-/** ThemeToggle — names the theme you will get, flips it, and is in the shell's top bar. */
+/** ThemeToggle — names the theme you will get, flips it, and is in the shell's sidebar. */
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -21,14 +21,14 @@ describe('ThemeToggle', () => {
     expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument()
   })
 
-  it('is in the shell top bar, shared by every Dashboards view', () => {
+  it('is in the shell sidebar, shared by every Dashboards view', () => {
     render(
       <MemoryRouter>
         <AppShell />
       </MemoryRouter>,
     )
-    const topbar = screen.getByRole('banner')
-    expect(topbar).toContainElement(screen.getByRole('button', { name: 'Switch to dark theme' }))
+    const sidebar = screen.getByRole('complementary', { name: 'Primary navigation' })
+    expect(sidebar).toContainElement(screen.getByRole('button', { name: 'Switch to dark theme' }))
   })
 
   it('is no longer duplicated in the dashboard scope bar', () => {

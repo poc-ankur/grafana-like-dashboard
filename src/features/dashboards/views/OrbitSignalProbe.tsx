@@ -19,9 +19,12 @@ interface OrbitSignalProbeProps {
   spec: PanelSpec;
   ctx: ScopeContext;
   onSignal: (panelId: string, signal: OrbitSignal) => void;
+  /** Called once the query has an answer of any kind (ok, empty, error), so
+   *  chrome can tell "nothing to report" from "not heard back yet". */
+  onSettle?: (panelId: string) => void;
 }
 
-export function OrbitSignalProbe({ spec, ctx, onSignal }: OrbitSignalProbeProps) {
+export function OrbitSignalProbe({ spec, ctx, onSignal, onSettle }: OrbitSignalProbeProps) {
   const forcedFault = useUi((s) => s.forcedFault);
   const request = useMemo(() => buildPanelRequest(spec, ctx), [spec, ctx, forcedFault]);
   const { result } = useQuery(request, [request], HIGH_PRIORITY);
@@ -29,6 +32,7 @@ export function OrbitSignalProbe({ spec, ctx, onSignal }: OrbitSignalProbeProps)
   const unit = unitFor(spec);
 
   useEffect(() => {
+    if (result.status !== "loading") onSettle?.(spec.id);
     if (result.status !== "ok") return;
     const stats = computeStats(result.series, result.rows, result.freshness, thresholds);
     onSignal(spec.id, { panelId: spec.id, title: spec.title, unit, decimals: spec.options.decimals, stats, series: result.series });
@@ -37,7 +41,7 @@ export function OrbitSignalProbe({ spec, ctx, onSignal }: OrbitSignalProbeProps)
     // keeps this from re-reporting on every parent render, only on a real
     // change in what the query returned.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, thresholds, spec.id, spec.title, spec.options.decimals]);
+  }, [result, thresholds, spec.id, spec.title, spec.options.decimals, onSettle]);
 
   return null;
 }

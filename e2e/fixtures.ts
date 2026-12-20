@@ -22,7 +22,7 @@ export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill('demo')
   await page.getByRole('button', { name: 'Log in' }).click()
 
-  await expect(page.getByRole('heading', { name: 'BytePrism' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
   await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
 }
 

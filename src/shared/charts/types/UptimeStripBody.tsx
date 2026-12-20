@@ -46,7 +46,7 @@ export function UptimeStripBody({ series }: Pick<ChartProps, "series">) {
           />
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-[11px] text-muted">
+      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
         <span>{clockHM(tMin)}</span>
         <span>
           {presentCount}/{CELLS} reporting

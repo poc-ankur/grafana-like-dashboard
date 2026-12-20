@@ -1,16 +1,20 @@
 /**
- * One identity per Dashboards view — a full palette, not just an accent:
- * each reproduces its reference mock's own canvas tint, neutrals and a vivid
- * accent (Ember Orbit / Volt Ledger / Paper Topology / Prism Board), in light
- * and dark. Status colours (`--color-ok/warn/crit`, their inks) and the
- * categorical series 2–4 stay the one shared, contrast-checked set from
- * tokens.css: a breach must read the same crit red in Orbit as in Board; only
- * the *brand* and the *neutrals' tint* may vary.
+ * One identity per Dashboards view — carried by the ACCENT, not by the
+ * surfaces. Each view keeps its own canvas hue and a vivid accent, in light and
+ * dark, but in dark the neutrals are held to a whisper of chroma (see
+ * 'dark neutrals stay neutral' in contrast.test.ts): a screen that is
+ * visibly green, purple or orange all over reads as one colour, and colour
+ * stops meaning anything. Status colours (`--color-ok/warn/crit`, their inks)
+ * and ALL categorical series, series-1 included, stay the one shared,
+ * contrast-checked set from tokens.css: a breach must read the same crit red in
+ * Orbit as in Board, and a chart line must never be mistaken for the view's
+ * accent (or Orbit's orange line for a warn threshold).
  *
  * The accent is three values (see tokens.css): `accent` the vivid fill with
  * `accent-ink` on it, `accent-mark` for thin marks that need 3:1 against a
- * surface, `accent-text` for text and links that need 4.5:1. Splitting them is
- * what lets the fill be bright (lime, orange) without making text unreadable.
+ * surface, `accent-text` for text and links that need 4.5:1. In dark the three
+ * are stepped (fill brightest, mark and text calmer) so a screen full of
+ * links and rings does not glow at fill strength.
  *
  * Applied via `[data-dash-view]` on DashboardPage's own root and on each nav
  * entry; the login page and the shell never carry it. Every value here is
@@ -33,23 +37,21 @@
   --color-accent-weak: #fde3d3;
   --color-accent-mark: #ea5a0a;
   --color-accent-text: #b4380a;
-  --color-series-1: #ea5a0a;
 }
 [data-theme="dark"] [data-dash-view="orbit"] {
-  --color-canvas: #14100d;
-  --color-surface: #241d18;
-  --color-sunken: #0f0c0a;
-  --color-line: #342a22;
-  --color-line-strong: #8d7f72;
-  --color-grid: #2c241d;
-  --color-ink: #f6ede4;
-  --color-muted: #b3a395;
-  --color-accent: #ff8a3d;
-  --color-accent-ink: #1a0a00;
-  --color-accent-weak: #3a2416;
-  --color-accent-mark: #ff8a3d;
-  --color-accent-text: #ff8a3d;
-  --color-series-1: #ff8a3d;
+  --color-canvas: #110d0b;
+  --color-surface: #1e1815;
+  --color-sunken: #0b0807;
+  --color-line: #342c27;
+  --color-line-strong: #8f847c;
+  --color-grid: #26201d;
+  --color-ink: #f3ede9;
+  --color-muted: #afa299;
+  --color-accent: #ff9044;
+  --color-accent-ink: #241004;
+  --color-accent-weak: #392112;
+  --color-accent-mark: #f19861;
+  --color-accent-text: #f1ac82;
 }
 
 /* Volt Ledger */
@@ -67,23 +69,21 @@
   --color-accent-weak: #e6f5b8;
   --color-accent-mark: #5f8f00;
   --color-accent-text: #3d6300;
-  --color-series-1: #5f8f00;
 }
 [data-theme="dark"] [data-dash-view="ledger"] {
-  --color-canvas: #0e120c;
-  --color-surface: #1a1f17;
-  --color-sunken: #0a0d08;
-  --color-line: #2a3225;
-  --color-line-strong: #7f8c6c;
-  --color-grid: #222a1e;
-  --color-ink: #eef3e4;
-  --color-muted: #a5b192;
-  --color-accent: #c6f432;
-  --color-accent-ink: #0f1700;
-  --color-accent-weak: #232f0b;
-  --color-accent-mark: #c6f432;
-  --color-accent-text: #c6f432;
-  --color-series-1: #c6f432;
+  --color-canvas: #0d0f0b;
+  --color-surface: #181b15;
+  --color-sunken: #080a07;
+  --color-line: #2b2f28;
+  --color-line-strong: #83887d;
+  --color-grid: #20231d;
+  --color-ink: #edf0ea;
+  --color-muted: #a0a79a;
+  --color-accent: #aadb48;
+  --color-accent-ink: #111904;
+  --color-accent-weak: #222c12;
+  --color-accent-mark: #b0d86b;
+  --color-accent-text: #b5d584;
 }
 
 /* Paper Topology */
@@ -101,23 +101,21 @@
   --color-accent-weak: #dbe4ff;
   --color-accent-mark: #2b59ff;
   --color-accent-text: #1f46d6;
-  --color-series-1: #2b59ff;
 }
 [data-theme="dark"] [data-dash-view="topology"] {
-  --color-canvas: #0b1120;
-  --color-surface: #182136;
-  --color-sunken: #080d19;
-  --color-line: #26314b;
-  --color-line-strong: #7a89aa;
-  --color-grid: #1f2940;
-  --color-ink: #e8eefc;
-  --color-muted: #98a6c4;
-  --color-accent: #6d8dff;
-  --color-accent-ink: #06102e;
-  --color-accent-weak: #1c2a52;
-  --color-accent-mark: #6d8dff;
-  --color-accent-text: #6d8dff;
-  --color-series-1: #6d8dff;
+  --color-canvas: #0c0e12;
+  --color-surface: #161a1f;
+  --color-sunken: #08090c;
+  --color-line: #2a2e35;
+  --color-line-strong: #808791;
+  --color-grid: #1f2227;
+  --color-ink: #ebeff4;
+  --color-muted: #9da5b1;
+  --color-accent: #7498ff;
+  --color-accent-ink: #0e1528;
+  --color-accent-weak: #1e273e;
+  --color-accent-mark: #7c9aee;
+  --color-accent-text: #a2bcfe;
 }
 
 /* Prism Board */
@@ -135,21 +133,19 @@
   --color-accent-weak: #e6dcff;
   --color-accent-mark: #7a4dff;
   --color-accent-text: #5f30e0;
-  --color-series-1: #7a4dff;
 }
 [data-theme="dark"] [data-dash-view="board"] {
-  --color-canvas: #100d1f;
-  --color-surface: #221d3a;
-  --color-sunken: #0c0a18;
-  --color-line: #322b50;
-  --color-line-strong: #8a80b4;
-  --color-grid: #2a2444;
-  --color-ink: #efeaff;
-  --color-muted: #aaa0cf;
-  --color-accent: #a98bff;
-  --color-accent-ink: #140b2b;
-  --color-accent-weak: #2d2350;
-  --color-accent-mark: #a98bff;
-  --color-accent-text: #a98bff;
-  --color-series-1: #a98bff;
+  --color-canvas: #0e0e12;
+  --color-surface: #19191e;
+  --color-sunken: #09090c;
+  --color-line: #2d2d35;
+  --color-line-strong: #868591;
+  --color-grid: #212127;
+  --color-ink: #eeeef4;
+  --color-muted: #a4a3b1;
+  --color-accent: #af97ff;
+  --color-accent-ink: #171226;
+  --color-accent-weak: #28233c;
+  --color-accent-mark: #ae9cf0;
+  --color-accent-text: #c0b3f5;
 }

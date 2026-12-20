@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, parseTokenBlock } from "./contrast";
+import { contrastRatio, oklchChroma, parseTokenBlock } from "./contrast";
 
 const css = readFileSync(fileURLToPath(new URL("./tokens.css", import.meta.url)), "utf-8");
 const paletteCss = readFileSync(
@@ -102,7 +102,7 @@ const ACCENT_UI_PAIRS: [string, string, number, string][] = [
   // The accent FILL is deliberately not held to 3:1 against a surface (lime on white is
   // ~1.7:1): it is never a bare mark — its label (accent-ink, 4.5:1 above) identifies the
   // control, and thin marks use accent-mark instead (checked for every view in UI_PAIRS).
-  ["color-series-1", "color-surface", 3, "chart series 1 — the view's own dominant colour"],
+  ["color-series-1", "color-surface", 3, "chart series 1 (shared across views, never the view accent)"],
 ];
 const ACCENT_WEAK_TEXT_PAIRS: [string, string, number, string][] = [
   ["color-ink", "color-accent-weak", 4.5, "body text on a highlighted/selected chip"],
@@ -144,4 +144,70 @@ describe("design token contrast", () => {
       });
     });
   }
+});
+
+// Shell tokens are global (the shell never carries a view palette), so they are
+// checked once per theme, plus against each view's accent for the nav marker.
+const SHELL_TEXT_PAIRS: [string, string, number, string][] = [
+  ["color-shell-ink", "color-shell-bg", 4.5, "nav text on the sidebar"],
+  ["color-shell-ink", "color-shell-active", 4.5, "the selected nav item's text"],
+  ["color-shell-ink", "color-shell-hover", 4.5, "a hovered nav item's text"],
+  ["color-shell-muted", "color-shell-bg", 4.5, "muted shell text (user, captions)"],
+  ["color-shell-muted", "color-shell-hover", 4.5, "muted shell text on hover"],
+];
+
+describe("app shell tokens", () => {
+  for (const [themeName, tokens] of Object.entries(THEMES)) {
+    it.each(SHELL_TEXT_PAIRS)(`${themeName}: %s on %s clears 4.5:1 (%s)`, (fg, bg, min) => {
+      expect(contrastRatio(tokens[fg]!, tokens[bg]!)).toBeGreaterThanOrEqual(min);
+    });
+  }
+
+  // The selected nav item draws its own view's accent-mark/-text on shell-active.
+  for (const [label, tokens] of Object.entries(VIEW_THEMES)) {
+    const shell = label.includes("(dark)") ? dark : light;
+    it(`${label}: the nav marker (accent-mark) clears 3:1 on shell-active`, () => {
+      expect(contrastRatio(tokens["color-accent-mark"]!, shell["color-shell-active"]!)).toBeGreaterThanOrEqual(3);
+    });
+    it(`${label}: the nav icon (accent-text) clears 4.5:1 on shell-active`, () => {
+      expect(contrastRatio(tokens["color-accent-text"]!, shell["color-shell-active"]!)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
+// The audit's "too green / purple / orange" finding, as a regression test: dark
+// neutrals may carry a hue, but only a whisper of it. A reference neutral dark
+// grey (GitHub, Linear, Vercel) is C 0.004–0.016; the old Board palette's
+// surface was 0.054.
+describe("dark neutrals stay neutral", () => {
+  const SURFACE_MAX = 0.013;
+  const LINE_MAX = 0.02;
+  const MUTED_MAX = 0.03;
+  const dark_tokens: Record<string, Record<string, string>> = { default: dark };
+  for (const view of VIEWS) dark_tokens[view] = VIEW_THEMES[`${view} (dark)`]!;
+
+  for (const [name, t] of Object.entries(dark_tokens)) {
+    it(`${name}: canvas, surface, sunken and grid chroma <= ${SURFACE_MAX}`, () => {
+      for (const k of ["color-canvas", "color-surface", "color-sunken", "color-grid"]) {
+        expect(oklchChroma(t[k]!), k).toBeLessThanOrEqual(SURFACE_MAX);
+      }
+    });
+    it(`${name}: line and line-strong chroma <= ${LINE_MAX}`, () => {
+      for (const k of ["color-line", "color-line-strong"]) expect(oklchChroma(t[k]!), k).toBeLessThanOrEqual(LINE_MAX);
+    });
+    it(`${name}: muted text chroma <= ${MUTED_MAX}`, () => {
+      expect(oklchChroma(t["color-muted"]!)).toBeLessThanOrEqual(MUTED_MAX);
+    });
+  }
+
+  it("the dark accent is stepped: fill is more saturated than mark, mark more than text", () => {
+    for (const [name, t] of Object.entries(dark_tokens)) {
+      expect(oklchChroma(t["color-accent"]!), name).toBeGreaterThan(oklchChroma(t["color-accent-mark"]!));
+      expect(oklchChroma(t["color-accent-mark"]!), name).toBeGreaterThan(oklchChroma(t["color-accent-text"]!));
+    }
+  });
+
+  it("no view overrides series-1: a chart line is never the view accent", () => {
+    expect(paletteCss).not.toMatch(/--color-series-1/);
+  });
 });
