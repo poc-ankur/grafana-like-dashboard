@@ -16,12 +16,14 @@ export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
   await page.goto(path)
 
   // The guard sends an unauthenticated visit to /login.
-  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sign in to BytePrism' })).toBeVisible()
 
   await page.getByLabel('Email', { exact: true }).fill(TEST_USER)
   await page.getByLabel('Password', { exact: true }).fill('demo')
-  await page.getByRole('button', { name: 'Log in' }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 
+  // The boot screen covers the app for a beat after sign-in; the app is ready once it is gone.
+  await expect(page.getByRole('status', { name: 'Loading BytePrism' })).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
   await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
 }

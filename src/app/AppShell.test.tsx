@@ -1,12 +1,14 @@
 /** AppShell — the sidebar can be collapsed to its icon rail and expanded again,
  *  remembers the choice, and keeps every item's accessible name either way. */
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './AppShell'
+import { BOOT_FADE_MS } from './BootScreen'
 import { useUi } from './uiStore'
+import { useDashboard } from '../features/dashboards/data/dashboardsStore'
 
 const realMatchMedia = window.matchMedia
 
@@ -85,5 +87,66 @@ describe('AppShell — collapsible navigation', () => {
     expect(shell(container)).toHaveClass('is-rail')
     expect(screen.queryByRole('button', { name: /(Collapse|Expand) navigation/ })).not.toBeInTheDocument()
     expect(useUi.getState().sidebarCollapsed).toBe(false)
+  })
+})
+
+// The boot screen covers the shell while the saved dashboard is restored, for at
+// least a beat so a fast load does not read as a flash.
+describe('AppShell — boot screen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    useDashboard.setState({ hydrated: false })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const boot = () => screen.queryByRole('status', { name: 'Loading BytePrism' })
+
+  it('is up on arrival, says what it is waiting for, and keeps the shell out of reach beneath it', () => {
+    useDashboard.setState({ hydrate: () => new Promise<void>(() => {}) })
+    const { container } = renderShell()
+    expect(boot()).toBeInTheDocument()
+    expect(boot()).toHaveTextContent('Restoring your saved dashboard…')
+    expect(shell(container)).toHaveAttribute('inert')
+  })
+
+  it('stays while the dashboard is still being restored, however long that takes', async () => {
+    useDashboard.setState({ hydrate: () => new Promise<void>(() => {}) })
+    renderShell()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(boot()).toBeInTheDocument()
+  })
+
+  it('stays for its minimum beat even when the dashboard is ready at once, then leaves and frees the shell', async () => {
+    useDashboard.setState({ hydrate: async () => useDashboard.setState({ hydrated: true }) })
+    const { container } = renderShell()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(boot()).toBeInTheDocument()
+    expect(shell(container)).toHaveAttribute('inert')
+
+    // Past the minimum beat the screen starts to leave; the fade is a second
+    // timer, only scheduled once React has re-rendered, hence two advances.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(boot()).toBeInTheDocument()
+    expect(document.querySelector('.boot-screen')).toHaveClass('boot-screen-leaving')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BOOT_FADE_MS + 50)
+    })
+    expect(boot()).not.toBeInTheDocument()
+    expect(shell(container)).not.toHaveAttribute('inert')
+  })
+
+  it('restores the dashboard itself, once, so it works on any route and not only the dashboard page', () => {
+    const hydrate = vi.fn(async () => {})
+    useDashboard.setState({ hydrate })
+    renderShell()
+    expect(hydrate).toHaveBeenCalledTimes(1)
   })
 })

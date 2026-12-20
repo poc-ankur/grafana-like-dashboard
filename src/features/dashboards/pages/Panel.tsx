@@ -157,6 +157,7 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
       refreshing={refreshing}
       fill={fill}
       actions={actions}
+      ai={spec.meta.createdBy === "ai" ? { prompt: spec.meta.prompt ?? null } : undefined}
       onWidenRange={widen}
       onClearFilters={() => setRegion(null)}
       onExplain={explain}

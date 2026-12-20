@@ -3,7 +3,7 @@
  *  Panel's own query is mocked: the grid and its menu don't need real data
  *  to prove this, and a real Worker doesn't exist in jsdom. */
 
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDashboard } from "../data/dashboardsStore";
@@ -204,6 +204,9 @@ describe("PanelGrid — resize handle placement", () => {
     const grip = frame.querySelector<HTMLElement>('[title^="Drag to resize"]')!;
     expect(grip).toHaveClass("right-1.5", "bottom-1.5", "h-3", "w-3"); // 6 + 12 = 18px = --spacing-panel
     expect(grip).not.toHaveClass("right-[var(--spacing-panel)]");
+    // Always visible (not revealed on hover), drawn as the textarea-style diagonal grip.
+    expect(grip).not.toHaveClass("opacity-0");
+    expect(grip.querySelectorAll("svg path")).toHaveLength(1);
   });
 });
 
@@ -276,5 +279,75 @@ describe("PanelGrid — expand a panel (every view)", () => {
     const wrapper = screen.getByRole("button", { name: "Edit Pack temperature" }).parentElement!;
     expect(wrapper).toHaveClass("opacity-0", "group-hover:opacity-100", "group-has-[:focus-visible]:opacity-100");
     expect(wrapper.className).not.toContain("focus-within");
+  });
+});
+
+// A new panel eases in; one made from a prompt also glows and shows its sparkle.
+// Nothing animates on load, so the grid doesn't flash every time it opens.
+describe("PanelGrid — a panel arriving", () => {
+  const frameFor = (title: string) => screen.getByRole("group", { name: new RegExp(`^${title}, row`) });
+  const add = (spec: ReturnType<typeof makePanel>) => act(() => useDashboard.getState().addPanel(spec));
+
+  beforeEach(() => {
+    useDashboard.setState({ hydrated: true });
+  });
+
+  it("does not animate the panels that are already there when the grid opens", () => {
+    render(<PanelGrid view="board" />);
+    expect(frameFor("Fleet SOC")).not.toHaveClass("panel-enter");
+    expect(document.querySelector(".panel-enter")).toBeNull();
+  });
+
+  it("eases a newly added panel in, then settles", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<PanelGrid view="board" />);
+    add(makePanel({ title: "Hand-made", viz: "stat", stream: "battery", field: "soc_pct", createdBy: "user" }));
+
+    expect(frameFor("Hand-made")).toHaveClass("panel-enter");
+    expect(frameFor("Hand-made")).not.toHaveClass("panel-enter-ai");
+    expect(frameFor("Fleet SOC")).not.toHaveClass("panel-enter");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(frameFor("Hand-made")).not.toHaveClass("panel-enter");
+    vi.useRealTimers();
+  });
+
+  it("gives a prompt-made panel the glow too, and its sparkle mark", () => {
+    render(<PanelGrid view="board" />);
+    add(makePanel({ title: "Asked for", viz: "stat", stream: "battery", field: "soc_pct", createdBy: "ai", prompt: "soc for the fleet" }));
+
+    expect(frameFor("Asked for")).toHaveClass("panel-enter", "panel-enter-ai");
+    expect(within(frameFor("Asked for")).getByText("Created with AI")).toBeInTheDocument();
+    // Seed and hand-made panels carry no mark.
+    expect(within(frameFor("Fleet SOC")).queryByText("Created with AI")).not.toBeInTheDocument();
+  });
+
+  it("keeps the sparkle mark after the animation has finished — it is provenance, not an effect", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<PanelGrid view="board" />);
+    add(makePanel({ title: "Asked for", viz: "stat", stream: "battery", field: "soc_pct", createdBy: "ai", prompt: "p" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(frameFor("Asked for")).not.toHaveClass("panel-enter-ai");
+    expect(within(frameFor("Asked for")).getByText("Created with AI")).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("does not flash everything when a whole dashboard is swapped in at once", () => {
+    render(<PanelGrid view="board" />);
+    const many = Array.from({ length: 6 }, (_, i) => makePanel({ title: `Bulk ${i}`, viz: "stat", stream: "battery", field: "soc_pct" }));
+    act(() => useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: many } })));
+    expect(document.querySelector(".panel-enter")).toBeNull();
+  });
+
+  it("stays still until the saved dashboard has loaded, so hydration is not mistaken for creation", () => {
+    useDashboard.setState({ hydrated: false });
+    render(<PanelGrid view="board" />);
+    const saved = makePanel({ title: "Loaded from storage", viz: "stat", stream: "battery", field: "soc_pct" });
+    act(() => useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [saved] }, hydrated: true })));
+    expect(document.querySelector(".panel-enter")).toBeNull();
   });
 });

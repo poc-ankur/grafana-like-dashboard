@@ -211,3 +211,22 @@ describe("dark neutrals stay neutral", () => {
     expect(paletteCss).not.toMatch(/--color-series-1/);
   });
 });
+
+// The sign-in page (no view palette): its brand column sits on shell-panel, and
+// its demo strip on accent-weak. Regression for the login audit (L1): the old
+// brand panel put white text on the accent fill at 1.8–2.2:1.
+describe("sign-in page tokens", () => {
+  const PAIRS: [string, string, number, string][] = [
+    ["color-shell-ink", "color-shell-panel", 4.5, "brand column text"],
+    ["color-shell-muted", "color-shell-panel", 4.5, "brand column secondary text"],
+    ["color-accent-mark", "color-shell-panel", 3, "brand column check marks"],
+    ["color-ink", "color-accent-weak", 4.5, "demo notice text"],
+    ["color-crit-ink", "color-canvas", 4.5, "a field error under an input"],
+    ["color-stale", "color-surface", 4.5, "the sample's stale label"],
+  ];
+  for (const [themeName, tokens] of Object.entries(THEMES)) {
+    it.each(PAIRS)(`${themeName}: %s on %s clears %s:1 (%s)`, (fg, bg, min) => {
+      expect(contrastRatio(tokens[fg]!, tokens[bg]!)).toBeGreaterThanOrEqual(min);
+    });
+  }
+});

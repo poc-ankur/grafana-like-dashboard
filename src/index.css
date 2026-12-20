@@ -393,3 +393,197 @@
 .is-rail .sidebar-toggle {
   align-self: center;
 }
+
+/* A panel arriving. Individual transform properties (scale, translate) rather
+   than `transform`, so this never fights the drag transform on the same frame.
+   Prompt-made panels add a one-shot accent glow and a twinkle on their sparkle
+   badge: the glow says "here", the badge says "and this is why". Reduced motion
+   is handled globally (tokens.css collapses animation durations). */
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes panel-ai-glow {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent-mark) 60%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-accent-mark) 0%, transparent);
+  }
+}
+
+@keyframes ai-badge-twinkle {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+    rotate: -45deg;
+  }
+  55% {
+    opacity: 1;
+    scale: 1.45;
+    rotate: 10deg;
+  }
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+.panel-enter {
+  animation: panel-enter 360ms var(--ease-out) both;
+}
+
+.panel-enter-ai {
+  animation:
+    panel-enter 360ms var(--ease-out) both,
+    panel-ai-glow 900ms var(--ease-out) 120ms both;
+}
+
+.panel-enter-ai .ai-badge {
+  animation: ai-badge-twinkle 620ms var(--ease-out) 260ms both;
+}
+
+/* Boot screen (app/BootScreen.tsx). Theme tokens only, so it follows light and
+   dark like everything else. Reduced motion collapses every duration to ~0 via
+   tokens.css, which leaves a still picture: the trace drawn, devices lit. */
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  transition: opacity 320ms var(--ease-out);
+}
+
+.boot-screen-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 24px;
+  text-align: center;
+  animation: boot-rise 520ms var(--ease-out) both;
+}
+
+.boot-trace {
+  width: min(280px, 70vw);
+  height: auto;
+  overflow: visible;
+}
+
+.boot-trace path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.boot-trace-track {
+  stroke: var(--color-line-strong);
+  opacity: 0.55;
+}
+
+/* A short bright segment travelling along the line, like a reading arriving. */
+.boot-trace-pulse {
+  stroke: var(--color-accent-mark);
+  stroke-dasharray: 22 78;
+  animation: boot-pulse 1.5s linear infinite;
+  filter: drop-shadow(0 0 4px var(--color-accent-mark));
+}
+
+.boot-devices {
+  display: flex;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boot-device {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-ok, var(--color-accent-mark));
+  animation: boot-device 1.8s var(--ease-out) infinite;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+/* Devices that have not reported: dim and still, never pulsing as if live. */
+.boot-device-silent {
+  background: var(--color-warn-ink, var(--color-muted));
+  opacity: 0.4;
+  animation: none;
+}
+
+.boot-title {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.boot-status {
+  margin: -14px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+@keyframes boot-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes boot-pulse {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: -78;
+  }
+}
+
+@keyframes boot-device {
+  0%,
+  100% {
+    opacity: 0.25;
+    scale: 0.8;
+  }
+  40% {
+    opacity: 1;
+    scale: 1.25;
+  }
+}
+
+/* Browser autofill paints its own (light) field background, which breaks the
+   dark theme and the token surfaces. Repaint it from tokens instead; the long
+   transition is the standard way to stop Chrome flashing its own colour. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-ink);
+  box-shadow: 0 0 0 1000px var(--color-surface) inset;
+  caret-color: var(--color-ink);
+  transition: background-color 9999s ease-out 0s;
+}

@@ -245,3 +245,35 @@ describe('PanelShell — room for the floating actions strip', () => {
     expect(card.className).not.toMatch(/ring-/)
   })
 })
+
+describe('PanelShell — AI provenance mark', () => {
+  it('marks a prompt-made panel with an accessible "Created with AI" and the prompt as its tooltip', () => {
+    render(
+      <PanelShell title="Pack temperature" result={result.ok({})} ai={{ prompt: 'pack temperature for the last 6 hours' }}>
+        {() => null}
+      </PanelShell>,
+    )
+    const mark = screen.getByText('Created with AI')
+    expect(mark.closest('.ai-badge')).toHaveAttribute('title', 'Created with AI from the prompt: “pack temperature for the last 6 hours”')
+    // The title is still the heading — the mark sits beside it, not inside it.
+    expect(screen.getByRole('heading', { name: 'Pack temperature' })).toBeInTheDocument()
+  })
+
+  it('still marks it when the prompt was not kept', () => {
+    render(
+      <PanelShell title="x" result={result.ok({})} ai={{ prompt: null }}>
+        {() => null}
+      </PanelShell>,
+    )
+    expect(screen.getByText('Created with AI').closest('.ai-badge')).toHaveAttribute('title', 'Created with AI')
+  })
+
+  it('shows no mark on a panel a person made or the seed supplied', () => {
+    render(
+      <PanelShell title="x" result={result.ok({})}>
+        {() => null}
+      </PanelShell>,
+    )
+    expect(screen.queryByText('Created with AI')).not.toBeInTheDocument()
+  })
+})

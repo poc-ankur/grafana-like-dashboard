@@ -1,10 +1,23 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Theme before first paint: without this the page paints light until the
+         app's JavaScript loads, so a dark-theme user sees a white flash. Same rule
+         as resolveInitialTheme in src/app/uiStore.ts (uiStore.test.ts checks). -->
+    <script id="theme-prepaint">
+      try {
+        document.documentElement.setAttribute(
+          "data-theme",
+          localStorage.getItem("byteprism.theme") === "dark" ? "dark" : "light",
+        )
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light")
+      }
+    </script>
     <title>BytePrism · Fleet telemetry</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

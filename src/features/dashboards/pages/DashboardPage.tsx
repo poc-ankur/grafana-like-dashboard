@@ -100,16 +100,12 @@ function HeaderActions() {
 }
 
 export function DashboardPage() {
-  const hydrate = useDashboard((s) => s.hydrate)
   const hydrated = useDashboard((s) => s.hydrated)
   const dashboardName = useDashboard((s) => s.dashboard.name)
   const dashView = useUi((s) => s.dashView)
   useUrlSync()
   useDashViewUrlSync()
 
-  useEffect(() => {
-    void hydrate()
-  }, [hydrate])
 
   const ActiveView = DASH_VIEW_PAGES[dashView]
 
