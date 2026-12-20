@@ -7,15 +7,20 @@
  * the whole reason for choosing it over a React-rendering chart library.
  *
  * Colours are read from the token custom properties at construction time, so
- * the chart inherits the theme instead of carrying its own palette.
+ * the chart inherits the theme instead of carrying its own palette. Read from
+ * the chart's own host element, not `document.documentElement`: a Dashboards
+ * view style overrides `--color-accent`/`--color-series-1` on its own
+ * `[data-dash-view]` subtree (viewPalettes.css), and only a lookup scoped to
+ * an element inside that subtree sees the override — the root's computed
+ * style never would.
  */
 
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import type { Series as DataSeries } from "../query/types";
-import type { PanelThreshold } from "../../features/dashboards/domain/panelSpec";
-import type { Outlier } from "../../features/ai/domain/stats";
+import type { Threshold } from "../analytics/types";
+import type { Outlier } from "../analytics/stats";
 
 interface UplotChartProps {
   series: DataSeries[];
@@ -23,14 +28,14 @@ interface UplotChartProps {
   height?: number;
   fill?: boolean;
   unit?: string;
-  thresholds?: PanelThreshold[];
+  thresholds?: Threshold[];
   outliers?: Outlier[];
   /** Re-create the instance when this changes (theme switch). */
   themeKey: string;
 }
 
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function token(el: Element, name: string): string {
+  return getComputedStyle(el).getPropertyValue(name).trim();
 }
 
 const SERIES_TOKENS = ["--color-series-1", "--color-series-2", "--color-series-3", "--color-series-4"];
@@ -73,14 +78,14 @@ export function UplotChart({
     const host = hostRef.current;
     if (!host) return;
 
-    const muted = token("--color-muted");
-    const grid = token("--color-grid");
-    const line = token("--color-line");
-    const stale = token("--color-stale");
-    const warn = token("--color-warn");
-    const crit = token("--color-crit");
-    const surface = token("--color-surface");
-    const palette = SERIES_TOKENS.map(token);
+    const muted = token(host, "--color-muted");
+    const grid = token(host, "--color-grid");
+    const line = token(host, "--color-line");
+    const stale = token(host, "--color-stale");
+    const warn = token(host, "--color-warn");
+    const crit = token(host, "--color-crit");
+    const surface = token(host, "--color-surface");
+    const palette = SERIES_TOKENS.map((name) => token(host, name));
 
     const measuredHeight = () => Math.max((fill ? host.clientHeight : height) || height || 160, 90);
 

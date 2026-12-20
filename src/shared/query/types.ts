@@ -46,6 +46,13 @@ export interface QueryRequest {
 export interface SnapshotRow {
   deviceId: string;
   value: number;
+  /** One entry per `QueryRequest.fields` past the first, same order — what
+   *  bubbleScatter, radar and geoScatter read for their second (and further)
+   *  axis. Undefined when the request asked for one field, which is every
+   *  type except those three (see ADR 0002). Not part of any persisted
+   *  contract — `QueryResult` is regenerated every query, never stored — so
+   *  this is additive with no migration to carry. */
+  extraValues?: number[];
   lastAt: number;
   stale: boolean;
   health: string;

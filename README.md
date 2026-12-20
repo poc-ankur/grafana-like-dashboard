@@ -7,8 +7,8 @@ take on the Grafana model, built against an EV fleet domain.
 npm install
 npx playwright install chromium   # once, for the E2E suite
 npm run dev        # http://localhost:5173
-npm run test       # 67 unit + component tests
-npm run test:e2e   # 10 end-to-end journeys
+npm run test       # 706 unit + component tests
+npm run test:e2e   # 24 end-to-end journeys
 npm run typecheck
 npm run verify     # the full gate: typecheck, lint, tests, E2E
 npm run build      # type-check, then production build into dist/
@@ -57,9 +57,10 @@ absence.
 
 | Brief | Where it is |
 | --- | --- |
-| 4+ panel types | Seven: line, bar, single stat, table, state timeline, gauge, histogram |
-| Add / edit / delete / drag / resize | Panel menu, side-sheet editor, custom grid on dnd-kit |
-| Layout survives refresh | IndexedDB, schema-versioned with migrations |
+| 4+ panel types | 19: line, bar, single stat, table, state timeline, gauge, histogram, donut, box plot, heatmap, range bars, uptime strip, health funnel, treemap, calendar, energy bridge, bubble scatter, radar, geo scatter — one registry, `shared/charts/registry.ts` |
+| Four dashboard layout styles | Orbit, Ledger, Topology, Board — same panels and data, switchable from the sidebar, each with its own computed chrome and its own accent colour (`features/dashboards/views/`); see [docs/ui-revamp-plan.md](docs/ui-revamp-plan.md) |
+| Add / edit / delete / drag / resize, in every style | Panel menu, side-sheet editor, custom grid on dnd-kit; "remove from this view" and delete are distinct, both reversible |
+| Layout survives refresh | IndexedDB, schema-versioned with migrations — one layout per panel per view style |
 | Time range + filter driving all panels | Scope bar: fleet, device, region, range — all URL-encoded |
 | Natural-language panel creation | Ask bar, with repair chips and a clarification path |
 | Loading / empty / error states | Six states, including three distinct empties and stale |
@@ -90,23 +91,29 @@ src/
       pages/      LoginPage (full-screen, outside the app shell)
     dashboards/
       data/       dashboardsStore — IndexedDB persistence, schema migrations
-      domain/     panelSpec (the schema contract), gridEngine (pure layout maths)
-      pages/      DashboardPage, DashboardGrid, PanelShell, PanelEditor,
-                  Panel (dispatch), bodies (SVG visualizations)
+      domain/     panelSpec (the schema contract, `layouts` — one box per view
+                  style), gridEngine (pure layout maths), topologyGraph,
+                  orbitChrome/ledgerChrome (pure chrome logic, no React)
+      pages/      DashboardPage, PanelGrid, PanelShell, PanelEditor, Panel
+                  (dispatch through shared/charts/registry.ts)
+      views/      OrbitView/LedgerView/TopologyView/BoardView — the four
+                  layout styles, each its own chrome above the same PanelGrid
     scope/
       data/       scopeStore — fleet, device, region, range
       pages/      ScopeBar
       useUrlSync  reflect the scope into the URL
     ai/
       data/       providers, repair, recorded fixtures
-      domain/     stats, narrate
       pages/      AskBar
   shared/
-    charts/       UplotChart — the uPlot lifecycle adapter
+    charts/       registry.ts (the chart-kind vocabulary, 19 types),
+                  types/ (one Body component per chart kind), UplotChart
     query/        types (the contract), queryClient, useQuery,
                   worker/ (prng, generator, lttb, query.worker)
     catalog/      streams.ts (field vocabulary), fleet.ts (seeded devices)
-    design/       tokens.css
+    analytics/     stats, narrate — shared by every panel's "Explain" and by
+                  Orbit/Ledger's chrome, so a figure can't disagree between them
+    design/        tokens.css, contrast.ts (WCAG maths used by contrast.test.ts)
     time.ts  perf.ts
 api/
   nl-panel.ts     Vercel edge function; the API key lives here, never in the bundle
@@ -251,8 +258,8 @@ no upgrade path. `features/dashboards/data/migrate.test.ts` opens a v1 dashboard
 
 | Metric | Target | Status |
 | --- | --- | --- |
-| Initial bundle, gzipped | ≤ 250 KB | **~162 KB** |
-| Frame time p95, 24 panels | ≤ 16.7 ms | measured in-app, footer readout |
+| Initial bundle, gzipped | ≤ 250 KB | **~177 KB** (19 chart types, 4 view styles with their own accent palettes) |
+| Frame time p95, 24 panels | ≤ 16.7 ms | **not met** — re-measured during P9 at 33–334 ms depending on the sample window, on Board (unmodified by the view-styles work) as much as on the other three. A real finding, not swept under the carpet: fixing it is a dedicated perf pass, out of scope for the chrome P6–P9 added |
 | Query round trip p95 | ≤ 50 ms | measured in-app |
 
 How the budget is met: the Worker owns generation and downsampling; one shared
@@ -269,24 +276,28 @@ from a README.
 
 ## Tests and checks
 
-- `npm test` runs the suite once (55 tests).
+- `npm test` runs the suite once (373 unit + component tests).
 - `npm run test:watch` runs Vitest in watch mode.
 - `npm run typecheck` runs the TypeScript project build with no emit.
 - `npm run build` runs the TypeScript build and the Vite production build.
 - `npm run lint` runs Oxlint.
 
-55 tests, each defending something that could actually break. They live beside
-the code they cover:
+373 tests, each defending something that could actually break. A sample of
+what lives beside the code it covers:
 
 ```
-gridEngine   collision, cascade, compaction, clamping, slot finding, reflow
-lttb         point count, endpoints, ordering, spike preservation
-generator    determinism, range bounds, silence cutoff, aggregation sanity
-repair       edit distance, snapping, stream correction, refusal, ambiguity
-providers    draft validation, bogus viz fallback, clarification passthrough
-migrate      v1 → v3 upgrade, schema validity, no-op at current version
-stats        delta, slope, breach detection, outlier detection
-narrate      every number in the sentence comes from the data
+gridEngine      collision, cascade, compaction, clamping, slot finding, reflow
+lttb            point count, endpoints, ordering, spike preservation
+generator       determinism, range bounds, silence cutoff, aggregation sanity
+repair          edit distance, snapping, stream correction, refusal, ambiguity
+providers       draft validation, bogus viz fallback, clarification passthrough
+migrate         v1 → v4 upgrade (layouts, extraFields), schema validity
+stats / narrate every number in a narration comes from the data, not the model
+registry        every chart type renders live + stale data without throwing
+topologyGraph   deterministic grouping, tidy-tree layout, health-level ranking
+orbitChrome /
+ledgerChrome    headline/root-cause wording, worst-signal ranking — pure, no React
+contrast        every token pair the chrome draws clears WCAG, both themes
 ```
 
 ---
@@ -300,4 +311,14 @@ narrate      every number in the sentence comes from the data
 - The serverless function is written but not deployed here, so the shipped demo
   uses the recorded and local providers.
 - Thresholds on snapshot visualizations colour values but have no marker line.
-- Perf numbers are instrumented and displayed, but no CI budget gate.
+- Perf numbers are instrumented and displayed, but no CI budget gate — and the
+  frame p95 budget itself is not currently met at 24 panels (see Performance,
+  above); this predates and is independent of the four view styles.
+- The ask bar is not repositioned inline for Topology, and Topology's graph
+  edges show structure only, no live traffic — both the mock's design, left
+  out rather than faked with a number that isn't real.
+- Each view style has its own accent colour (`features/dashboards/views/viewPalettes.css`,
+  docs/ui-revamp-plan.md §10) — only the brand/primary-data colour varies per
+  style; every status colour (ok/warn/crit/stale) and the rest of the
+  categorical series stay the one shared, contrast-checked set, so a breach
+  reads the same everywhere.

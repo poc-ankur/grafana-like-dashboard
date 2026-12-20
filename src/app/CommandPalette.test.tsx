@@ -1,0 +1,57 @@
+/** CommandPalette — Auto-fit is parked behind SHOW_AUTO_FIT (featureFlags.ts),
+ *  so its entry must be absent now and return the moment the flag is on. */
+
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CommandPalette } from "./CommandPalette";
+import { useUi } from "./uiStore";
+
+const flags = vi.hoisted(() => ({ autoFit: false }));
+vi.mock("./featureFlags", () => ({
+  get SHOW_AUTO_FIT() {
+    return flags.autoFit;
+  },
+  SHOW_SHARE: false,
+}));
+
+vi.mock("idb-keyval", () => ({
+  get: vi.fn(() => Promise.resolve(undefined)),
+  set: vi.fn(() => Promise.resolve()),
+}));
+
+beforeEach(() => {
+  flags.autoFit = false;
+});
+
+async function openPalette() {
+  render(<CommandPalette />);
+  await userEvent.keyboard("{Control>}k{/Control}");
+  return screen.getByRole("dialog", { name: "Command palette" });
+}
+
+describe("CommandPalette — Auto-fit entry flag", () => {
+  it("has no Auto-fit command while SHOW_AUTO_FIT is off", async () => {
+    await openPalette();
+    expect(screen.queryByText("Auto-fit panels to the page")).not.toBeInTheDocument();
+    // The rest of the palette is unaffected.
+    expect(screen.getByText("Toggle live updates")).toBeInTheDocument();
+  });
+
+  it("offers it again, and it requests an auto-fit, once the flag is on", async () => {
+    flags.autoFit = true;
+    await openPalette();
+    const before = useUi.getState().autoFitRequest;
+    await userEvent.click(screen.getByText("Auto-fit panels to the page"));
+    expect(useUi.getState().autoFitRequest).toBe(before + 1);
+  });
+});
+
+describe("CommandPalette — navigation toggle", () => {
+  it("can collapse or expand the navigation from the keyboard", async () => {
+    useUi.setState({ sidebarCollapsed: false });
+    await openPalette();
+    await userEvent.click(screen.getByText("Collapse or expand the navigation"));
+    expect(useUi.getState().sidebarCollapsed).toBe(true);
+  });
+});

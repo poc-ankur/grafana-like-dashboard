@@ -74,10 +74,22 @@ describe("panelSpecSchema bounds", () => {
   });
 
   it("rejects layout bounds outside the grid: x past column 11, w past 12, h past 16", () => {
-    expect(panelSpecSchema.safeParse({ ...base, layout: { ...base.layout, x: 12 } }).success).toBe(false);
-    expect(panelSpecSchema.safeParse({ ...base, layout: { ...base.layout, w: 13 } }).success).toBe(false);
-    expect(panelSpecSchema.safeParse({ ...base, layout: { ...base.layout, h: 17 } }).success).toBe(false);
-    expect(panelSpecSchema.safeParse({ ...base, layout: { ...base.layout, h: 16 } }).success).toBe(true);
+    expect(
+      panelSpecSchema.safeParse({ ...base, layouts: { ...base.layouts, board: { ...base.layouts.board, x: 12 } } }).success,
+    ).toBe(false);
+    expect(
+      panelSpecSchema.safeParse({ ...base, layouts: { ...base.layouts, board: { ...base.layouts.board, w: 13 } } }).success,
+    ).toBe(false);
+    expect(
+      panelSpecSchema.safeParse({ ...base, layouts: { ...base.layouts, board: { ...base.layouts.board, h: 17 } } }).success,
+    ).toBe(false);
+    expect(
+      panelSpecSchema.safeParse({ ...base, layouts: { ...base.layouts, board: { ...base.layouts.board, h: 16 } } }).success,
+    ).toBe(true);
+  });
+
+  it("accepts a view set to null — not placed in that view's grid", () => {
+    expect(panelSpecSchema.safeParse({ ...base, layouts: { ...base.layouts, orbit: null } }).success).toBe(true);
   });
 
   it("rejects a non-finite threshold value", () => {

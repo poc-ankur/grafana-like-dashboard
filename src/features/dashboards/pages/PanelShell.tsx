@@ -10,6 +10,8 @@
 import type { ReactNode } from "react";
 import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow } from "../../../shared/query/types";
 import { ago } from "../../../shared/time";
+import { reportingLevel } from "../domain/orbitChrome";
+import { Icon } from "../../../shared/ui/Icon";
 
 interface PanelShellProps {
   title: string;
@@ -69,18 +71,15 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 
   if (freshness.stale) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 font-mono text-[12px] text-warn-ink">
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-          <circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M5 2.6v2.6l1.6 1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 text-[12px] text-warn-ink">
+        <Icon name="clock" className="text-[10px]" />
         stale · {label}
       </span>
     );
   }
 
   return (
-    <span className="shrink-0 font-mono text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
+    <span className="@max-[300px]:hidden shrink-0 text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
       {label}
     </span>
   );
@@ -106,14 +105,18 @@ export function PanelShell({
   return (
     <section
       className={
-        "@container flex flex-col rounded-[var(--radius-panel)] bg-surface p-[var(--spacing-panel)] shadow-[0_1px_2px_rgba(11,11,11,0.08),0_4px_12px_rgba(11,11,11,0.05)] dark:shadow-none dark:ring-1 dark:ring-line-strong" +
+        "card-edge group @container relative flex flex-col rounded-[var(--radius-panel)] p-[var(--spacing-panel)]" +
         (fill ? " h-full" : "")
       }
       aria-busy={result.status === "loading"}
     >
-      <header className="mb-2.5 flex items-start justify-between gap-2">
+      {/* With an actions strip floating over the top-right corner, keep the
+          header clear of the one icon that is always showing. */}
+      <header className={"mb-2.5 flex items-start justify-between gap-2" + (actions ? " pr-8" : "")}>
         <div className="min-w-0">
-          <h2 className="truncate text-[14px] font-semibold text-ink">{title}</h2>
+          <h2 className="truncate text-[14px] font-semibold text-ink" title={title}>
+            {title}
+          </h2>
           {/* Drops before the title ever does: on a narrow panel, two
               truncated lines is worse than one, and the full string is
               still one hover away. */}
@@ -127,7 +130,7 @@ export function PanelShell({
           {refreshing && (
             <span
               aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent"
+              className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent-mark"
               title="Updating"
             />
           )}
@@ -167,10 +170,7 @@ export function PanelShell({
         {result.status === "error" && (
           <div className="flex h-full flex-col items-start justify-center gap-1.5 py-2">
             <p className="flex items-center gap-1.5 text-[13px] font-medium text-crit-ink">
-              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M7 4v3.6M7 9.8v.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="error" className="text-[14px]" />
               Query failed
             </p>
             <p className="max-w-[46ch] font-mono text-[12px] leading-relaxed text-muted">{result.error.message}</p>
@@ -189,29 +189,58 @@ export function PanelShell({
 
       {result.status === "ok" && (
         <footer className="mt-2 flex h-[22px] shrink-0 items-center justify-between gap-2">
-          {/* One line, always. A wrapping footer steals height from small
-              panels, which is how a stat tile ends up with its number cut in
-              half. */}
+          {/* One line, always — a wrapping footer steals height from small panels,
+              which is how a stat tile ends up with its number cut in half. But
+              this is the line that keeps the product honest, so it is never
+              truncated: on a narrow panel it shortens to "N silent" (the count is
+              what matters) and the full sentence stays in the tooltip. */}
           <p
-            className="truncate font-mono text-[12px] text-warn-ink"
+            // Amber for a few silent devices, red once a tenth or more are — the
+            // same reporting rule the Orbit dial and Ledger use.
+            className={
+              "shrink-0 text-[12px] whitespace-nowrap " +
+              (reportingLevel(100 * (1 - result.freshness.staleCount / Math.max(result.freshness.totalCount, 1))) === "crit" ? "text-crit-ink" : "text-warn-ink")
+            }
             title={
               result.freshness.staleCount > 0
                 ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices are not reporting and are excluded from this panel`
                 : undefined
             }
           >
-            {result.freshness.staleCount > 0
-              ? `${result.freshness.staleCount}/${result.freshness.totalCount} not reporting`
-              : ""}
+            {result.freshness.staleCount > 0 && (
+              <>
+                <span className="@max-[260px]:hidden">
+                  {result.freshness.staleCount}/{result.freshness.totalCount} not reporting
+                </span>
+                <span className="hidden @max-[260px]:inline @max-[170px]:hidden" aria-hidden="true">
+                  {result.freshness.staleCount} silent
+                </span>
+                {/* Narrowest tiles (~75px of footer): the count alone, coloured by
+                    severity, beside the Explain icon; the sentence is the tooltip. */}
+                <span className="hidden items-center gap-1 @max-[170px]:inline-flex" aria-hidden="true">
+                  <Icon name="dot" className="text-[5px]" />
+                  {result.freshness.staleCount}
+                </span>
+              </>
+            )}
           </p>
           {onExplain && (
             <button
               type="button"
               onClick={onExplain}
               disabled={explaining}
-              className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink disabled:opacity-60"
+              // Revealed on hover or focus where a pointer exists (twelve always-on Explain
+              // buttons across the stat row are noise); always shown on touch, and a
+              // keyboard user reaches it, which reveals it.
+              // In the narrowest tiles the footer is ~75px wide: the silent-device count
+              // plus a 63px text button cannot share the line (the button ran off the
+              // panel and under the resize grip). There it collapses to an icon, and
+              // the aria-label keeps the accessible name.
+              aria-label={explaining ? "Reading…" : "Explain"}
+              className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink focus-visible:opacity-100 disabled:opacity-60 @max-[170px]:inline-flex @max-[170px]:size-[22px] @max-[170px]:items-center @max-[170px]:justify-center @max-[170px]:p-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
             >
-              {explaining ? "Reading…" : "Explain"}
+              <span className="@max-[170px]:hidden">{explaining ? "Reading…" : "Explain"}</span>
+              <Icon name="sparkle" className="hidden text-[11px] @max-[170px]:inline" />
             </button>
           )}
         </footer>
@@ -221,7 +250,7 @@ export function PanelShell({
         <div className="mt-2 rounded-[8px] bg-sunken p-2.5">
           <p className="text-[12px] leading-relaxed text-ink">{summary.text}</p>
           <div className="mt-1.5 flex items-center justify-between">
-            <span className="font-mono text-[12px] text-muted">
+            <span className="text-[12px] text-muted">
               {summary.source === "model" ? "phrased by model · figures computed" : "computed locally"}
             </span>
             {onDismissSummary && (

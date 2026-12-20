@@ -78,6 +78,21 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
     };
   }
 
+  // bubbleScatter, radar and geoScatter ask for more than one field (ADR
+  // 0002) — validated the same way as the primary field, so an unknown or
+  // text extra field is refused rather than silently sampled as zero.
+  const extraFieldKeys = request.fields.slice(1);
+  const extraFields = extraFieldKeys.map((key) => getField(request.stream, key));
+  for (let i = 0; i < extraFields.length; i++) {
+    const extra = extraFields[i];
+    if (!extra) {
+      return { status: "error", error: { code: "bad-request", message: `Unknown field "${extraFieldKeys[i]}" on ${request.stream}` }, tookMs: took() };
+    }
+    if (extra.kind === "text") {
+      return { status: "error", error: { code: "bad-request", message: `"${extra.label}" is a text field and has no numeric value to chart.` }, tookMs: took() };
+    }
+  }
+
   const devices = selectDevices({
     fleetId: request.fleetId,
     deviceId: request.deviceId,
@@ -120,6 +135,12 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
           field.kind === "enum"
             ? sampleEnum(device, request.stream, field, seen)
             : sampleField(device, request.stream, field, seen, now),
+        extraValues:
+          extraFields.length > 0
+            ? extraFields.map((extra) =>
+                extra!.kind === "enum" ? sampleEnum(device, request.stream, extra!, seen) : sampleField(device, request.stream, extra!, seen, now),
+              )
+            : undefined,
         lastAt: seen,
         stale,
         health: device.health,

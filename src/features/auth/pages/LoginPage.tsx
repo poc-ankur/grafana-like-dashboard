@@ -17,6 +17,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../data/authStore'
 import { BytebeamLogo } from '../../../shared/brand/BytebeamLogo'
+import { Icon } from "../../../shared/ui/Icon";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -90,9 +91,7 @@ export function LoginPage() {
               {BENEFITS.map((benefit) => (
                 <li key={benefit} className="flex items-start gap-3 text-[14px] text-white/90">
                   <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/15">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
+                    <Icon name="check" className="text-[12px]" />
                   </span>
                   {benefit}
                 </li>
@@ -128,7 +127,7 @@ export function LoginPage() {
                 setEmail(e.target.value)
                 setError(null)
               }}
-              className="mb-4 w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="mb-4 w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent-mark focus:ring-2 focus:ring-accent-mark/25"
             />
 
             <label htmlFor="login-password" className="mb-1 block text-[12px] font-medium text-muted">
@@ -146,7 +145,7 @@ export function LoginPage() {
                   setPassword(e.target.value)
                   setError(null)
                 }}
-                className="w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 pr-10 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 pr-10 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent-mark focus:ring-2 focus:ring-accent-mark/25"
               />
               <button
                 type="button"
@@ -156,17 +155,9 @@ export function LoginPage() {
                 className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted hover:text-ink"
               >
                 {showPassword ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M3 3l18 18" />
-                    <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-                    <path d="M16.7 16.7A8.7 8.7 0 0 1 12 18c-5 0-9-6-9-6a16 16 0 0 1 3.1-3.6" />
-                    <path d="M9.5 5.2A8.9 8.9 0 0 1 12 5c5 0 9 6 9 6a16.6 16.6 0 0 1-2.2 2.8" />
-                  </svg>
+                  <Icon name="eyeOff" className="text-[16px]" />
                 ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
+                  <Icon name="eye" className="text-[16px]" />
                 )}
               </button>
             </div>
@@ -184,7 +175,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => stub('Password reset')}
-                className="text-[13px] font-medium text-accent hover:underline"
+                className="text-[13px] font-medium text-accent-text hover:underline"
               >
                 Forgot password?
               </button>
@@ -231,7 +222,7 @@ export function LoginPage() {
 
             <p className="mt-6 text-center text-[13px] text-muted">
               Don’t have an account?{' '}
-              <button type="button" onClick={() => stub('Sign up')} className="font-medium text-accent hover:underline">
+              <button type="button" onClick={() => stub('Sign up')} className="font-medium text-accent-text hover:underline">
                 Sign up
               </button>
             </p>

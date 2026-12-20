@@ -3,44 +3,155 @@
    chrome used by the routed layout and the not-found page. Feature UI is styled
    with Tailwind utilities and the tokens above, never raw colours here. */
 @import 'tailwindcss';
+@import '@fortawesome/fontawesome-free/css/fontawesome.css';
+@import '@fortawesome/fontawesome-free/css/solid.css';
 @import './shared/design/tokens.css';
+@import './features/dashboards/views/viewPalettes.css';
 
+/* Interaction basics, in the base layer so any component utility (cursor-grab,
+   transition-opacity, scale-*) still wins over them.
+   - Cursor says what a click will do: a pointer on anything that acts, a
+     "not allowed" on anything that can't. Tailwind's reset leaves buttons on the
+     default arrow, which is what made controls feel inert.
+   - Colour, background, border, shadow and opacity changes ease in over the same
+     short, shared duration instead of snapping; a press nudges the control down
+     a touch. prefers-reduced-motion collapses all of it (tokens.css). */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select:not(:disabled),
+  summary,
+  a[href] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea,
+  summary {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  button:not(:disabled):active {
+    scale: 0.97;
+  }
+}
+
+/* Card edge — the one look for every panel-like surface.
+   A flat 1px ring in a single colour reads as a boxed-in table cell. This edge is
+   a hairline whose colour *blends* along its length: the view's own accent leans
+   in at the top-left and bottom-right corners and fades into the neutral line in
+   between, so each variant's cards carry a quiet trace of its identity. Painted
+   as a second background clipped to the border box (the padding-box layer keeps
+   the card's fill), so it needs no extra elements and follows the radius.
+   A card with its own fill (Orbit's root-cause card) sets `--card-fill` to a
+   gradient and keeps the same edge.
+   Depth is two soft layers — a tight contact shadow and a wide, faintly
+   accent-tinted one — instead of a hard outline; in dark mode a 1px inner top
+   highlight lifts the surface off the canvas. Hover warms the glow, not the line. */
+.card-edge {
+  border: 1px solid transparent;
+  background:
+    var(--card-fill, linear-gradient(var(--color-surface), var(--color-surface))) padding-box,
+    linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--color-accent-mark) 18%, var(--color-line)) 0%,
+        var(--color-line) 36%,
+        color-mix(in srgb, var(--color-ink) 7%, var(--color-line)) 64%,
+        color-mix(in srgb, var(--color-accent-mark) 12%, var(--color-line)) 100%
+      )
+      border-box;
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 7%, transparent),
+    0 12px 28px -16px color-mix(in srgb, var(--color-accent-mark) 10%, transparent);
+  transition: box-shadow var(--motion-base) var(--ease-out);
+}
+
+.card-edge:hover {
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 8%, transparent),
+    0 14px 32px -14px color-mix(in srgb, var(--color-accent-mark) 18%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--color-accent-mark) 7%, transparent);
+}
+
+[data-theme='dark'] .card-edge {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 6%, transparent),
+    0 14px 30px -16px color-mix(in srgb, black 70%, transparent),
+    0 12px 28px -18px color-mix(in srgb, var(--color-accent-mark) 10%, transparent);
+}
+
+[data-theme='dark'] .card-edge:hover {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 8%, transparent),
+    0 14px 32px -14px color-mix(in srgb, black 70%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--color-accent-mark) 10%, transparent);
+}
+
+/* The expanded-panel dialog eases in rather than appearing. */
+@keyframes pm-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+.pm-backdrop {
+  animation: pm-backdrop-in var(--motion-base) var(--ease-out);
+}
+
+.pm-dialog {
+  animation: pm-dialog-in 200ms var(--ease-out);
+}
+
+/* App shell. Every colour is a --color-shell-* token, so the sidebar follows the
+   theme (light in light, dark in dark) and never carries a hex of its own. */
 .app-shell {
   display: flex;
-  min-height: 100vh;
-  background: #111217;
+  height: 100vh;
+  background: var(--color-shell-bg);
+  color: var(--color-shell-ink);
 }
 
 .sidebar {
   display: flex;
   flex: 0 0 232px;
   flex-direction: column;
-  gap: 30px;
-  padding: 22px 14px 16px;
-  border-right: 1px solid #292b35;
-  background: #181a20;
+  gap: 24px;
+  padding: 20px 14px 16px;
+  overflow-y: auto;
+  border-right: 1px solid var(--color-shell-line);
+  background: var(--color-shell-panel);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
   padding: 0 9px;
-  color: #f3f4f8;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
+  color: var(--color-shell-ink);
 }
 
-.brand-mark {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 7px;
-  background: #0f7a6c;
-  color: #fff;
-  font-size: 20px;
+/* In the rail only the arrow mark shows: the wordmark is cropped, not swapped,
+   so there is one logo asset. The mark is the first 70 of the 218 viewBox units. */
+.brand-logo {
+  display: block;
+  overflow: hidden;
 }
 
 .sidebar nav {
@@ -48,17 +159,71 @@
   gap: 4px;
 }
 
-.nav-link {
-  padding: 9px 11px;
-  border-radius: 5px;
-  color: #b7bac7;
-  font-size: 13px;
+.nav-caption {
+  margin: 0 0 6px;
+  padding: 0 11px;
+  color: var(--color-shell-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.nav-link:hover,
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  color: var(--color-shell-muted);
+  font-size: 14px;
+}
+
+.nav-link i {
+  width: 16px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.nav-link:hover {
+  background: var(--color-shell-hover);
+  color: var(--color-shell-ink);
+}
+
 .nav-link-active {
-  background: #292b35;
-  color: #fff;
+  background: var(--color-shell-active);
+  color: var(--color-shell-ink);
+}
+
+.dash-view-list {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0 14px;
+  padding-left: 11px;
+  border-left: 1px solid var(--color-shell-line);
+}
+
+/* The selected view: a bar in that view's own accent mark and a tinted icon —
+   more than the hover fill alone, so it is never mistaken for a hovered row.
+   Both pairs are checked per view in contrast.test.ts. */
+.dash-view-link.dash-view-link-active {
+  box-shadow: inset 3px 0 0 var(--color-accent-mark);
+  font-weight: 600;
+}
+
+.dash-view-link.dash-view-link-active i {
+  color: var(--color-accent-text);
+}
+
+.dash-view-link {
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
 }
 
 .sidebar-footer {
@@ -66,9 +231,9 @@
   flex-direction: column;
   gap: 10px;
   margin-top: auto;
-  padding: 12px 10px 0;
-  border-top: 1px solid #292b35;
-  color: #858997;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--color-shell-line);
+  color: var(--color-shell-muted);
   font-size: 12px;
 }
 
@@ -79,68 +244,69 @@
 }
 
 .sidebar-user strong {
-  color: #d7d9e2;
+  color: var(--color-shell-ink);
   font-weight: 600;
 }
 
-.sidebar-logout {
-  align-self: flex-start;
+.sidebar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shell-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
   padding: 6px 11px;
-  border: 1px solid #383b48;
-  border-radius: 5px;
+  border: 1px solid var(--color-shell-line);
+  border-radius: 8px;
   background: transparent;
-  color: #b7bac7;
+  color: var(--color-shell-muted);
   font-size: 12px;
   cursor: pointer;
 }
 
-.sidebar-logout:hover {
-  border-color: #4a4d5c;
-  background: #292b35;
-  color: #fff;
+.shell-button:hover {
+  background: var(--color-shell-hover);
+  color: var(--color-shell-ink);
+}
+
+.environment-badge {
+  align-self: flex-start;
+  padding: 3px 8px;
+  border: 1px solid var(--color-shell-line);
+  border-radius: 999px;
+  color: var(--color-shell-muted);
+  font-size: 11px;
 }
 
 .main-column {
   display: flex;
   min-width: 0;
+  height: 100vh;
   flex: 1;
   flex-direction: column;
-}
-
-.topbar {
-  display: flex;
-  min-height: 54px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 28px;
-  border-bottom: 1px solid #292b35;
-  color: #b7bac7;
-  font-size: 12px;
-}
-
-.environment-badge {
-  padding: 4px 8px;
-  border: 1px solid #383b48;
-  border-radius: 12px;
-  color: #aeb2c0;
-  font-size: 11px;
 }
 
 .main-column > .main-content {
   flex: 1;
   min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .page-content {
   display: grid;
   gap: 24px;
   padding: 34px 36px;
-  color: #e6e9ef;
+  color: var(--color-ink);
 }
 
 .page-content h1 {
   margin: 0 0 8px;
-  color: #f3f4f8;
+  color: var(--color-ink);
   font-size: 25px;
   font-weight: 550;
   letter-spacing: -0.02em;
@@ -148,29 +314,82 @@
 
 .page-content p {
   margin: 0;
-  color: #aeb2c0;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
-@media (max-width: 700px) {
-  .sidebar {
-    flex-basis: 60px;
-    align-items: center;
-    padding-right: 8px;
-    padding-left: 8px;
-  }
+/* Labels that collapse in the rail are clipped, not display:none, so the
+   control keeps its accessible name (the nav is icons-only at this width). */
+.rail-label {
+  display: inline;
+}
 
-  .brand {
-    padding: 0;
-  }
+/* The sidebar as a 64px icon rail. AppShell adds .is-rail when the user has
+   collapsed it or the viewport is tablet-width or narrower — it owns that rule,
+   rather than a media query, so both causes share one set of styles. The page,
+   not the viewport, decides its own layout from the width it is left with
+   (container queries in the views), so the rail is what hands them that width
+   back. */
+.sidebar {
+  transition: flex-basis var(--motion-base) var(--ease-out);
+}
 
-  .brand > span:last-child,
-  .sidebar nav,
-  .sidebar-footer {
-    display: none;
-  }
+.is-rail .sidebar {
+  flex-basis: 64px;
+  align-items: center;
+  padding-right: 8px;
+  padding-left: 8px;
+}
 
-  .topbar {
-    padding: 0 18px;
-  }
+.is-rail .brand {
+  padding: 0;
+}
+
+.is-rail .brand-logo {
+  width: 40px;
+}
+
+.is-rail .rail-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.is-rail .sidebar nav,
+.is-rail .sidebar-footer,
+.is-rail .sidebar-actions {
+  align-items: center;
+}
+
+.is-rail .nav-caption {
+  display: none;
+}
+
+.is-rail .nav-link {
+  justify-content: center;
+  padding: 8px;
+}
+
+.is-rail .dash-view-list {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: none;
+}
+
+.is-rail .sidebar-user,
+.is-rail .environment-badge {
+  display: none;
+}
+
+/* The collapse control spans the footer when expanded, and is just its icon in
+   the rail like every other footer button. */
+.sidebar-toggle {
+  align-self: stretch;
+}
+
+.is-rail .sidebar-toggle {
+  align-self: center;
 }

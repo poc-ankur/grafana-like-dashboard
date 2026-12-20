@@ -63,14 +63,19 @@ export function useUrlSync(): void {
   }, []);
 
   // Write on change. replaceState, not pushState: a filter tweak should not
-  // fill the back button with twenty entries.
+  // fill the back button with twenty entries. Starts from the URL's current
+  // params rather than an empty set, so a key this hook does not own (the
+  // active Dashboards view, synced separately — see app/useDashViewUrlSync.ts)
+  // survives a scope change instead of being silently dropped.
   useEffect(() => {
     if (!applied.current) return;
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(window.location.search);
     params.set("fleet", scope.fleetId);
     params.set("range", scope.range);
     if (scope.deviceId) params.set("device", scope.deviceId);
+    else params.delete("device");
     if (scope.region) params.set("region", scope.region);
+    else params.delete("region");
     const next = `${window.location.pathname}?${params.toString()}`;
     if (next !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, "", next);

@@ -13,11 +13,15 @@
 import { useEffect, useState } from 'react'
 import { ScopeBar } from '../../scope/pages/ScopeBar'
 import { useUrlSync } from '../../scope/useUrlSync'
+import { useDashViewUrlSync } from '../../../app/useDashViewUrlSync'
 import { AskBar } from '../../ai/pages/AskBar'
-import { DashboardGrid } from './DashboardGrid'
 import { PanelEditor } from './PanelEditor'
 import { useDashboard } from '../data/dashboardsStore'
 import { useScope } from '../../scope/data/scopeStore'
+import { useUi } from '../../../app/uiStore'
+import { SHOW_SHARE } from '../../../app/featureFlags'
+import { DASH_VIEW_PAGES } from '../views'
+import { Icon } from '../../../shared/ui/Icon'
 import { snapshot, startMeasuring, type PerfSnapshot } from '../../../shared/perf'
 
 function LiveTicker() {
@@ -53,9 +57,45 @@ function PerfReadout() {
   return (
     <p className="font-mono text-[12px] text-muted">
       {panelCount} panels · frame p50 {perf.frameP50}ms · p95{' '}
-      <span className={budget ? 'text-ok' : 'text-warn-ink'}>{perf.frameP95}ms</span> · query p95 {perf.queryP95}ms ·{' '}
+      <span className={budget ? 'text-ok-ink' : 'text-warn-ink'}>{perf.frameP95}ms</span> · query p95 {perf.queryP95}ms ·{' '}
       {perf.longTasks} long tasks
     </p>
+  )
+}
+
+/** Share copies the current URL (scope, range and view all live in it);
+ *  New panel hands focus to the ask bar, the fast route to a panel. */
+function HeaderActions() {
+  const [copied, setCopied] = useState(false)
+  const pill =
+    'min-h-[var(--control-height)] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3.5 text-[13px] text-ink hover:bg-sunken'
+  return (
+    <div className="flex items-center gap-2">
+      {/* Hidden for now (SHOW_SHARE in app/featureFlags.ts); set it to true to bring it back. */}
+      {SHOW_SHARE && (
+        <button
+          type="button"
+          className={pill}
+          onClick={() => {
+            void navigator.clipboard.writeText(window.location.href).then(() => {
+              setCopied(true)
+              window.setTimeout(() => setCopied(false), 2000)
+            })
+          }}
+        >
+          <Icon name="share" className="mr-1.5 text-[12px]" />
+          {copied ? 'Copied' : 'Share'}
+        </button>
+      )}
+      <button
+        type="button"
+        className="min-h-[var(--control-height)] rounded-[var(--radius-control)] bg-accent px-3.5 text-[13px] font-medium text-accent-ink hover:opacity-90"
+        onClick={() => document.getElementById('ask')?.focus()}
+      >
+        <Icon name="add" className="mr-1.5 text-[12px]" />
+        New panel
+      </button>
+    </div>
   )
 }
 
@@ -63,14 +103,18 @@ export function DashboardPage() {
   const hydrate = useDashboard((s) => s.hydrate)
   const hydrated = useDashboard((s) => s.hydrated)
   const dashboardName = useDashboard((s) => s.dashboard.name)
+  const dashView = useUi((s) => s.dashView)
   useUrlSync()
+  useDashViewUrlSync()
 
   useEffect(() => {
     void hydrate()
   }, [hydrate])
 
+  const ActiveView = DASH_VIEW_PAGES[dashView]
+
   return (
-    <div className="min-h-full bg-canvas text-ink">
+    <div className="min-h-full bg-canvas text-ink" data-dash-view={dashView}>
       <LiveTicker />
 
       <a
@@ -80,18 +124,23 @@ export function DashboardPage() {
         Skip to dashboard
       </a>
 
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 pt-5 pb-2">
-        <h1 className="text-[19px] font-semibold tracking-[-0.01em]">BytePrism</h1>
-        <p className="text-[13px] text-muted">{dashboardName}</p>
+      {/* The H1 is the dashboard's own name; the product name lives in the
+          sidebar logo. The view style is chosen in the sidebar, so it is not
+          repeated here as a fake breadcrumb segment. */}
+      <header className="flex flex-wrap items-end gap-x-3 gap-y-1 px-5 pt-5 pb-3">
+        <div className="min-w-0">
+          <p className="text-[12px] font-medium text-muted">Dashboards</p>
+          <h1 className="mt-0.5 text-[24px] leading-tight font-semibold tracking-[-0.01em]">{dashboardName}</h1>
+        </div>
         <span className="flex-1" />
-        <p className="font-mono text-[12px] text-muted">
-          <kbd className="rounded border border-line px-1 py-0.5">Ctrl</kbd>
+        <p className="hidden text-[12px] text-muted lg:block">
+          <kbd className="rounded border border-line px-1 py-0.5 font-mono">Ctrl</kbd>
           <span className="mx-0.5">+</span>
-          <kbd className="rounded border border-line px-1 py-0.5">K</kbd> for commands
+          <kbd className="rounded border border-line px-1 py-0.5 font-mono">K</kbd> for commands
         </p>
       </header>
 
-      <ScopeBar />
+      <ScopeBar actions={<HeaderActions />} />
 
       <div className="px-5 pt-4">
         <AskBar />
@@ -99,7 +148,7 @@ export function DashboardPage() {
 
       <main id="dashboard" className="p-5">
         {hydrated ? (
-          <DashboardGrid />
+          <ActiveView />
         ) : (
           <p className="py-10 text-center text-[13px] text-muted">Restoring your dashboard…</p>
         )}

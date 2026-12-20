@@ -21,7 +21,7 @@ test.describe('authentication', () => {
     await expect(page).toHaveURL(/\/dashboards\?/)
     await expect(page).toHaveURL(/range=24h/)
     await expect(page).toHaveURL(/device=ZYPP-DEL-0003/)
-    await expect(page.getByRole('heading', { name: 'BytePrism' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
     await expect(page.getByRole('button', { name: '24h' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByLabel('Device', { exact: true })).toHaveValue('ZYPP-DEL-0003')
   })
@@ -41,7 +41,7 @@ test.describe('authentication', () => {
     await signIn(page)
     await page.reload()
 
-    await expect(page.getByRole('heading', { name: 'BytePrism' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
     await expect(page).not.toHaveURL(/\/login/)
   })
 })

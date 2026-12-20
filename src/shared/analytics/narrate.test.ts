@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeStats, findBreaches, findOutliers } from "./stats";
 import { narrateLocally } from "./narrate";
-import type { Freshness, Series } from "../../../shared/query/types";
+import type { Freshness, Series } from "../query/types";
 
 const HOUR = 3_600_000;
 const START = 1_700_000_000_000;

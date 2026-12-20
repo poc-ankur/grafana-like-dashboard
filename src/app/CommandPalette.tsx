@@ -11,7 +11,10 @@ import { FLEETS } from "../shared/catalog/fleet";
 import { RANGES } from "../shared/time";
 import { useDashboard } from "../features/dashboards/data/dashboardsStore";
 import { useScope } from "../features/scope/data/scopeStore";
+import { DASH_VIEWS } from "../features/dashboards/domain/panelSpec";
+import { DASH_VIEW_LABELS } from "../features/dashboards/views";
 import { useUi } from "./uiStore";
+import { SHOW_AUTO_FIT } from "./featureFlags";
 
 interface Command {
   id: string;
@@ -32,8 +35,10 @@ export function CommandPalette() {
   const setDevice = useScope((s) => s.setDevice);
   const toggleLive = useScope((s) => s.toggleLive);
   const toggleTheme = useUi((s) => s.toggleTheme);
+  const toggleSidebar = useUi((s) => s.toggleSidebar);
   const setForcedFault = useUi((s) => s.setForcedFault);
   const requestAutoFit = useUi((s) => s.requestAutoFit);
+  const setDashView = useUi((s) => s.setDashView);
   const resetToSeed = useDashboard((s) => s.resetToSeed);
   const loadStress = useDashboard((s) => s.loadStressDashboard);
 
@@ -42,10 +47,15 @@ export function CommandPalette() {
       { id: "ask", label: "Add a panel by description", hint: "focus the ask bar", run: () => document.getElementById("ask")?.focus() },
       ...FLEETS.map((f) => ({ id: `fleet-${f.id}`, label: `Switch to ${f.name}`, hint: `${f.size} devices`, run: () => setFleet(f.id) })),
       ...RANGES.map((r) => ({ id: `range-${r.key}`, label: `Time range: ${r.label}`, run: () => setRange(r.key) })),
+      ...DASH_VIEWS.map((v) => ({ id: `view-${v}`, label: `Dashboard view: ${DASH_VIEW_LABELS[v]}`, run: () => setDashView(v) })),
       { id: "fleet-scope", label: "Back to fleet scope", run: () => setDevice(null) },
       { id: "live", label: "Toggle live updates", run: toggleLive },
       { id: "theme", label: "Toggle light and dark theme", run: toggleTheme },
-      { id: "autofit", label: "Auto-fit panels to the page", hint: "no scrolling, stays readable", run: requestAutoFit },
+      { id: "sidebar", label: "Collapse or expand the navigation", run: toggleSidebar },
+      // Hidden with the Board's Auto-fit button; both come back via SHOW_AUTO_FIT.
+      ...(SHOW_AUTO_FIT
+        ? [{ id: "autofit", label: "Auto-fit panels to the page", hint: "no scrolling, stays readable", run: requestAutoFit }]
+        : []),
       { id: "stress", label: "Load the 24-panel stress dashboard", hint: "for measuring", run: loadStress },
       { id: "seed", label: "Reset to the default dashboard", run: resetToSeed },
       { id: "fault-slow", label: "Force every panel slow", run: () => setForcedFault("slow") },
@@ -53,7 +63,7 @@ export function CommandPalette() {
       { id: "fault-error", label: "Force every panel to error", run: () => setForcedFault("error") },
       { id: "fault-none", label: "Clear the forced panel state", run: () => setForcedFault(null) },
     ],
-    [setFleet, setRange, setDevice, toggleLive, toggleTheme, loadStress, resetToSeed, setForcedFault, requestAutoFit],
+    [setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView],
   );
 
   const matches = useMemo(() => {

@@ -4,7 +4,7 @@
  * thinnest-tested layer in the app.
  */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { makeFreshness, result } from '../../../test/factories'
@@ -124,5 +124,124 @@ describe('PanelShell — the ok state', () => {
     expect(screen.getByText('real data here')).toBeVisible()
     expect(screen.getByTitle('Updating')).toBeInTheDocument()
     expect(screen.queryByText('Loading')).toBeNull()
+  })
+
+  it('reads amber for a few silent devices and red once a tenth or more are', () => {
+    const { rerender } = render(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ stale: true, staleCount: 3, totalCount: 40 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    expect(screen.getByText('3/40 not reporting').closest('p')).toHaveClass('text-warn-ink')
+
+    rerender(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ stale: true, staleCount: 8, totalCount: 40 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    expect(screen.getByText('8/40 not reporting').closest('p')).toHaveClass('text-crit-ink')
+  })
+
+  // Regression for the UI audit (E1): the stale line used to be `truncate`, so a
+  // narrow stat tile showed "59/1200 …" — the one sentence that keeps the product
+  // honest was the one that got cut.
+  it('never truncates the not-reporting line: it shortens to a count and keeps the full sentence', () => {
+    render(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ stale: true, staleCount: 59, totalCount: 1200 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    const line = screen.getByText('59/1200 not reporting').closest('p')!
+    expect(line).not.toHaveClass('truncate')
+    expect(line).toHaveClass('whitespace-nowrap')
+    // The compact form a narrow panel swaps to, for sighted users only.
+    expect(screen.getByText('59 silent')).toHaveAttribute('aria-hidden', 'true')
+    expect(line).toHaveAttribute(
+      'title',
+      '59 of 1200 devices are not reporting and are excluded from this panel',
+    )
+  })
+
+  // UI audit (D3): Explain is revealed on hover/focus where a pointer exists, so
+  // it must stay in the tree and keyboard-reachable — hidden visually only.
+  it('keeps Explain reachable by role and keyboard even though it is revealed on hover', async () => {
+    const onExplain = vi.fn()
+    render(
+      <PanelShell title="x" result={result.ok({})} onExplain={onExplain}>
+        {() => null}
+      </PanelShell>,
+    )
+    const explain = screen.getByRole('button', { name: 'Explain' })
+    explain.focus()
+    expect(explain).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(onExplain).toHaveBeenCalledOnce()
+  })
+
+  // Regression: in a ~75px-wide tile the footer holds the "N silent" count and a
+  // 63px text button; Explain overflowed the panel and sat under the resize grip.
+  // At that width it collapses to an icon, and keeps its accessible name.
+  it('collapses Explain to an icon in the narrowest tiles without losing its accessible name', () => {
+    render(
+      <PanelShell title="x" result={result.ok({})} onExplain={() => {}}>
+        {() => null}
+      </PanelShell>,
+    )
+    const explain = screen.getByRole('button', { name: 'Explain' })
+    expect(explain).toHaveAttribute('aria-label', 'Explain')
+    expect(within(explain).getByText('Explain')).toHaveClass('@max-[170px]:hidden')
+    expect(explain).toHaveClass('@max-[170px]:size-[22px]')
+  })
+
+  it('offers a count-only stale label for the narrowest tiles, keeping the full sentence as the tooltip', () => {
+    render(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ staleCount: 59, totalCount: 1200 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    const compact = screen.getByText('59', { selector: 'span.\\@max-\\[170px\\]\\:inline-flex' })
+    expect(compact).toHaveAttribute('aria-hidden', 'true')
+    expect(compact.closest('p')).toHaveAttribute('title', '59 of 1200 devices are not reporting and are excluded from this panel')
+    // The 260px "N silent" label steps aside at that width rather than stacking with it.
+    expect(screen.getByText('59 silent')).toHaveClass('@max-[170px]:hidden')
+  })
+
+  it('renders no stale line at all when every device is reporting', () => {
+    render(
+      <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ staleCount: 0, totalCount: 40 }) })}>
+        {() => null}
+      </PanelShell>,
+    )
+    expect(screen.queryByText(/not reporting/)).toBeNull()
+    expect(screen.queryByText(/silent/)).toBeNull()
+  })
+})
+
+describe('PanelShell — room for the floating actions strip', () => {
+  it('keeps the header clear of the strip when actions are given, and uses the full width when not', () => {
+    const { rerender } = render(
+      <PanelShell title="x" result={result.ok({})} actions={<span>strip</span>}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(document.querySelector('header')).toHaveClass('pr-8')
+
+    rerender(
+      <PanelShell title="x" result={result.ok({})}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(document.querySelector('header')).not.toHaveClass('pr-8')
+  })
+
+  it('wears the shared blended card edge, not a flat ring', () => {
+    render(
+      <PanelShell title="x" result={result.ok({})}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    const card = document.querySelector('section')!
+    expect(card).toHaveClass('card-edge')
+    expect(card.className).not.toMatch(/ring-/)
   })
 })

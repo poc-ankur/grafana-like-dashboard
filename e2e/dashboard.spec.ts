@@ -12,14 +12,14 @@ import { expect, test } from '@playwright/test'
 import { panel, signIn } from './fixtures'
 
 test.describe('dashboard', () => {
-  test('the seeded dashboard renders all seven panels, none of them broken', async ({ page }) => {
+  test('the seeded dashboard renders all twenty-five Board panels, none of them broken', async ({ page }) => {
     await signIn(page)
 
     const panels = page.getByRole('group', { name: /, row \d+, column \d+/ })
     await expect(panels.first()).toBeVisible()
     // The exact count from seedDashboard() — "more than zero" would still
-    // pass with six panels silently missing.
-    await expect(panels).toHaveCount(7)
+    // pass with panels silently missing.
+    await expect(panels).toHaveCount(25)
     await expect(page.getByText('Query failed')).toHaveCount(0)
   })
 
@@ -29,7 +29,7 @@ test.describe('dashboard', () => {
     const before = await page.getByRole('group', { name: /, row \d+, column \d+/ }).count()
 
     await page.getByLabel('Describe a panel to add').fill('pack voltage for the last 6 hours')
-    await page.getByRole('button', { name: 'Add panel' }).click()
+    await page.getByRole('button', { name: 'Generate panel', exact: true }).click()
 
     const panels = page.getByRole('group', { name: /, row \d+, column \d+/ })
     await expect(async () => {
@@ -48,7 +48,7 @@ test.describe('dashboard', () => {
   test('the add-panel button is unavailable until something is asked', async ({ page }) => {
     await signIn(page)
 
-    const add = page.getByRole('button', { name: 'Add panel' })
+    const add = page.getByRole('button', { name: 'Generate panel', exact: true })
     await expect(add).toBeDisabled()
 
     await page.getByLabel('Describe a panel to add').fill('motor temperature')

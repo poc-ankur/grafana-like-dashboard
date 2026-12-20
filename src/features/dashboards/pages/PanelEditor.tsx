@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import { useDashboard } from "../data/dashboardsStore";
 import { STREAMS, getStream } from "../../../shared/catalog/streams";
 import { VIZ_LABELS, VIZ_TYPES, type PanelSpec, type VizType } from "../domain/panelSpec";
+import { VIZ_REGISTRY } from "../../../shared/charts/registry";
+import { Icon } from "../../../shared/ui/Icon";
 
 const AGGREGATIONS = ["avg", "min", "max", "sum", "count", "last", "p95"] as const;
 const GROUPINGS = ["", "fleet", "region", "model", "firmware", "device"] as const;
@@ -85,9 +87,7 @@ export function PanelEditor() {
           <p className="mt-0.5 text-[12px] text-muted">Changes apply live. Escape restores.</p>
         </div>
         <button type="button" onClick={cancel} aria-label="Close editor" className="rounded p-1 text-muted hover:text-ink">
-          <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-            <path d="M3 3l8 8M11 3l-8 8" />
-          </svg>
+          <Icon name="close" className="text-[14px]" />
         </button>
       </div>
 
@@ -127,7 +127,7 @@ export function PanelEditor() {
             onChange={(e) => {
               const next = getStream(e.target.value);
               patch({
-                query: { ...spec.query, stream: e.target.value, field: next?.fields[0]?.key ?? spec.query.field },
+                query: { ...spec.query, stream: e.target.value, field: next?.fields[0]?.key ?? spec.query.field, extraFields: [] },
               });
             }}
           >
@@ -150,6 +150,58 @@ export function PanelEditor() {
           </select>
         </div>
       </div>
+
+      {VIZ_REGISTRY[spec.viz].fieldArity !== 1 && (
+        <div>
+          {VIZ_REGISTRY[spec.viz].fieldArity === 2 ? (
+            <>
+              <label className={label} htmlFor="panel-extra-field">
+                Second field
+              </label>
+              <select
+                id="panel-extra-field"
+                className={field}
+                value={spec.query.extraFields[0] ?? ""}
+                onChange={(e) => patch({ query: { ...spec.query, extraFields: e.target.value ? [e.target.value] : [] } })}
+              >
+                <option value="">Pick a field…</option>
+                {(stream?.fields ?? [])
+                  .filter((f) => f.kind !== "text" && f.key !== spec.query.field)
+                  .map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+              </select>
+            </>
+          ) : (
+            <>
+              <label className={label} htmlFor="panel-extra-fields">
+                Additional fields (pick at least 2)
+              </label>
+              <select
+                id="panel-extra-fields"
+                multiple
+                className={field + " h-auto"}
+                value={spec.query.extraFields}
+                onChange={(e) =>
+                  patch({
+                    query: { ...spec.query, extraFields: [...e.target.selectedOptions].map((o) => o.value) },
+                  })
+                }
+              >
+                {(stream?.fields ?? [])
+                  .filter((f) => f.kind !== "text" && f.key !== spec.query.field)
+                  .map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+              </select>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2.5">
         <div>

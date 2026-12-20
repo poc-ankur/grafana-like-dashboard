@@ -10,6 +10,7 @@
  */
 
 import { useRef, useState } from "react";
+import { Icon } from "../../../shared/ui/Icon";
 import { parsePrompt, type ClarifyOption, type ParseResult } from "../data/providers";
 import type { Repair } from "../data/repair";
 import { useDashboard } from "../../dashboards/data/dashboardsStore";
@@ -34,6 +35,11 @@ export function AskBar() {
   const [result, setResult] = useState<ParseResult | null>(null);
   const [repairs, setRepairs] = useState<Repair[]>([]);
   const [lastPrompt, setLastPrompt] = useState("");
+  // Suggestion chips only while the bar is in use: shown permanently they are
+  // four more things above the first chart. Closing is delayed a beat so a click
+  // on a chip still lands (the input blurs on mousedown, before the click).
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<number | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const run = async (text: string) => {
@@ -76,7 +82,17 @@ export function AskBar() {
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      className="flex flex-col gap-2"
+      onFocus={() => {
+        window.clearTimeout(closeTimer.current);
+        setOpen(true);
+      }}
+      onBlur={() => {
+        window.clearTimeout(closeTimer.current);
+        closeTimer.current = window.setTimeout(() => setOpen(false), 150);
+      }}
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -93,18 +109,19 @@ export function AskBar() {
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Describe a panel — “pack temperature for the last 6 hours”"
-          className="min-h-[44px] flex-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[13px] text-ink placeholder:text-muted"
+          className="min-h-[44px] flex-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted"
         />
         <button
           type="submit"
           disabled={busy || prompt.trim().length === 0}
-          className="min-h-[44px] rounded-[var(--radius-control)] bg-accent px-4 text-[13px] font-medium text-accent-ink disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 text-[13px] font-medium text-accent-ink disabled:bg-sunken disabled:text-muted"
         >
-          {busy ? "Reading…" : "Add panel"}
+          <Icon name="sparkle" className="text-[12px]" />
+          {busy ? "Reading…" : "Generate panel"}
         </button>
       </form>
 
-      {!result && !busy && (
+      {!result && !busy && open && (
         <ul className="flex flex-wrap gap-1.5">
           {SUGGESTIONS.map((s) => (
             <li key={s}>
@@ -128,7 +145,7 @@ export function AskBar() {
           {repairs.map((r) => (
             <li
               key={`${r.what}-${r.from}`}
-              className="rounded-full bg-warn/15 px-2.5 py-1 font-mono text-[12px] text-warn-ink"
+              className="rounded-full bg-warn/15 px-2.5 py-1 text-[12px] text-warn-ink"
             >
               {r.note}
             </li>
@@ -145,14 +162,14 @@ export function AskBar() {
                 <button
                   type="button"
                   onClick={() => chooseClarification(option)}
-                  className="min-h-[36px] rounded-[var(--radius-control)] border border-accent px-3 text-[12px] text-accent"
+                  className="min-h-[36px] rounded-[var(--radius-control)] border border-accent-mark px-3 text-[12px] text-accent-text"
                 >
                   {option.label}
                 </button>
               </li>
             ))}
           </ul>
-          <p className="mt-2 font-mono text-[12px] text-muted">
+          <p className="mt-2 text-[12px] text-muted">
             asked instead of guessing · {result.source}
           </p>
         </div>
@@ -163,7 +180,7 @@ export function AskBar() {
       )}
 
       {result?.kind === "panel" && (
-        <p className="font-mono text-[12px] text-muted">
+        <p className="text-[12px] text-muted">
           Added “{result.spec.title}” · interpreted by {result.source === "model" ? "the model" : result.source === "recorded" ? "a recorded response" : "the local grammar"}
         </p>
       )}

@@ -9,6 +9,14 @@
  * twice quickly can let the first response land after the second and paint data
  * that does not match the controls on screen — which is exactly the dishonesty
  * this product is built to avoid.
+ *
+ * Scheduling: the Worker answers strictly in arrival order, so on a page with
+ * a couple of dozen panels a small, important query (the header's reporting
+ * share, a KPI tile) used to sit behind every panel posted before it — seconds
+ * of staring at a spinner. Requests now wait here and go to the Worker one at
+ * a time, "high" priority first, then first-come-first-served. One in flight
+ * is deliberate: the Worker is single-threaded, so more would only move the
+ * queue somewhere we cannot reorder it.
  */
 
 import type { QueryRequest, QueryResponse, WorkerRequestMessage, WorkerResponseMessage } from "./types";
@@ -38,9 +46,71 @@ export function getFaults(): FaultSettings {
   return faults;
 }
 
+export type QueryPriority = "high" | "normal";
+
+export interface QueryOptions {
+  /** "high" is for the small queries a view's own chrome (header dial, KPI
+   *  tiles) depends on; panels are "normal". */
+  priority?: QueryPriority;
+}
+
+interface Waiting {
+  id: number;
+  priority: QueryPriority;
+  seq: number;
+  send: () => void;
+}
+
+/** If the Worker never answers (a thrown handler posts nothing), give the slot
+ *  back after this long so one lost reply cannot freeze every later query. */
+export const WATCHDOG_MS = 10_000;
+const MAX_IN_FLIGHT = 1;
+
 let worker: Worker | null = null;
 let nextId = 1;
+let nextSeq = 1;
+let inFlight = 0;
+const waiting: Waiting[] = [];
+const sent = new Map<number, ReturnType<typeof setTimeout>>();
 const pending = new Map<number, (response: QueryResponse) => void>();
+
+function dispatch(): void {
+  while (inFlight < MAX_IN_FLIGHT && waiting.length > 0) {
+    let best = 0;
+    for (let i = 1; i < waiting.length; i++) {
+      const a = waiting[i]!;
+      const b = waiting[best]!;
+      if ((a.priority === "high" && b.priority !== "high") || (a.priority === b.priority && a.seq < b.seq)) best = i;
+    }
+    const [next] = waiting.splice(best, 1);
+    inFlight++;
+    sent.set(
+      next!.id,
+      setTimeout(() => release(next!.id), WATCHDOG_MS),
+    );
+    next!.send();
+  }
+}
+
+/** Free the Worker slot for a request that has answered (or been given up on). */
+function release(id: number): void {
+  const timer = sent.get(id);
+  if (timer === undefined) return;
+  clearTimeout(timer);
+  sent.delete(id);
+  inFlight--;
+  dispatch();
+}
+
+/** Test seam: forget all scheduler state and the Worker. */
+export function resetQueryClientForTests(): void {
+  for (const timer of sent.values()) clearTimeout(timer);
+  sent.clear();
+  waiting.length = 0;
+  pending.clear();
+  inFlight = 0;
+  worker = null;
+}
 
 function ensureWorker(): Worker {
   if (worker) return worker;
@@ -51,6 +121,8 @@ function ensureWorker(): Worker {
       pending.delete(event.data.id);
       resolve(event.data.response);
     }
+    // An aborted request's reply still frees the slot, even with no one left to hear it.
+    release(event.data.id);
   };
   return worker;
 }
@@ -69,7 +141,7 @@ export class AbortError extends Error {
   }
 }
 
-export function query(request: QueryRequest, signal?: AbortSignal): Promise<QueryResponse> {
+export function query(request: QueryRequest, signal?: AbortSignal, options: QueryOptions = {}): Promise<QueryResponse> {
   if (signal?.aborted) return Promise.reject(new AbortError());
 
   const id = nextId++;
@@ -83,6 +155,10 @@ export function query(request: QueryRequest, signal?: AbortSignal): Promise<Quer
       settled = true;
       pending.delete(id);
       clearTimeout(timer);
+      // Not yet sent: drop it from the queue. Already sent: its reply (or the
+      // watchdog) frees the slot, so nothing to do here.
+      const queued = waiting.findIndex((w) => w.id === id);
+      if (queued >= 0) waiting.splice(queued, 1);
       reject(new AbortError());
     };
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -107,8 +183,20 @@ export function query(request: QueryRequest, signal?: AbortSignal): Promise<Quer
       }
 
       pending.set(id, finish);
-      const message: WorkerRequestMessage = { id, request, fault: faults.forced };
-      w.postMessage(message);
+      waiting.push({
+        id,
+        priority: options.priority ?? "normal",
+        seq: nextSeq++,
+        send: () => {
+          const message: WorkerRequestMessage = { id, request, fault: faults.forced };
+          w.postMessage(message);
+        },
+      });
+      dispatch();
     }, latency());
   });
 }
+
+/** The options a view's chrome passes to `useQuery` so its small queries are not
+ *  stuck behind a page full of panels. */
+export const HIGH_PRIORITY: QueryOptions = { priority: "high" };

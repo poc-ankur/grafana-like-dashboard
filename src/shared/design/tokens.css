@@ -10,38 +10,58 @@
 
 @theme {
   /* surfaces and ink */
-  --color-canvas: #faf7f2;
-  --color-surface: #fffdfa;
-  --color-sunken: #f3efe8;
-  --color-ink: #1f2933;
-  --color-muted: #5f6b76;
-  --color-line: #dcd7cf;
+  --color-canvas: #f5f6fb;
+  --color-surface: #ffffff;
+  --color-sunken: #eceef6;
+  --color-ink: #151a2b;
+  --color-muted: #566079;
+  --color-line: #dfe2ec;
   /* line-strong: for borders that are the only boundary on an interactive
      control (buttons, kbd) — needs 3:1, which color-line was never meant to
      clear. color-line stays for decorative panel/card edges. */
-  --color-line-strong: #8c8478;
-  --color-grid: #ece7df;
+  --color-line-strong: #7b86a0;
+  --color-grid: #e8ebf3;
+
+  /* app shell (sidebar) — follows the theme, so a bright outdoor screen does
+     not get a dark slab down one side. The shell never carries a view's
+     palette, so these are not overridden per Dashboards view. */
+  --color-shell-bg: #eef0f6;
+  --color-shell-panel: #f5f7fb;
+  --color-shell-line: #dbdee5;
+  --color-shell-hover: #e5e8ef;
+  --color-shell-active: #ffffff;
+  --color-shell-ink: #171a24;
+  --color-shell-muted: #585d6c;
 
   /* brand accent — used for selection and primary action, never for data */
-  --color-accent: #0f7a6c;
-  --color-accent-ink: #ffffff;
-  --color-accent-weak: #d9e5e2;
+  /* The accent is three colours, because it does three jobs and no single value
+     does them all well. `accent` is the FILL (buttons, active pills): vivid,
+     with `accent-ink` on top. `accent-mark` is the same hue where it is a
+     thin mark on a surface (rings, borders, strokes, dots) — it must clear 3:1.
+     `accent-text` is the darker shade for text and links — it must clear 4.5:1.
+     Using one muddy middle value for all three is what made the UI dull. */
+  --color-accent: #19c3ad;
+  --color-accent-ink: #04201c;
+  --color-accent-weak: #d6f5ef;
+  --color-accent-mark: #0a8a7b;
+  --color-accent-text: #0a6f64;
 
   /* status — semantic, identical in both themes so a breach never relearns.
      ok/warn are also drawn as marks (gauge arc, threshold line, status dot),
      not just text, so they carry the 3:1 non-text contrast floor too. */
-  --color-ok: #0a7a1a;
-  --color-warn: #b87800;
-  --color-warn-ink: #9a5b00;
-  --color-crit: #dc3c3d;
-  --color-crit-ink: #a81f20;
+  --color-ok: #14a35a;
+  --color-ok-ink: #086b35;
+  --color-warn: #d97706;
+  --color-warn-ink: #8a4f00;
+  --color-crit: #ef4444;
+  --color-crit-ink: #b91c1c;
 
   /* categorical series — CVD-validated AND re-validated at 3:1 against
      surface (the original light set failed series-2/3/4 down to 2.0:1). */
-  --color-series-1: #1f6bc7;
-  --color-series-2: #d85f22;
-  --color-series-3: #00966f;
-  --color-series-4: #b9820a;
+  --color-series-1: #2b59ff;
+  --color-series-2: #0891b2;
+  --color-series-3: #db2777;
+  --color-series-4: #d97706;
 
   /* stale data is desaturated, never drawn as live — but still text-contrast
      text where it labels a series ("(stale)"), so it needs 4.5:1, not just
@@ -54,8 +74,10 @@
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   /* form */
-  --radius-panel: 10px;
-  --radius-control: 10px;
+  /* Scale: 4 inner marks, 8 controls, 12 cards, pill for chips and toggles only. */
+  --radius-panel: 12px;
+  --radius-control: 8px;
+  --control-height: 38px;
   --spacing-panel: 18px;
 
   /* motion — collapsed to opacity under prefers-reduced-motion, see below */
@@ -65,28 +87,49 @@
 }
 
 [data-theme="dark"] {
-  --color-canvas: #16171a;
+  /* Neutral ramp: chroma <= 0.011 on surfaces, so dark reads as grey with a
+     whisper of cool, never as a tinted screen (contrast.test.ts enforces it). */
+  --color-canvas: #0d0e12;
   /* lifted from #1d1f23 — at 1.09:1 against canvas the card had no visible
      edge in dark; this plus line-strong on the ring gives it one. */
-  --color-surface: #24262b;
-  --color-sunken: #121315;
-  --color-ink: #ececea;
-  --color-muted: #9aa0a6;
-  --color-line: #2e3237;
-  --color-line-strong: #666c74;
-  --color-grid: #26292d;
+  --color-surface: #18191f;
+  --color-sunken: #08090c;
+  --color-ink: #eceef4;
+  --color-muted: #a0a4b2;
+  --color-line: #2b2e35;
+  --color-line-strong: #828691;
+  --color-grid: #202127;
 
-  --color-accent: #3fb9a7;
-  --color-accent-ink: #10231f;
-  --color-accent-weak: #1d3a35;
+  /* Stepped, not one value three times: the fill is the brightest, the mark
+     and the text are calmer so links and rings do not glow at fill strength. */
+  --color-accent: #50d7c3;
+  --color-accent-ink: #001c17;
+  --color-accent-weak: #062f29;
+  --color-accent-mark: #70d2c2;
+  --color-accent-text: #86cec1;
 
-  --color-warn-ink: #fbb315;
-  --color-crit-ink: #ef7273;
+  --color-shell-bg: #0a0b0e;
+  --color-shell-panel: #121316;
+  --color-shell-line: #24252a;
+  --color-shell-hover: #1c1e22;
+  --color-shell-active: #26272d;
+  --color-shell-ink: #edeef3;
+  --color-shell-muted: #a1a4ae;
 
-  --color-series-1: #338ced;
-  --color-series-2: #e76624;
-  --color-series-3: #00a888;
-  --color-series-4: #d28e05;
+  --color-warn: #fbbf24;
+  --color-warn-ink: #fbbf24;
+  --color-crit: #f87171;
+  --color-crit-ink: #f87171;
+  /* light's --color-ok (#0a7a1a) is only 2.75:1 against dark surface — the
+     same 3:1 non-text floor warn/crit already carry here, so it needs its
+     own dark value too (found by contrast.test.ts during P9). */
+  --color-ok: #34d399;
+  --color-ok-ink: #34d399;
+
+  --color-series-1: #6d8dff;
+  --color-series-2: #22d3ee;
+  --color-series-3: #f472b6;
+  --color-series-4: #fbbf24;
 
   /* was #6b7480 at 3.49:1 — failed the same text floor as light */
   --color-stale: #868d96;
@@ -110,10 +153,22 @@ body {
 }
 
 /* Visible focus from a token, never outline:none */
-:focus-visible {
-  outline: 2px solid var(--color-accent);
+:focus-visible:not(input, select, textarea) {
+  outline: 2px solid var(--color-accent-mark);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* Fields already have a border, so an outside outline read as two rings with a
+   gap between them (and the 4px radius above reshaped the field on focus).
+   Instead the outline is pulled in over the border and the border takes the
+   accent colour: one ring, the field's own shape. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-accent-mark);
+  outline-offset: -1px;
+  border-color: var(--color-accent-mark);
 }
 
 @media (prefers-reduced-motion: reduce) {
