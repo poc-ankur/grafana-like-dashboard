@@ -33,6 +33,25 @@ interface PanelShellProps {
   onDismissSummary?: () => void;
   /** Slot for the grid's drag handle and panel menu. */
   actions?: ReactNode;
+  /** Set when the panel was made from a prompt. Provenance, not a state: it
+   *  stays for the panel's life, so it is a quiet mark beside the title. */
+  ai?: { prompt: string | null };
+}
+
+/** The "made with AI" mark: a sparkle — the same glyph as the ask bar's
+ *  Generate button, so the two read as one idea. Hover shows the prompt that
+ *  made it; the sr-only text carries the meaning for everyone else, since a
+ *  tooltip alone reaches neither keyboard nor touch. */
+function AiBadge({ prompt }: { prompt: string | null }) {
+  return (
+    <span
+      className="ai-badge inline-flex shrink-0 text-accent-text"
+      title={prompt ? `Created with AI from the prompt: “${prompt}”` : "Created with AI"}
+    >
+      <Icon name="sparkle" className="text-[11px]" />
+      <span className="sr-only">Created with AI</span>
+    </span>
+  );
 }
 
 const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "clear" | "widen" }> = {
@@ -99,6 +118,7 @@ export function PanelShell({
   summary,
   onDismissSummary,
   actions,
+  ai,
 }: PanelShellProps) {
   const body = fill ? "min-h-0 flex-1 overflow-hidden @container" : "@container";
 
@@ -114,9 +134,12 @@ export function PanelShell({
           header clear of the one icon that is always showing. */}
       <header className={"mb-2.5 flex items-start justify-between gap-2" + (actions ? " pr-8" : "")}>
         <div className="min-w-0">
-          <h2 className="truncate text-[14px] font-semibold text-ink" title={title}>
-            {title}
-          </h2>
+          <div className="flex min-w-0 items-center gap-1.5">
+            {ai && <AiBadge prompt={ai.prompt} />}
+            <h2 className="truncate text-[14px] font-semibold text-ink" title={title}>
+              {title}
+            </h2>
+          </div>
           {/* Drops before the title ever does: on a narrow panel, two
               truncated lines is worse than one, and the full string is
               still one hover away. */}

@@ -80,6 +80,9 @@ interface FrameProps {
   /** True while this panel is pointer-dragged: it rides the cursor from its
    *  origin box, and the drop slot (not this frame) marks where it will land. */
   dragging: boolean;
+  /** True for a moment after the panel is created: it eases in (and, if it
+   *  came from a prompt, gets a brief accent glow) so the eye finds it. */
+  entering: boolean;
   /** False until the grid has painted once at its measured width: the first
    *  layout must not animate in from the unmeasured (width 0) positions. */
   animate: boolean;
@@ -100,6 +103,7 @@ function Frame({
   interactive,
   lifted,
   dragging,
+  entering,
   animate,
   onKey,
   onResizeStart,
@@ -123,13 +127,16 @@ function Frame({
           ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 30, opacity: 0.92, boxShadow: "0 12px 32px rgba(0,0,0,0.28)" }
           : null),
       }}
+      data-panel-id={spec.id}
       tabIndex={0}
       role="group"
       aria-label={`${spec.title}, row ${box.y + 1}, column ${box.x + 1}, ${box.w} by ${box.h}${lifted ? ", lifted" : ""}`}
       onKeyDown={onKey}
       className={
         "group outline-none" +
-        (lifted ? " ring-2 ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-panel)]" : "")
+        (lifted ? " ring-2 ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-panel)]" : "") +
+        // The glow is a box-shadow, so the frame needs the panel's own radius to follow.
+        (entering ? ` panel-enter rounded-[var(--radius-panel)]${spec.meta.createdBy === "ai" ? " panel-enter-ai" : ""}` : "")
       }
     >
       <Panel
@@ -189,9 +196,13 @@ function Frame({
           onPointerDown={onResizeStart}
           role="presentation"
           title="Drag to resize · or press Shift with the arrow keys"
-          className="absolute right-1.5 bottom-1.5 h-3 w-3 cursor-se-resize touch-none opacity-0 transition-opacity duration-150 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
+          className="absolute right-1.5 bottom-1.5 h-3 w-3 cursor-se-resize touch-none text-muted hover:text-ink"
         >
-          <Icon name="resize" className="rotate-90 text-[10px] text-muted" />
+          {/* The familiar textarea grip: two diagonal strokes in the corner.
+              Always visible, so resizability is discoverable without hovering. */}
+          <svg viewBox="0 0 12 12" aria-hidden="true" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round">
+            <path d="M11 4 4 11M11 8 8 11" />
+          </svg>
         </span>
       )}
 
@@ -224,6 +235,40 @@ export function PanelGrid({ view }: { view: DashView }) {
   // its origin. Held in cells, not pixels, so state (and the live re-layout)
   // only changes when the target cell does.
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
+
+  // Panels created while the grid is on screen ease in, so the eye finds them —
+  // a new panel can land below the fold, where nothing else says it arrived.
+  // Only after hydration: before it the grid shows the seed, and swapping that
+  // for the saved dashboard must not make every panel "new".
+  const hydrated = useDashboard((s) => s.hydrated);
+  const knownIds = useRef<Set<string> | null>(null);
+  const [entering, setEntering] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!hydrated) return;
+    const ids = panels.map((p) => p.id);
+    const known = knownIds.current;
+    knownIds.current = new Set(ids);
+    if (!known) return;
+    const fresh = ids.filter((id) => !known.has(id));
+    // A handful is a user adding or duplicating; many at once is a bulk swap
+    // (reset to seed, the stress dashboard) where a flash of 30 panels is noise.
+    if (fresh.length === 0 || fresh.length > 3) return;
+
+    setEntering((prev) => new Set([...prev, ...fresh]));
+    const last = fresh[fresh.length - 1];
+    const frame = requestAnimationFrame(() => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      hostRef.current
+        ?.querySelector(`[data-panel-id="${last}"]`)
+        ?.scrollIntoView?.({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    });
+    // Not cleared in the cleanup: `panels` changes again on any drag or resize,
+    // and cancelling here would leave these panels flagged as entering for good.
+    window.setTimeout(() => {
+      setEntering((prev) => new Set([...prev].filter((id) => !fresh.includes(id))));
+    }, 1400);
+    return () => cancelAnimationFrame(frame);
+  }, [hydrated, panels]);
   const resizing = useRef<{ id: string; startX: number; startY: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -447,6 +492,7 @@ export function PanelGrid({ view }: { view: DashView }) {
                 interactive={!narrow}
                 lifted={liftedId === spec.id}
                 dragging={dragging}
+                entering={entering.has(spec.id)}
                 animate={animate}
                 onKey={onKey(spec.id)}
                 onResizeStart={onResizeStart(spec.id)}

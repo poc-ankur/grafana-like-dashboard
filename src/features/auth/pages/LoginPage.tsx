@@ -1,31 +1,60 @@
 /**
- * Login page.
+ * Sign-in page.
  *
- * A single elevated card centered on a branded gradient. The left half is a
- * teal brand panel (logo, welcome, benefit bullets); the right half is the
- * sign-in form. Below lg the brand panel is hidden and the form carries the
- * logo. Shown outside the app shell.
+ * Full-height split on wide screens: a neutral brand column (what BytePrism is,
+ * shown as a carousel of its own screens, ShowcaseCarousel) beside the form. Below
+ * lg it is one centred column: no floating card, no brand column. Every colour
+ * is a token, so it follows the same neutral-surfaces rule as the app inside
+ * (ADR 0004). Shown outside the app shell.
  *
- * Client-only mock: any email/password is accepted, but the email must be
- * non-empty and well-formed. "Remember me" controls whether the session is kept
- * across restarts. Forgot-password, Sign-up and Google are intentional UI stubs
- * — they explain that they are not wired up rather than failing silently. A
- * signed-in visitor is redirected straight inside.
+ * Client-only mock: any well-formed email and non-empty password signs in, and
+ * the page says so up front, with a one-tap demo account, instead of showing
+ * SSO, password reset or sign-up affordances that do not exist. A product that
+ * claims never to misrepresent its data should not start by misrepresenting its
+ * own sign-in. A signed-in visitor is redirected straight inside.
  */
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../data/authStore'
 import { BytebeamLogo } from '../../../shared/brand/BytebeamLogo'
-import { Icon } from "../../../shared/ui/Icon";
+import { Icon } from '../../../shared/ui/Icon'
+import { ShowcaseCarousel } from './ShowcaseCarousel'
+
+/** How long the sign-in hands off: the dark brand column and the form fade into
+ *  the canvas — already the app's theme — before the app (and its boot screen)
+ *  takes over, so the only change in brightness is the column that is leaving,
+ *  and it eases rather than snaps. */
+export const HANDOFF_MS = 320
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-const BENEFITS = [
-  'Secure sign-in to your fleet workspace',
-  'Live telemetry across thousands of devices',
-  'Drill into any vehicle, honest about stale data',
-]
+/** The demo identity the one-tap button fills — the same one the e2e suite uses. */
+export const DEMO_EMAIL = 'operator@fleet.test'
+const DEMO_PASSWORD = 'demo'
+
+interface FieldErrors {
+  email?: string
+  password?: string
+}
+
+/** Per-field validation, so each message sits next to (and is announced with)
+ *  the field it is about, rather than one line covering both. */
+export function validateSignIn(email: string, password: string): FieldErrors {
+  const errors: FieldErrors = {}
+  const trimmed = email.trim()
+  if (!trimmed) errors.email = 'Enter your email.'
+  else if (!EMAIL_RE.test(trimmed)) errors.email = 'Enter a valid email address.'
+  if (!password.trim()) errors.password = 'Enter your password.'
+  return errors
+}
+
+const inputClass =
+  'min-h-[44px] w-full rounded-[var(--radius-control)] border bg-surface px-3 text-[14px] text-ink placeholder:text-muted aria-[invalid=true]:border-crit-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-mark'
 
 export function LoginPage() {
   const user = useAuth((s) => s.user)
@@ -36,203 +65,226 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [capsLock, setCapsLock] = useState(false)
+  const emailRef = useRef<HTMLInputElement | null>(null)
+  const passwordRef = useRef<HTMLInputElement | null>(null)
+  const submitRef = useRef<HTMLButtonElement | null>(null)
+  const [leaving, setLeaving] = useState(false)
+  const handoffTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(handoffTimer.current), [])
 
   const from = (location.state as { from?: string } | null)?.from ?? '/dashboards'
 
   if (user) return <Navigate to={from} replace />
 
-  function stub(label: string) {
-    setNotice(`${label} isn’t available in this demo.`)
-  }
-
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    setNotice(null)
-    if (!email.trim() || !password.trim()) {
-      setError('Enter both an email and a password.')
-      return
+    const next = validateSignIn(email, password)
+    setErrors(next)
+    // Focus the first field that needs fixing: its error is wired through
+    // aria-describedby, so moving focus is also what announces it.
+    if (next.email) return emailRef.current?.focus()
+    if (next.password) return passwordRef.current?.focus()
+    const enter = () => {
+      login(email.trim(), remember)
+      navigate(from, { replace: true })
     }
-    if (!EMAIL_RE.test(email.trim())) {
-      setError('Enter a valid email address.')
-      return
-    }
-    login(email.trim(), remember)
-    navigate(from, { replace: true })
+    // Reduced motion: no fade to wait for, so go straight in.
+    if (prefersReducedMotion()) return enter()
+    setLeaving(true)
+    handoffTimer.current = window.setTimeout(enter, HANDOFF_MS)
+  }
+
+  function useDemoAccount() {
+    setEmail(DEMO_EMAIL)
+    setPassword(DEMO_PASSWORD)
+    setErrors({})
+    submitRef.current?.focus()
+  }
+
+  function trackCapsLock(event: KeyboardEvent<HTMLInputElement>) {
+    setCapsLock(event.getModifierState('CapsLock'))
   }
 
   return (
-    <div
-      className="flex min-h-screen items-center justify-center p-4 sm:p-6"
-      style={{
-        background:
-          'radial-gradient(1100px 620px at 15% -10%, color-mix(in oklab, var(--color-accent) 30%, var(--color-canvas)), var(--color-canvas) 62%)',
-      }}
-    >
-      <div className="grid w-full max-w-[980px] overflow-hidden rounded-[20px] bg-surface shadow-[0_30px_80px_-24px_rgba(15,23,24,0.45)] ring-1 ring-line lg:grid-cols-[1.05fr_1fr]">
-        {/* Brand panel */}
-        <div
-          className="relative hidden flex-col justify-between gap-10 p-10 text-white lg:flex"
-          style={{
-            background:
-              'linear-gradient(155deg, var(--color-accent), color-mix(in oklab, var(--color-accent) 55%, #0a2a26))',
-          }}
-        >
-          <BytebeamLogo height={26} />
+    <main className="grid min-h-screen overflow-x-clip bg-canvas text-ink lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      {/* Brand column — an aside, not a heading: the page's first heading is
+          the form's h1. */}
+      {/* Always dark, whatever the user's theme: this column is the brand
+          stage. data-theme scopes the dark tokens to it alone; the form beside it
+          follows the user's theme, which is also the app's, so signing in
+          changes nothing under the form — only this column leaves. */}
+      <aside
+        aria-label="About BytePrism"
+        data-theme="dark"
+        className={
+          "hidden justify-center border-r border-shell-line bg-shell-panel [color-scheme:dark] transition-opacity duration-[320ms] ease-out" +
+          (leaving ? " opacity-0" : "") +
+          " px-12 py-10 text-shell-ink lg:sticky lg:top-0 lg:flex lg:h-svh xl:px-16"
+        }
+      >
+        {/* One column of content, sized so the screenshot frame (1208:900, the
+            app without its sidebar) is as large as the viewport height allows;
+            the logo, copy, frame and footnote all share its left edge. */}
+        <div className="flex h-full w-[min(100%,calc((100svh-462px)*1.342))] max-w-[880px] flex-col [@media(min-width:1920px)_and_(min-height:880px)]:max-w-none [@media(min-width:1920px)_and_(min-height:880px)]:[zoom:1.25] [@media(min-width:1920px)_and_(min-height:880px)]:w-[min(100%,calc((100svh/1.25-520px)*1.342))] [@media(min-width:2560px)_and_(min-height:1300px)]:[zoom:1.6] [@media(min-width:2560px)_and_(min-height:1300px)]:w-[min(100%,calc((100svh/1.6-520px)*1.342))] [@media(min-width:3200px)_and_(min-height:1700px)]:[zoom:2.1] [@media(min-width:3200px)_and_(min-height:1700px)]:w-[min(100%,calc((100svh/2.1-520px)*1.342))] justify-between gap-6">
+          {/* The maker's mark leads: BytePrism is a Bytebeam product, and the
+              page should say so before it says anything else. */}
+          <BytebeamLogo height={44} />
 
           <div>
-            <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.02em]">Welcome back</h2>
-            <p className="mt-3 max-w-[320px] text-[14px] leading-relaxed text-white/80">
-              Sign in to Bytebeam to monitor your connected vehicle fleet — live, accurate, and fast at scale.
+            <p className="text-[32px] leading-[1.15] font-semibold tracking-[-0.02em]">
+              BytePrism
+              <span className="ml-2.5 align-middle text-[14px] font-medium tracking-normal text-shell-muted">by Bytebeam</span>
             </p>
-
-            <ul className="mt-8 flex flex-col gap-3.5">
-              {BENEFITS.map((benefit) => (
-                <li key={benefit} className="flex items-start gap-3 text-[14px] text-white/90">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/15">
-                    <Icon name="check" className="text-[12px]" />
-                  </span>
-                  {benefit}
-                </li>
-              ))}
-            </ul>
+            <p className="mt-2 mb-7 text-[16px] leading-relaxed text-shell-muted">
+              Fleet telemetry that never misrepresents its own data.
+            </p>
+            <ShowcaseCarousel theme="dark" />
           </div>
 
-          <p className="text-[12px] text-white/60">Fleet telemetry, built to never misrepresent its own data.</p>
+          <p className="text-[12px] text-shell-muted">Product screenshots over generated demo data · nothing leaves your browser</p>
+        </div>
+      </aside>
+
+      {/* Form column */}
+      {/* The sign-in page offers no theme picker; the theme is the one chosen in
+          the app. On 2K/4K this column is zoomed (no viewport units inside it, so
+          zoom is safe) so the form keeps its proportion to the screen instead of
+          shrinking to a small island. */}
+      <div className="flex min-w-0 flex-col px-5 py-5 sm:px-10 lg:px-12 lg:py-10 [@media(min-width:1920px)_and_(min-height:880px)]:[zoom:1.25] [@media(min-width:2560px)_and_(min-height:1300px)]:[zoom:1.6] [@media(min-width:3200px)_and_(min-height:1700px)]:[zoom:2.1]">
+        <div className="flex items-center lg:h-11">
+          <BytebeamLogo height={36} className="lg:hidden" />
         </div>
 
-        {/* Form panel */}
-        <div className="flex items-center justify-center bg-surface px-6 py-10 text-ink sm:px-10">
-          <form onSubmit={onSubmit} noValidate aria-labelledby="login-heading" className="w-full max-w-[360px]">
-            <BytebeamLogo height={24} className="mb-8 lg:hidden" />
-
-            <h1 id="login-heading" className="text-[24px] font-semibold tracking-[-0.01em]">
-              Log in
+        <div
+          className={
+            "flex flex-1 items-center justify-center py-10 transition-opacity duration-[320ms] ease-out lg:py-0" +
+            (leaving ? " pointer-events-none opacity-0" : "")
+          }
+          aria-busy={leaving || undefined}
+        >
+          <form onSubmit={onSubmit} noValidate aria-labelledby="login-heading" className="w-full max-w-[384px]">
+            <h1 id="login-heading" className="text-[24px] leading-tight font-semibold tracking-[-0.01em]">
+              Sign in to BytePrism
             </h1>
-            <p className="mt-1 mb-7 text-[14px] text-muted">Sign in to your Bytebeam fleet workspace.</p>
+            <p className="mt-2 text-[14px] text-muted">Use your Bytebeam fleet workspace account.</p>
 
-            <label htmlFor="login-email" className="mb-1 block text-[12px] font-medium text-muted">
-              Email
-            </label>
-            <input
-              id="login-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              autoFocus
-              placeholder="you@company.com"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value)
-                setError(null)
-              }}
-              className="mb-4 w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent-mark focus:ring-2 focus:ring-accent-mark/25"
-            />
-
-            <label htmlFor="login-password" className="mb-1 block text-[12px] font-medium text-muted">
-              Password
-            </label>
-            <div className="relative mb-3">
-              <input
-                id="login-password"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  setError(null)
-                }}
-                className="w-full rounded-[8px] border border-line bg-canvas px-3 py-2.5 pr-10 text-[14px] text-ink outline-none placeholder:text-muted/70 focus:border-accent-mark focus:ring-2 focus:ring-accent-mark/25"
-              />
+            {/* The one true fact about this sign-in, said first and plainly. */}
+            <div className="mt-6 flex flex-col items-start gap-2.5 rounded-[var(--radius-control)] bg-accent-weak p-3.5">
+              <p className="flex items-start gap-2 text-[13px] text-ink">
+                <Icon name="sparkle" className="mt-0.5 text-[12px]" />
+                Demo workspace: any email and password signs you in.
+              </p>
               <button
                 type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted hover:text-ink"
+                onClick={useDemoAccount}
+                className="min-h-[36px] rounded-[var(--radius-control)] border border-accent-mark bg-surface px-3 text-[13px] font-medium text-accent-text hover:bg-sunken"
               >
-                {showPassword ? (
-                  <Icon name="eyeOff" className="text-[16px]" />
-                ) : (
-                  <Icon name="eye" className="text-[16px]" />
-                )}
+                Use demo account
               </button>
             </div>
 
-            <div className="mb-5 flex items-center justify-between">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-muted">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--color-accent)]"
-                />
-                Remember me
+            <div className="mt-6">
+              <label htmlFor="login-email" className="mb-1.5 block text-[13px] font-medium text-ink">
+                Email
               </label>
-              <button
-                type="button"
-                onClick={() => stub('Password reset')}
-                className="text-[13px] font-medium text-accent-text hover:underline"
-              >
-                Forgot password?
-              </button>
+              <input
+                id="login-email"
+                ref={emailRef}
+                name="email"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                placeholder="you@company.com"
+                value={email}
+                aria-invalid={errors.email ? true : undefined}
+                aria-describedby={errors.email ? 'login-email-error' : undefined}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setErrors((prev) => ({ ...prev, email: undefined }))
+                }}
+                className={`${inputClass} border-line-strong`}
+              />
+              {errors.email && (
+                <p id="login-email-error" className="mt-1.5 flex items-center gap-1.5 text-[13px] text-crit-ink">
+                  <Icon name="error" className="text-[12px]" />
+                  {errors.email}
+                </p>
+              )}
             </div>
 
-            {error && (
-              <p role="alert" className="mb-4 text-[13px] text-crit-ink">
-                {error}
-              </p>
-            )}
+            <div className="mt-4">
+              <label htmlFor="login-password" className="mb-1.5 block text-[13px] font-medium text-ink">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  ref={passwordRef}
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  value={password}
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={
+                    [errors.password ? 'login-password-error' : '', capsLock ? 'login-caps' : ''].filter(Boolean).join(' ') ||
+                    undefined
+                  }
+                  onKeyDown={trackCapsLock}
+                  onKeyUp={trackCapsLock}
+                  onBlur={() => setCapsLock(false)}
+                  onChange={(e) => {
+                    setPassword(e.target.value)
+                    setErrors((prev) => ({ ...prev, password: undefined }))
+                  }}
+                  className={`${inputClass} border-line-strong pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[var(--radius-control)] text-muted hover:text-ink"
+                >
+                  <Icon name={showPassword ? 'eyeOff' : 'eye'} className="text-[16px]" />
+                </button>
+              </div>
+              {errors.password && (
+                <p id="login-password-error" className="mt-1.5 flex items-center gap-1.5 text-[13px] text-crit-ink">
+                  <Icon name="error" className="text-[12px]" />
+                  {errors.password}
+                </p>
+              )}
+              {capsLock && (
+                <p id="login-caps" className="mt-1.5 text-[13px] text-warn-ink">
+                  Caps Lock is on.
+                </p>
+              )}
+            </div>
+
+            {/* The whole row is the target: 44px tall for a gloved thumb on a tablet. */}
+            <label className="mt-2 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[14px] text-ink">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+                className="h-[18px] w-[18px] accent-[var(--color-accent-mark)]"
+              />
+              Keep me signed in
+            </label>
 
             <button
+              ref={submitRef}
               type="submit"
-              className="w-full rounded-[8px] bg-accent px-3 py-2.5 text-[14px] font-semibold text-accent-ink transition-opacity hover:opacity-95"
+              className="mt-4 min-h-[44px] w-full rounded-[var(--radius-control)] bg-accent px-3 text-[15px] font-semibold text-accent-ink hover:bg-[color-mix(in_oklab,var(--color-accent)_88%,var(--color-ink))]"
             >
-              Log in
+              Sign in
             </button>
-
-            <div className="my-5 flex items-center gap-3 text-[12px] text-muted">
-              <span className="h-px flex-1 bg-line" />
-              or
-              <span className="h-px flex-1 bg-line" />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => stub('Google sign-in')}
-              className="flex w-full items-center justify-center gap-2.5 rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[14px] font-medium text-ink hover:bg-canvas"
-            >
-              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-                <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z" />
-                <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-                <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-                <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z" />
-              </svg>
-              Continue with Google
-            </button>
-
-            {notice && (
-              <p role="status" className="mt-4 text-[12px] text-muted">
-                {notice}
-              </p>
-            )}
-
-            <p className="mt-6 text-center text-[13px] text-muted">
-              Don’t have an account?{' '}
-              <button type="button" onClick={() => stub('Sign up')} className="font-medium text-accent-text hover:underline">
-                Sign up
-              </button>
-            </p>
-
-            <p className="mt-4 text-center text-[12px] text-muted/80">
-              Demo sign-in — any email and password are accepted.
-            </p>
           </form>
         </div>
       </div>
-    </div>
+    </main>
   )
 }

@@ -13,13 +13,19 @@ import { DASH_VIEWS, type DashView } from "../features/dashboards/domain/panelSp
 export type Theme = "light" | "dark";
 export type ForcedFault = "error" | "empty" | "slow" | null;
 
-const THEME_KEY = "byteprism.theme";
+export const THEME_KEY = "byteprism.theme";
 const DASH_VIEW_KEY = "byteprism.dashView";
 
+/** Light unless the user has chosen otherwise. Not the OS preference: the app
+ *  is light by product decision (the outdoor tablet persona reads dark-on-light
+ *  better), and a user who wants dark picks it once and it is remembered.
+ *  index.html runs the same rule before first paint, so nothing flashes. */
+export function resolveInitialTheme(stored: string | null): Theme {
+  return stored === "dark" ? "dark" : "light";
+}
+
 function initialTheme(): Theme {
-  const stored = localStorage.getItem(THEME_KEY);
-  if (stored === "light" || stored === "dark") return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return resolveInitialTheme(localStorage.getItem(THEME_KEY));
 }
 
 function apply(theme: Theme): void {

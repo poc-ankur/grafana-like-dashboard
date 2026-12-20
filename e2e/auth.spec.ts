@@ -12,11 +12,11 @@ test.describe('authentication', () => {
     // to the default page. A URL with its own query string can.
     await page.goto('/dashboards?range=24h&device=ZYPP-DEL-0003')
 
-    await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Sign in to BytePrism' })).toBeVisible()
 
     await page.getByLabel('Email', { exact: true }).fill(TEST_USER)
     await page.getByLabel('Password', { exact: true }).fill('demo')
-    await page.getByRole('button', { name: 'Log in' }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 
     await expect(page).toHaveURL(/\/dashboards\?/)
     await expect(page).toHaveURL(/range=24h/)
@@ -31,9 +31,10 @@ test.describe('authentication', () => {
 
     await page.getByLabel('Email', { exact: true }).fill('not-an-email')
     await page.getByLabel('Password', { exact: true }).fill('demo')
-    await page.getByRole('button', { name: 'Log in' }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 
-    await expect(page.getByRole('alert')).toContainText('valid email address')
+    await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByText('Enter a valid email address.')).toBeVisible()
     await expect(page).toHaveURL(/\/login/)
   })
 

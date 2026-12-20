@@ -113,7 +113,8 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
       </Section>
 
       <Section title="Origin">
-        <Row label="Created by">{spec.meta.createdBy}</Row>
+        <Row label="Created by">{spec.meta.createdBy === "ai" ? "AI, from a prompt" : spec.meta.createdBy}</Row>
+        {spec.meta.createdBy === "ai" && spec.meta.prompt && <Row label="Prompt">“{spec.meta.prompt}”</Row>}
       </Section>
     </div>
   );
