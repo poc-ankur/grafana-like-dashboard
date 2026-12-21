@@ -20,6 +20,7 @@ import { Select } from "../../../shared/ui/Select";
 import { Icon } from "../../../shared/ui/Icon";
 import { useScope } from "../data/scopeStore";
 import { useUi } from "../../../app/uiStore";
+import { DeviceContextBar } from "./DeviceContextBar";
 
 // border-line-strong, not border-line: the border is the only boundary these
 // controls have (same fill as the surface around them), so it needs the 3:1
@@ -50,7 +51,8 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
     // Sticky so scope is always one glance away while a long board scrolls.
     // The "force a panel state" demo control is not here any more: it lives in
     // the command palette, and shows below only while it is actually in force.
-    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-canvas/95 px-5 py-2.5 backdrop-blur">
+    <div className="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur">
+    <div className="flex flex-wrap items-center gap-2 px-5 py-2.5">
       <label className="sr-only" htmlFor="fleet">
         Fleet
       </label>
@@ -137,6 +139,8 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
       </button>
 
       {actions}
+    </div>
+    <DeviceContextBar />
     </div>
   );
 }

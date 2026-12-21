@@ -114,6 +114,10 @@ function Frame({
   onExpand,
 }: FrameProps) {
   const geometry = boxStyle(box, width, columns);
+  // While the editor sheet is open, which panel it is editing: that one is
+  // ringed and the rest recede. The selector returns a three-way string, so
+  // opening the editor re-renders each frame once, and later edits not at all.
+  const spotlight = useDashboard((s) => (s.editingPanelId === null ? "none" : s.editingPanelId === spec.id ? "on" : "off"));
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform } = useDraggable({ id: spec.id, disabled: !interactive });
 
   return (
@@ -135,10 +139,33 @@ function Frame({
       className={
         "group outline-none" +
         (lifted ? " ring-2 ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-panel)]" : "") +
+        // The panel being edited comes forward: a heavier ring, an accent glow
+        // that lifts it off the page, and a stacking order above its neighbours
+        // so the glow is not clipped by them.
+        (spotlight === "on"
+          ? " z-10 ring-[3px] ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-panel)] shadow-[0_18px_44px_-10px_color-mix(in_srgb,var(--color-accent-mark)_55%,transparent)]"
+          : "") +
+        // The rest go properly grey, not just faint: with colour gone, the one
+        // coloured panel is unmistakable in light and dark. Dimmed, not disabled:
+        // hovering lifts one back and its edit icon still switches to it.
+        (spotlight === "off" ? " opacity-45 grayscale hover:opacity-80 hover:grayscale-0" : "") +
+        (spotlight !== "none" ? " transition-[opacity,filter] duration-150 motion-reduce:transition-none" : "") +
         // The glow is a box-shadow, so the frame needs the panel's own radius to follow.
         (entering ? ` panel-enter rounded-[var(--radius-panel)]${spec.meta.createdBy === "ai" ? " panel-enter-ai" : ""}` : "")
       }
     >
+      {/* Words as well as colour: ring and glow alone would not tell everyone
+          which panel the sheet is editing. Decorative: the sheet's own label
+          already names the panel for assistive tech. */}
+      {spotlight === "on" && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-2.5 left-4 z-20 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-accent-ink shadow-sm"
+        >
+          <Icon name="edit" className="text-[9px]" />
+          Editing
+        </span>
+      )}
       <Panel
         spec={spec}
         fill

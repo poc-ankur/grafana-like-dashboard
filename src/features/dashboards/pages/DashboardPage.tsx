@@ -103,6 +103,7 @@ export function DashboardPage() {
   const hydrated = useDashboard((s) => s.hydrated)
   const dashboardName = useDashboard((s) => s.dashboard.name)
   const dashView = useUi((s) => s.dashView)
+  const editing = useDashboard((s) => s.editingPanelId !== null)
   useUrlSync()
   useDashViewUrlSync()
 
@@ -110,7 +111,11 @@ export function DashboardPage() {
   const ActiveView = DASH_VIEW_PAGES[dashView]
 
   return (
-    <div className="min-h-full bg-canvas text-ink" data-dash-view={dashView}>
+    // While the editor sheet is open the page keeps clear of it (md and up: below
+    // that the sheet is most of the screen, so it overlays instead). The 360px
+    // matches the sheet's width in PanelEditor; the grid measures itself, so it
+    // reflows into the free area and no panel ever sits under the sheet.
+    <div className={"min-h-full bg-canvas text-ink" + (editing ? " md:pr-[360px]" : "")} data-dash-view={dashView}>
       <LiveTicker />
 
       <a
