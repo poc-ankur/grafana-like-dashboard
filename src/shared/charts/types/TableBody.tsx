@@ -2,6 +2,7 @@
 
 import type { ChartProps } from "./shared";
 import { ago, formatValue } from "../../time";
+import { Icon } from "../../ui/Icon";
 import { LEVEL_COLOR, thresholdLevel } from "./helpers";
 
 export function TableBody({
@@ -35,10 +36,12 @@ export function TableBody({
                   <button
                     type="button"
                     onClick={() => onPickDevice(row.deviceId)}
-                    className="font-mono text-[12px] text-accent-text underline-offset-2 hover:underline"
-                    title="Open this device in device scope"
+                    className="group/pick inline-flex items-center gap-1 font-mono text-[12px] text-accent-text underline-offset-2 hover:underline"
+                    title="View this device on its own: the dashboard narrows to it, with a way back"
                   >
                     {row.deviceId}
+                    {/* A drill-in cue: without it the ID reads as plain text. */}
+                    <Icon name="chevronRight" className="text-[8px] opacity-60 group-hover/pick:opacity-100" />
                   </button>
                 </td>
                 <td className="px-1 py-1.5 text-muted">{row.model}</td>

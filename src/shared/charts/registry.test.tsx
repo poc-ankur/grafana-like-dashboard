@@ -17,7 +17,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { makeFreshness, makeSeries, makeSnapshotRow, makeStaleSeries } from "../../test/factories";
-import { VIZ_IDS, VIZ_REGISTRY } from "./registry";
+import { VIZ_GROUPS, VIZ_ICONS, VIZ_IDS, VIZ_REGISTRY } from "./registry";
 import type { ChartProps } from "./types/shared";
 
 // See TimeseriesBody.test.tsx: uPlot's own async draw throws without a real
@@ -27,6 +27,17 @@ vi.mock("./UplotChart", () => ({ UplotChart: () => null }));
 describe("VIZ_REGISTRY", () => {
   it("has exactly one entry per declared viz id, no more and no fewer", () => {
     expect(Object.keys(VIZ_REGISTRY).sort()).toEqual([...VIZ_IDS].sort());
+  });
+
+  // The editor's picker is built from these; a type missing from a group would
+  // be impossible to choose, and one in two groups would show twice.
+  it("places every viz id in exactly one picker group", () => {
+    const grouped = VIZ_GROUPS.flatMap((g) => g.types);
+    expect([...grouped].sort()).toEqual([...VIZ_IDS].sort());
+  });
+
+  it("gives every viz id a picker icon", () => {
+    expect(Object.keys(VIZ_ICONS).sort()).toEqual([...VIZ_IDS].sort());
   });
 
   const baseProps: ChartProps = {

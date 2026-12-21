@@ -39,6 +39,13 @@ describe('ShowcaseCarousel', () => {
     expect(screen.getByText(SHOWCASE_SLIDES[0]!.title)).toBeVisible()
   })
 
+  it('shows a visible position counter that follows the slide', async () => {
+    render(<ShowcaseCarousel theme="light" />)
+    expect(screen.getByText('1 / 4')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Next slide' }))
+    expect(screen.getByText('2 / 4')).toBeInTheDocument()
+  })
+
   it('steps with Next and Previous, wrapping at both ends', async () => {
     render(<ShowcaseCarousel theme="light" />)
     await userEvent.click(screen.getByRole('button', { name: 'Previous slide' }))

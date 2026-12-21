@@ -32,6 +32,7 @@ import { TableBody } from "./types/TableBody";
 import { TimeseriesBody } from "./types/TimeseriesBody";
 import { TreemapBody } from "./types/TreemapBody";
 import { UptimeStripBody } from "./types/UptimeStripBody";
+import type { IconName } from "../ui/Icon";
 import type { ChartComponent } from "./types/shared";
 
 export const VIZ_IDS = [
@@ -78,6 +79,46 @@ export const VIZ_LABELS: Record<VizId, string> = {
   radar: "Radar",
   geoScatter: "Geo scatter",
 };
+
+/** The icon each type is drawn with in the editor's picker. */
+export const VIZ_ICONS: Record<VizId, IconName> = {
+  timeseries: "vizLine",
+  stat: "vizStat",
+  bar: "vizBar",
+  table: "vizTable",
+  stateTimeline: "vizStates",
+  gauge: "vizGauge",
+  histogram: "vizHistogram",
+  donut: "vizDonut",
+  boxPlot: "vizBox",
+  heatmap: "vizHeatmap",
+  rangeBars: "vizRange",
+  uptimeStrip: "vizUptime",
+  funnel: "vizFunnel",
+  treemap: "vizTreemap",
+  calendar: "vizCalendar",
+  energyBridge: "vizEnergy",
+  bubbleScatter: "vizBubble",
+  radar: "vizRadar",
+  geoScatter: "vizGeo",
+};
+
+/**
+ * What the user is trying to see, not what the chart is called: people arrive
+ * at the picker with a question ("how is it changing?", "is it healthy?"), and
+ * a flat list of 19 names makes them scan every one. Every type is in exactly
+ * one group (checked by registry.test). Within a group the more general type
+ * comes first.
+ */
+export const VIZ_GROUPS: readonly { id: string; label: string; types: readonly VizId[] }[] = [
+  { id: "trend", label: "Change over time", types: ["timeseries", "heatmap", "rangeBars", "calendar"] },
+  { id: "now", label: "Current value", types: ["stat", "gauge"] },
+  { id: "compare", label: "Compare", types: ["bar", "radar", "energyBridge"] },
+  { id: "spread", label: "Spread and share", types: ["histogram", "boxPlot", "donut", "treemap"] },
+  { id: "health", label: "Status and health", types: ["stateTimeline", "uptimeStrip", "funnel"] },
+  { id: "where", label: "Location and relationships", types: ["geoScatter", "bubbleScatter"] },
+  { id: "list", label: "Lists", types: ["table"] },
+];
 
 export interface VizDefinition {
   label: string;
