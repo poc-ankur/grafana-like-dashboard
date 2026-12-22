@@ -292,6 +292,12 @@
 .main-column > .main-content {
   flex: 1;
   min-width: 0;
+  /* The containing block for everything absolutely positioned inside the page,
+     such as the 1px screen-reader live regions. Without it their containing block
+     is the whole document, this area's overflow cannot clip them, and one sitting
+     at the bottom of the content stretched the window into a second scrollbar
+     beside this one (Orbit, Ledger, Topology). */
+  position: relative;
   overflow-x: hidden;
   overflow-y: auto;
 }

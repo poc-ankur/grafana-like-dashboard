@@ -64,7 +64,7 @@ test.describe('dashboard view switcher', () => {
     await signIn(page)
 
     await page.getByRole('button', { name: 'Ledger' }).click()
-    await expect(page.getByText(/Fleet held [\d.]+% reporting this window\./)).toBeVisible()
+    await expect(page.getByText(/Fleet held [\d.]+% reporting this window\./)).toBeVisible(DATA_READY)
     // Still the same editable grid every other view reads.
     await expect(page.getByRole('button', { name: 'Edit Devices by last reading' })).toBeVisible()
   })
@@ -128,6 +128,29 @@ test.describe('dashboard view switcher', () => {
 
   // Share is hidden for now (SHOW_SHARE in src/app/featureFlags.ts) — assert that,
   // and flip this back to toBeVisible() when the flag is turned on.
+  // Regression: in Orbit, Ledger and Topology the WINDOW scrolled as well as the
+  // app's own scroll area, so two scrollbars sat side by side. A 1px absolutely
+  // positioned live region at the bottom of the content had no positioned
+  // ancestor, so the scroll area could not clip it and it stretched the page.
+  // The app scrolls in one place only: the window must never scroll.
+  for (const view of ['Orbit', 'Ledger', 'Topology', 'Board']) {
+    test(`${view}: only the app's own area scrolls, never the window as well`, async ({ page }) => {
+      await signIn(page)
+      await page.getByRole('button', { name: view }).click()
+      await expect(page.getByRole('button', { name: view })).toHaveAttribute('aria-pressed', 'true')
+      await page.waitForTimeout(1500)
+
+      const m = await page.evaluate(() => {
+        const de = document.documentElement
+        const main = document.querySelector('.main-content')!
+        return { windowOverflow: de.scrollHeight - de.clientHeight, mainScrolls: main.scrollHeight > main.clientHeight }
+      })
+
+      expect(m.mainScrolls).toBe(true) // the app's own area does the scrolling...
+      expect(m.windowOverflow).toBeLessThanOrEqual(0) // ...and the window never does
+    })
+  }
+
   test('the page header hides Share for now and offers an Add panel that hands focus to the ask bar', async ({ page }) => {
     await signIn(page)
     await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0)

@@ -21,6 +21,12 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
 
+  // Each test may take 60s, not Playwright's default 30s. The journeys that sign in
+  // and then reload the page load the whole app twice, and on a busy machine or a
+  // slow CI runner that alone passed 30s while the page was perfectly healthy (the
+  // failure snapshot showed the dashboard fully loaded).
+  timeout: 60_000,
+
   // Assertions wait up to 10s, not Playwright's default 5s. These tests run
   // against the Vite dev server, where the first queries of a page wait on a
   // cold Web Worker and on-demand module transforms; with several workers (or a
