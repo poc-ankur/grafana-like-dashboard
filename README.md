@@ -7,11 +7,12 @@ take on the Grafana model, built against an EV fleet domain.
 npm install
 npx playwright install chromium   # once, for the E2E suite
 npm run dev        # http://localhost:5173
-npm run test       # 706 unit + component tests
-npm run test:e2e   # 24 end-to-end journeys
+npm run test       # unit + component tests
+npm run test:e2e   # end-to-end journeys (Playwright)
 npm run typecheck
 npm run verify     # the full gate: typecheck, lint, tests, E2E
 npm run build      # type-check, then production build into dist/
+npm run build:icons # regenerate the trimmed icon stylesheet after adding an icon
 ```
 
 Node 20.19+ or 22.12+ (Vite 8). Commands shown for PowerShell; identical on bash.
@@ -99,12 +100,14 @@ src/
       views/      OrbitView/LedgerView/TopologyView/BoardView — the four
                   layout styles, each its own chrome above the same PanelGrid
     scope/
-      data/       scopeStore — fleet, device, region, range
-      pages/      ScopeBar
+      pages/      ScopeBar (searchable device picker), DeviceContextBar
       useUrlSync  reflect the scope into the URL
+                  (the scope store itself is in shared/scope: dashboards and
+                  the ask bar both read it, so it belongs to neither)
     ai/
       data/       providers, repair, recorded fixtures
-      pages/      AskBar
+      pages/      AskBar (hands the panel to its page; never touches the
+                  dashboard store)
   shared/
     charts/       registry.ts (the chart-kind vocabulary, 19 types),
                   types/ (one Body component per chart kind), UplotChart
@@ -117,6 +120,10 @@ src/
     time.ts  perf.ts
 api/
   nl-panel.ts     Vercel edge function; the API key lives here, never in the bundle
+  _lib/nlPanel.ts the endpoint's rules (origin, limits, prompt, sanitising),
+                  apart from the handler so each is unit-tested
+.github/workflows/ci.yml   runs `npm run verify` on every pull request
+vercel.json     rewrites every app route to index.html (see Deploying)
 ```
 
 Feature pages read from their stores and call `useQuery`; they never import a
@@ -274,16 +281,57 @@ from a README.
 
 ---
 
+## Deploying to Vercel
+
+The app is a static single-page app plus one edge function (`api/nl-panel.ts`),
+which fits Vercel's free Hobby plan and a GitHub-connected project with no
+extra services.
+
+- **Routing.** The app uses clean URLs (`/login`, `/dashboards`), so a refresh
+  asks the host for a path that is not a file. `vercel.json` rewrites every
+  route except `/api/*` and `/assets/*` to `index.html`; without it a refresh
+  is a 404. `src/app/deploy.test.ts` guards this.
+- **Asset paths.** `vite.config.ts` sets `base: '/'`, so scripts still load
+  from a nested path such as `/a/b`.
+- **AI endpoint (optional).** Without a key the ask bar uses its recorded
+  prompts and local grammar, and no model is called. To use a real model, set
+  one key as an environment variable (Vercel: Project, Settings, Environment
+  Variables; locally: a `.env.local` file, copied from `.env.example`, which git
+  ignores):
+  - `OPENROUTER_API_KEY` uses OpenRouter, which has free models. The default
+    model is `openrouter/free`, which picks an available free model. If this is
+    set it is used first.
+  - `ANTHROPIC_API_KEY` uses Anthropic when there is no OpenRouter key.
+  - `NL_PANEL_PROVIDER` (`openrouter` or `anthropic`) forces one when both keys
+    exist; `NL_PANEL_MODEL` overrides the model.
+
+  Keep the key off any account that has a payment method if the aim is no cost:
+  the free tier then simply runs out, instead of billing. Under `npm run dev` the
+  same handler is served by a dev-only Vite plugin (`api/_lib/devServer.ts`), so
+  restart the dev server after changing `.env.local`. The endpoint accepts only
+  same-site browser calls, bodies under 4 kB and 400-character prompts, builds
+  the catalog itself, times out the upstream call, trims what comes back, and
+  sends the model service nothing but the prompt and the catalog. If the model
+  call fails for any reason, the ask bar falls back to the local grammar.
+- **Real rate limiting.** The in-code limit (10 a minute per IP, 400 a day) lives
+  in one function instance's memory, so a cold start resets it. For a cap that
+  holds, add a rule in the Vercel dashboard: *Firewall → Rate Limiting*, path
+  `/api/nl-panel`, free plan. No code change.
+- **CI.** `.github/workflows/ci.yml` runs `npm run verify` on every pull request
+  and push to `master` on GitHub's free runners.
+
+---
+
 ## Tests and checks
 
-- `npm test` runs the suite once (373 unit + component tests).
+- `npm test` runs the unit and component suite once.
 - `npm run test:watch` runs Vitest in watch mode.
 - `npm run typecheck` runs the TypeScript project build with no emit.
 - `npm run build` runs the TypeScript build and the Vite production build.
 - `npm run lint` runs Oxlint.
 
-373 tests, each defending something that could actually break. A sample of
-what lives beside the code it covers:
+Each test defends something that could actually break. A sample of what lives
+beside the code it covers:
 
 ```
 gridEngine      collision, cascade, compaction, clamping, slot finding, reflow
@@ -306,10 +354,10 @@ contrast        every token pair the chrome draws clears WCAG, both themes
 
 - Map panels (Locate / Track Devices) are not built — half a day plus tile
   hosting, and the brief does not ask for them.
-- The device picker lists the first 40 devices of a fleet; a searchable picker
-  would be next.
-- The serverless function is written but not deployed here, so the shipped demo
-  uses the recorded and local providers.
+- The serverless function is only live once `ANTHROPIC_API_KEY` is set on the
+  host; without it the demo uses the recorded and local providers. Its rate
+  limit is per function instance, so for a real cap add a Vercel Firewall rule
+  (see Deploying).
 - Thresholds on snapshot visualizations colour values but have no marker line.
 - Perf numbers are instrumented and displayed, but no CI budget gate — and the
   frame p95 budget itself is not currently met at 24 panels (see Performance,

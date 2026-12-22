@@ -16,21 +16,37 @@ import { useUrlSync } from '../../scope/useUrlSync'
 import { useDashViewUrlSync } from '../../../app/useDashViewUrlSync'
 import { AskBar } from '../../ai/pages/AskBar'
 import { PanelEditor } from './PanelEditor'
+import { DashboardNotice } from './DashboardNotice'
 import { useDashboard } from '../data/dashboardsStore'
-import { useScope } from '../../scope/data/scopeStore'
+import { useScope } from '../../../shared/scope/scopeStore'
 import { useUi } from '../../../app/uiStore'
 import { SHOW_SHARE } from '../../../app/featureFlags'
 import { DASH_VIEW_PAGES } from '../views'
 import { Icon } from '../../../shared/ui/Icon'
+import { busyQueryCount } from '../../../shared/query/queryClient'
 import { snapshot, startMeasuring, type PerfSnapshot } from '../../../shared/perf'
 
 function LiveTicker() {
   const live = useScope((s) => s.live)
   const bump = useScope((s) => s.bump)
 
+  // Refresh the clock as the dashboard opens. `now` was last set when the store
+  // loaded or the user last changed scope, which after a while on the sign-in
+  // page can be minutes old; without this the first windows would end in the past.
+  useEffect(() => {
+    bump()
+  }, [bump])
+
   useEffect(() => {
     if (!live) return
-    const id = window.setInterval(bump, 5000)
+    // A tick moves every panel's query window, which aborts and re-queues what
+    // has not been answered. If the board is still loading (a slow machine, a
+    // busy server) that cancels the queries at the back of the line before they
+    // get a turn, and they never load. So a tick is skipped while any query is
+    // outstanding, and the next one lands once things are idle.
+    const id = window.setInterval(() => {
+      if (busyQueryCount() === 0) bump()
+    }, 5000)
     return () => window.clearInterval(id)
   }, [live, bump])
 
@@ -104,6 +120,7 @@ export function DashboardPage() {
   const dashboardName = useDashboard((s) => s.dashboard.name)
   const dashView = useUi((s) => s.dashView)
   const editing = useDashboard((s) => s.editingPanelId !== null)
+  const addPanel = useDashboard((s) => s.addPanel)
   useUrlSync()
   useDashViewUrlSync()
 
@@ -112,10 +129,11 @@ export function DashboardPage() {
 
   return (
     // While the editor sheet is open the page keeps clear of it (md and up: below
-    // that the sheet is most of the screen, so it overlays instead). The 360px
-    // matches the sheet's width in PanelEditor; the grid measures itself, so it
-    // reflows into the free area and no panel ever sits under the sheet.
-    <div className={"min-h-full bg-canvas text-ink" + (editing ? " md:pr-[360px]" : "")} data-dash-view={dashView}>
+    // that the editor is a bottom sheet instead, so the page gets room beneath
+    // it to scroll the panel being edited up into view). The 360px matches the
+    // sheet's width in PanelEditor; the grid measures itself, so it reflows into
+    // the free area and no panel ever sits under the sheet.
+    <div className={"min-h-full bg-canvas text-ink" + (editing ? " md:pr-[360px] max-md:pb-[92svh]" : "")} data-dash-view={dashView}>
       <LiveTicker />
 
       <a
@@ -143,8 +161,10 @@ export function DashboardPage() {
 
       <ScopeBar actions={<HeaderActions />} />
 
+      <DashboardNotice />
+
       <div className="px-5 pt-4">
-        <AskBar />
+        <AskBar onAddPanel={addPanel} />
       </div>
 
       <main id="dashboard" className="p-5">

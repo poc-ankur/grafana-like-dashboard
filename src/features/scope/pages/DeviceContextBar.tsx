@@ -16,7 +16,7 @@
 
 import { getDevice, FLEETS, type HealthClass } from "../../../shared/catalog/fleet";
 import { Icon } from "../../../shared/ui/Icon";
-import { useScope } from "../data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 
 const HEALTH_STYLE: Record<HealthClass, string> = {
   live: "text-ok-ink",

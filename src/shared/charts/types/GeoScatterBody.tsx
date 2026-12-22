@@ -8,6 +8,7 @@
 
 import type { ChartProps } from "./shared";
 import { HEALTH_COLOR } from "./helpers";
+import { HealthLegend } from "./HealthLegend";
 import { unitsHigh, useElementSize } from "../useElementSize";
 
 export function GeoScatterBody({ rows, extraFields }: Pick<ChartProps, "rows" | "extraFields">) {
@@ -35,7 +36,8 @@ export function GeoScatterBody({ rows, extraFields }: Pick<ChartProps, "rows" | 
   const toY = (lat: number) => H - 4 - ((lat - latMin) / latSpan) * (H - 8);
 
   return (
-    <div ref={ref} className="h-full min-h-[110px] w-full">
+    <div className="flex h-full flex-col gap-1">
+    <div ref={ref} className="min-h-[110px] w-full flex-1">
     <svg viewBox={`0 0 100 ${H}`} className="h-full w-full" role="img" aria-label={`${points.length} devices by location`}>
       <rect x="0" y="0" width="100" height={H} fill="var(--color-sunken)" />
       {points.map((p) => (
@@ -46,6 +48,13 @@ export function GeoScatterBody({ rows, extraFields }: Pick<ChartProps, "rows" | 
         </circle>
       ))}
     </svg>
+    </div>
+    {/* What the picture covers and what its colours mean: it was bare dots. */}
+    <p className="text-[12px] text-muted">
+      Latitude {Math.min(...lats).toFixed(2)} to {Math.max(...lats).toFixed(2)}, longitude {Math.min(...lons).toFixed(2)} to {Math.max(...lons).toFixed(2)}
+    </p>
+    <HealthLegend rows={points} />
+    {points.length < rows.length && <p className="text-[12px] text-muted">{points.length} of {rows.length} devices plotted; devices not reporting are left out</p>}
     </div>
   );
 }

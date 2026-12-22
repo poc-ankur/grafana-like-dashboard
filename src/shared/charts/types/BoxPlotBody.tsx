@@ -9,7 +9,8 @@
 
 import type { ChartProps } from "./shared";
 import { formatValue } from "../../time";
-import { groupRows, percentile } from "./helpers";
+import { groupRows, percentile, scaleText } from "./helpers";
+import { YScale } from "./YScale";
 
 interface Box {
   key: string;
@@ -52,7 +53,10 @@ export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
 
   return (
     <div className="flex h-full flex-col @container">
-      <svg viewBox="0 0 100 64" preserveAspectRatio="none" className="h-full min-h-[120px] w-full" role="img" aria-label={`Distribution by ${groupBy ?? "health"}, ${boxes.length} groups`}>
+      <div className="flex h-full min-h-[120px] gap-1.5">
+      {/* The data's own ends, at the heights they are drawn. */}
+      <YScale labels={[{ at: (toY(hi) / 64) * 100, text: scaleText(hi, unit, decimals) }, { at: (toY(lo) / 64) * 100, text: scaleText(lo, unit, decimals) }]} />
+      <svg viewBox="0 0 100 64" preserveAspectRatio="none" className="h-full min-h-[120px] w-full flex-1" role="img" aria-label={`Distribution by ${groupBy ?? "health"}, ${boxes.length} groups`}>
         {boxes.map((b, i) => {
           const cx = slot * i + slot / 2;
           const boxWidth = Math.min(slot * 0.5, 14);
@@ -89,13 +93,16 @@ export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
           );
         })}
       </svg>
+      </div>
       <ul className="mt-1.5 flex justify-around text-[12px] text-muted">
         {boxes.map((b) => (
-          <li key={b.key} className="truncate px-0.5 text-center" title={b.key}>
-            {b.key}
+          <li key={b.key} className="min-w-0 px-0.5 text-center" title={b.key}>
+            <span className="block truncate">{b.key}</span>
+            <span className="block truncate tabular-nums">median {scaleText(b.median, unit, decimals)}</span>
           </li>
         ))}
       </ul>
+      <p className="mt-1 text-[12px] text-muted">box = middle half of devices, line = median, whiskers = lowest to highest</p>
     </div>
   );
 }

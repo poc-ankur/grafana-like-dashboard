@@ -11,8 +11,21 @@ import { expect, type Page } from '@playwright/test'
 
 export const TEST_USER = 'operator@fleet.test'
 
+/**
+ * The ask bar must behave the same on every machine, so the tests never reach a
+ * real model. A developer's .env.local (or a CI secret) may hold a key, and the
+ * dev server would then answer through it: results that vary, a network
+ * dependency, and the free daily quota spent on every run. Answering
+ * "not configured" is what the app gets with no key, so it uses its recorded
+ * prompts and local grammar, which is what these tests describe.
+ */
+export async function withoutModel(page: Page): Promise<void> {
+  await page.route('**/api/nl-panel', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not configured"}' }))
+}
+
 /** Signs in through the form and waits for the dashboard to be interactive. */
 export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
+  await withoutModel(page)
   await page.goto(path)
 
   // The guard sends an unauthenticated visit to /login.
@@ -22,8 +35,17 @@ export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill('demo')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 
-  // The boot screen covers the app for a beat after sign-in; the app is ready once it is gone.
-  await expect(page.getByRole('status', { name: 'Loading BytePrism' })).toBeHidden()
+  await waitForApp(page)
+}
+
+/**
+ * The app is ready once the boot screen is gone and the saved dashboard has
+ * been restored. Needed after a reload as well as after sign-in: the boot
+ * screen lingers longer when the machine is busy (parallel workers), so a
+ * check that only looks for the heading can run before the app is usable.
+ */
+export async function waitForApp(page: Page): Promise<void> {
+  await expect(page.getByRole('status', { name: 'Loading BytePrism' })).toBeHidden({ timeout: 15_000 })
   await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
   await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
 }
@@ -36,3 +58,13 @@ export function panel(page: Page, title: string) {
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
+
+/**
+ * How long to wait for something that appears only once a query has answered.
+ * The Orbit and Ledger chrome shows "Loading fleet health…" until its first
+ * queries return, and on the dev server those queue behind a whole board of
+ * panels in one Web Worker, so with parallel workers on a busy machine they can
+ * pass even the suite's 10s default while the page is perfectly healthy (the
+ * same tests pass alone in ~7s, and failed identically before any recent change).
+ */
+export const DATA_READY = { timeout: 25_000 }

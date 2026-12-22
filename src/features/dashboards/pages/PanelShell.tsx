@@ -136,7 +136,7 @@ export function PanelShell({
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
             {ai && <AiBadge prompt={ai.prompt} />}
-            <h2 className="truncate text-[14px] font-semibold text-ink" title={title}>
+            <h2 className="truncate text-[14px] font-semibold text-ink @max-[260px]:line-clamp-2 @max-[260px]:whitespace-normal" title={title}>
               {title}
             </h2>
           </div>
@@ -235,12 +235,13 @@ export function PanelShell({
                 <span className="@max-[260px]:hidden">
                   {result.freshness.staleCount}/{result.freshness.totalCount} not reporting
                 </span>
-                <span className="hidden @max-[260px]:inline @max-[170px]:hidden" aria-hidden="true">
+                <span className="hidden @max-[260px]:inline @max-[110px]:hidden" aria-hidden="true">
                   {result.freshness.staleCount} silent
                 </span>
-                {/* Narrowest tiles (~75px of footer): the count alone, coloured by
-                    severity, beside the Explain icon; the sentence is the tooltip. */}
-                <span className="hidden items-center gap-1 @max-[170px]:inline-flex" aria-hidden="true">
+                {/* Only the very narrowest tiles (under ~110px of footer): the count
+                    alone, coloured by severity; the sentence is the tooltip. Wider
+                    tiles keep "N silent", since a bare number says nothing. */}
+                <span className="hidden items-center gap-1 @max-[110px]:inline-flex" aria-hidden="true">
                   <Icon name="dot" className="text-[5px]" />
                   {result.freshness.staleCount}
                 </span>

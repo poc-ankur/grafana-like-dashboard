@@ -11,6 +11,7 @@ import type { ChartProps } from "./shared";
 import { getField } from "../../catalog/streams";
 import { formatValue } from "../../time";
 import { HEALTH_COLOR } from "./helpers";
+import { HealthLegend } from "./HealthLegend";
 import { unitsHigh, useElementSize } from "../useElementSize";
 
 export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }: Pick<ChartProps, "rows" | "stream" | "field" | "extraFields" | "decimals">) {
@@ -60,9 +61,16 @@ export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }
         ))}
       </svg>
       </div>
-      <div className="mt-1.5 flex items-center justify-between text-[12px] text-muted">
-        <span>{xField?.label ?? field} →</span>
-        <span>↑ {yField?.label ?? yKey}</span>
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-muted">
+        <span className="truncate">
+          {xField?.label ?? field} → {formatValue(xMin, undefined, decimals)} to {formatValue(xMax, xField?.unit, decimals)}
+        </span>
+        <span className="truncate">
+          ↑ {yField?.label ?? yKey} {formatValue(yMin, undefined, decimals)} to {formatValue(yMax, yField?.unit, decimals)}
+        </span>
+      </div>
+      <div className="mt-0.5">
+        <HealthLegend rows={points} />
       </div>
     </div>
   );

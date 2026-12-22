@@ -61,3 +61,17 @@ which would misrepresent the provider's mark).
 | Font Awesome CDN / Kit | A network call at load; the app is client-only and must work offline. |
 | `@fortawesome/react-fontawesome` + SVG packages | Tree-shakable, but three packages and per-icon imports; the request was for the icon *font*, and one CSS import is simpler. |
 | Keep hand-drawn SVGs | The inconsistency being fixed. |
+
+## Update (2026-12-22): trimmed stylesheet
+
+Font Awesome's own stylesheet defines about 2,000 icons (126 kB of CSS, 30 kB
+gzipped) and the app draws about 50, all through the closed set in
+`src/shared/ui/Icon.tsx`. `scripts/build-icons.mjs` (`npm run build:icons`) now
+reads that set and writes `src/shared/ui/icons.generated.css` with only those
+rules and the solid font-face, and `index.css` imports it in place of
+`fontawesome.css` and `solid.css`. The icon font itself is unchanged and still
+Font Awesome's, so this decision stands; only the CSS shrank (to about 3 kB).
+`src/shared/ui/iconStyles.test.ts` fails if an icon is added to `Icon.tsx`
+without regenerating. The font file is not subset (that needs font tooling this
+project does not otherwise use); replacing it with inline SVGs was considered
+and would need a new dependency and a superseding ADR.

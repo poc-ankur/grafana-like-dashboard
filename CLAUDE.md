@@ -48,6 +48,7 @@ npm run test:e2e        # Playwright (starts the dev server itself)
 npm run test:coverage   # Vitest with v8 coverage
 npm run verify          # the full gate: typecheck + lint + test + e2e
 npm run build           # type-check then production build into dist/
+npm run build:icons     # regenerate src/shared/ui/icons.generated.css after adding an icon
 ```
 
 `npm run verify` is the gate. Anything you hand back should pass it.
@@ -130,7 +131,12 @@ Hard rules:
 
 - **A feature never imports another feature's `data/` or `domain/`.** If two
   features need the same thing, it belongs in `shared/` or it is a contract
-  (`PanelSpec`, `QueryResult`) that lives where it is shared.
+  (`PanelSpec`, `QueryResult`) that lives where it is shared. State two features
+  both read (the scope: fleet, device, region, range) lives in `shared/`, and a
+  feature that needs another to act is handed a callback by the page that owns
+  both (the ask bar gets `onAddPanel`; it never imports the dashboard store).
+  `src/architecture.test.ts` enforces this, `domain/` purity and the
+  no-whole-store-subscription rule on every test run.
 - **`domain/` stays pure.** No React, no browser APIs, no I/O. This is what
   makes it unit-testable without jsdom, and most of the test suite lives here.
 - **`shared/` never imports from `features/`.** Ever.

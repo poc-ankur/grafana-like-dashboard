@@ -68,4 +68,18 @@ describe('StateTimelineBody', () => {
     const band = screen.getByRole('img', { name: 'mode over time' }).children[0] as HTMLElement
     expect(band.style.background).toBe('var(--color-grid)')
   })
+
+  // Regression: the start and end times only showed in a panel 480px wide or more,
+  // so in the ordinary 400px Vehicle mode panel a strip of coloured bands had no
+  // way to say when anything happened.
+  it('shows the start and end times of the window at any width, not only in wide panels', () => {
+    const now = 1_700_000_000_000
+    const series = [makeSeries({ points: [[now, 0], [now + 3_600_000, 1]] })]
+    const { container } = render(<StateTimelineBody series={series} stream="vehicle" field="mode" />)
+
+    const times = container.querySelector('div.mt-1\\.5')!
+    expect(times.textContent).toMatch(/\d{1,2}:\d{2}.*\d{1,2}:\d{2}/)
+    expect(times.className).not.toContain('hidden')
+    expect(times.className).not.toContain('@min-[480px]')
+  })
 })

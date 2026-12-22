@@ -6,7 +6,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useScope } from '../data/scopeStore'
+import { useScope } from '../../../shared/scope/scopeStore'
 import { DeviceContextBar } from './DeviceContextBar'
 import { ScopeBar } from './ScopeBar'
 
@@ -69,10 +69,12 @@ describe('DeviceContextBar', () => {
     render(<ScopeBar />)
     expect(screen.queryByRole('navigation', { name: 'Scope path' })).not.toBeInTheDocument()
 
-    await userEvent.selectOptions(screen.getByLabelText('Device'), DEVICE)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Device' }))
+    await userEvent.keyboard(DEVICE)
+    await userEvent.click(screen.getByRole('option', { name: new RegExp(`^${DEVICE}`) }))
     expect(screen.getByRole('navigation', { name: 'Scope path' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Back to fleet' }))
-    expect(screen.getByLabelText('Device')).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('All devices (fleet scope)')
   })
 })

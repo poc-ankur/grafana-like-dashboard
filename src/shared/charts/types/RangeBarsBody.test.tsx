@@ -5,7 +5,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { makeSeries } from '../../../test/factories'
-import { foldBuckets, MAX_BUCKETS, RangeBarsBody } from './RangeBarsBody'
+import { foldBuckets, MAX_BUCKETS } from './foldBuckets'
+import { RangeBarsBody } from './RangeBarsBody'
 
 describe('RangeBarsBody', () => {
   it('draws a whisker and a dot per bucket when the min/max band is available', () => {
@@ -31,6 +32,48 @@ describe('RangeBarsBody', () => {
   it('renders nothing for an empty series', () => {
     const { container } = render(<RangeBarsBody series={[]} decimals={1} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+// Regression: bars were scaled from the smallest value, not from zero, so values
+// of 2.7 to 3.1 kWh (a 13% spread) drew as a tall bar shrinking to nothing. A bar
+// is read by its length, so its baseline has to be zero.
+describe('RangeBarsBody — reading the scale', () => {
+  const barHeights = (container: HTMLElement) => [...container.querySelectorAll('rect')].map((r) => Number(r.getAttribute('height')))
+
+  it('draws plain bars from zero, so a 13% spread looks like 13%', () => {
+    const avg = makeSeries({ points: [[0, 3.1], [1, 2.9], [2, 2.7]] })
+    const { container } = render(<RangeBarsBody series={[avg]} unit="kWh" decimals={1} />)
+    const [tall, , short] = barHeights(container)
+    expect(short! / tall!).toBeGreaterThan(0.8)
+    expect(short! / tall!).toBeCloseTo(2.7 / 3.1, 1)
+  })
+
+  it('labels the top of the scale and zero when drawing bars', () => {
+    const avg = makeSeries({ points: [[0, 3.1], [1, 2.7]] })
+    render(<RangeBarsBody series={[avg]} unit="kWh" decimals={1} />)
+    expect(screen.getByText('3.1 kWh')).toBeInTheDocument()
+    expect(screen.getByText('0 kWh')).toBeInTheDocument()
+  })
+
+  it('labels the top and bottom of the band when drawing whiskers', () => {
+    const avg = makeSeries({ points: [[0, 50], [1, 55]] })
+    const min = [makeSeries({ points: [[0, 40], [1, 45]] })]
+    const max = [makeSeries({ points: [[0, 60], [1, 65]] })]
+    render(<RangeBarsBody series={[avg]} bandMin={min} bandMax={max} unit="°C" decimals={0} />)
+    expect(screen.getByText('65 °C')).toBeInTheDocument()
+    expect(screen.getByText('40 °C')).toBeInTheDocument()
+  })
+
+  it('says what the marks mean, in words', () => {
+    const avg = makeSeries({ points: [[0, 50], [1, 55]] })
+    const min = [makeSeries({ points: [[0, 40], [1, 45]] })]
+    const max = [makeSeries({ points: [[0, 60], [1, 65]] })]
+    const { rerender } = render(<RangeBarsBody series={[avg]} bandMin={min} bandMax={max} decimals={0} />)
+    expect(screen.getByText('dot = average, line = min to max')).toBeInTheDocument()
+
+    rerender(<RangeBarsBody series={[avg]} decimals={0} />)
+    expect(screen.getByText('average per bucket, from zero')).toBeInTheDocument()
   })
 })
 

@@ -143,3 +143,34 @@ describe("device selection", () => {
     expect(selectDevices({ deviceId: "NOPE-0001" })).toHaveLength(0);
   });
 });
+
+// Regression: the request window ends at the browser's clock, which lags the
+// worker's by up to a few seconds. A live device was last heard from 2-10s ago,
+// so in the final bucket only the handful heard from most recently were still
+// counted, and a line chart plunged at its right edge (a pack temperature of
+// ~65 drew as ~45) because that bucket was an average over a tiny, biased sample.
+describe("buckets built from too few devices", () => {
+  const devices = devicesIn("zypp-del");
+  const MINUTE = 60_000;
+
+  it.each([1_000, 3_000, 6_000, 9_000])("draws no bucket resting on a sliver of the fleet when the window ends %i ms behind the worker clock", (lag) => {
+    const to = NOW - lag;
+    const out = aggregateSeries(devices, "battery", "cell_temp_max_c", to - 6 * 60 * MINUTE, to, NOW, "count", 360)!;
+    const reporting = devices.length - out.staleCount;
+
+    // "count" aggregates to how many devices contributed to each bucket.
+    for (const [, contributors] of out.points) expect(contributors).toBeGreaterThanOrEqual(Math.ceil(reporting * 0.5));
+  });
+
+  it("still draws every bucket that has most of the fleet behind it", () => {
+    const to = NOW - 20_000; // well clear of any device's last reading: nothing to drop
+    const out = aggregateSeries(devices, "battery", "cell_temp_max_c", to - 6 * 60 * MINUTE, to, NOW, "avg", 360)!;
+    expect(out.points.length).toBeGreaterThanOrEqual(359);
+  });
+
+  it("does not drop buckets from a small group just because it is small", () => {
+    const few = devices.slice(0, 3);
+    const out = aggregateSeries(few, "battery", "cell_temp_max_c", NOW - 3_600_000, NOW - 20_000, NOW, "avg", 30)!;
+    expect(out.points.length).toBeGreaterThan(25);
+  });
+});

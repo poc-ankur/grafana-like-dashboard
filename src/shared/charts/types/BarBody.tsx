@@ -12,8 +12,11 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
 
   const max = Math.max(...bars.map((b) => b.value), ...thresholds.map((t) => t.value)) * 1.08;
 
+  const markers = [...thresholds].sort((a, b) => a.value - b.value);
+
   return (
-    <ul className="flex h-full flex-col justify-center gap-2.5 @container @min-[480px]:gap-4">
+    <div className="flex h-full flex-col @container">
+    <ul className="flex min-h-0 flex-1 flex-col justify-center gap-2.5 @min-[480px]:gap-4">
       {bars.map((bar, i) => {
         const level = thresholdLevel(bar.value, thresholds);
         return (
@@ -37,7 +40,7 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
                 <span
                   key={`${t.level}-${t.value}`}
                   aria-hidden="true"
-                  className="absolute inset-y-0 w-px"
+                  className="absolute inset-y-0 w-0.5"
                   style={{
                     left: `${(t.value / max) * 100}%`,
                     background: t.level === "crit" ? "var(--color-crit)" : "var(--color-warn)",
@@ -52,5 +55,17 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
         );
       })}
     </ul>
+    {/* The thin lines across the bars: said in words, with their values. */}
+    {markers.length > 0 && (
+      <ul aria-label="Legend" className="mt-1.5 flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted">
+        {markers.map((t) => (
+          <li key={`${t.level}-${t.value}`} className="flex items-center gap-1">
+            <i aria-hidden="true" className="inline-block h-3 w-0.5" style={{ background: t.level === "crit" ? "var(--color-crit)" : "var(--color-warn)" }} />
+            {t.level === "crit" ? "critical" : "warning"} at {formatValue(t.value, unit, Number.isInteger(t.value) ? 0 : decimals)}
+          </li>
+        ))}
+      </ul>
+    )}
+    </div>
   );
 }

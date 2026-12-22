@@ -65,10 +65,11 @@ test('the product tour is not shown on a tablet, where the form comes first', as
   await expect(page.getByRole('region', { name: 'BytePrism product tour' })).toBeHidden()
 })
 
-// Proportions regression: the brand column used to cap its content at 576–640px
-// and draw the product screenshot at 33–40% of real size, leaving a dead strip
-// beside it. The content must now use its column, the screenshot must read at
-// a useful scale, and the logo and theme toggle must share one row.
+// Proportions regression: the brand column used to derive the screenshot's width
+// from the window height, drawing it at 33–40% of real size and leaving dead
+// margins either side. The content must now use its column (the frame fills it
+// and shares its left edge with the logo and heading), the screenshot must read
+// at a useful scale, and nothing may scroll.
 for (const viewport of [
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
@@ -85,13 +86,17 @@ for (const viewport of [
     const m = await page.evaluate(() => {
       const box = (el: Element) => el.getBoundingClientRect()
       const aside = box(document.querySelector('aside')!)
+      const column = box(document.querySelector('aside > div')!)
+      const frame = box(document.querySelector('[aria-roledescription="slide"][aria-hidden="false"]')!)
       const img = box(document.querySelector('[aria-roledescription="slide"][aria-hidden="false"] img')!)
       return {
         scroll: document.documentElement.scrollHeight - window.innerHeight,
         scrollX: document.documentElement.scrollWidth - window.innerWidth,
         scale: img.height / 900,
-        // Equal space either side of the content block: it is centred in its column.
-        sideGap: Math.abs(img.left - aside.left - (aside.right - img.right)),
+        // The frame uses the column's full width, and starts at its left edge.
+        fill: frame.width / column.width,
+        leftGap: Math.abs(frame.left - column.left),
+        inAside: frame.right <= aside.right && frame.left >= aside.left,
         formWidth: box(document.querySelector('form')!).width,
         vw: window.innerWidth,
       }
@@ -101,7 +106,9 @@ for (const viewport of [
     // 0.36, not higher: at 800px tall the 44px maker logo takes height the frame
     // would otherwise have (0.39 → 0.37), a deliberate trade for the brand.
     expect(m.scale).toBeGreaterThanOrEqual(0.32)
-    expect(m.sideGap).toBeLessThanOrEqual(2)
+    expect(m.fill).toBeGreaterThanOrEqual(0.97)
+    expect(m.leftGap).toBeLessThanOrEqual(2)
+    expect(m.inAside).toBe(true)
     // The form must not shrink to an island on big displays.
     expect(m.formWidth / m.vw).toBeGreaterThanOrEqual(0.13)
   })

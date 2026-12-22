@@ -5,7 +5,8 @@
  */
 
 import { act, render } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useScope } from '../../../shared/scope/scopeStore'
 import { useDashboard } from '../data/dashboardsStore'
 import { DashboardPage } from './DashboardPage'
 
@@ -17,6 +18,8 @@ vi.mock('./PanelEditor', () => ({ PanelEditor: () => null }))
 vi.mock('../views', () => ({
   DASH_VIEW_PAGES: { board: () => null, orbit: () => null, ledger: () => null, topology: () => null },
 }))
+const busy = vi.hoisted(() => ({ count: 0 }))
+vi.mock('../../../shared/query/queryClient', () => ({ busyQueryCount: () => busy.count }))
 vi.mock('../../../shared/perf', () => ({ snapshot: () => null, startMeasuring: () => () => {} }))
 
 const root = (c: HTMLElement) => c.querySelector('[data-dash-view]') as HTMLElement
@@ -36,8 +39,56 @@ describe('DashboardPage — room for the editor sheet', () => {
 
     act(() => useDashboard.setState({ editingPanelId: 'p1' }))
     expect(root(container)).toHaveClass('md:pr-[360px]')
+    // Below md the editor is a bottom sheet: room under the page to scroll the panel up.
+    expect(root(container)).toHaveClass('max-md:pb-[92svh]')
 
     act(() => useDashboard.setState({ editingPanelId: null }))
     expect(root(container)).not.toHaveClass('md:pr-[360px]')
+  })
+})
+
+// Regression: every live tick moves each panel's query window, aborting and
+// re-queuing whatever is unanswered. On a slow machine the queries at the back
+// of the line were cancelled before they got a turn, so some panels never loaded.
+describe('DashboardPage — live ticker', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    busy.count = 0
+    useScope.setState({ live: true, tick: 0 })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('ticks every 5 seconds while the board is idle', () => {
+    render(<DashboardPage />)
+    const afterMount = useScope.getState().tick
+
+    act(() => void vi.advanceTimersByTime(5000))
+    act(() => void vi.advanceTimersByTime(5000))
+
+    expect(useScope.getState().tick).toBe(afterMount + 2)
+  })
+
+  it('skips a tick while queries are still outstanding, instead of cancelling them', () => {
+    render(<DashboardPage />)
+    const afterMount = useScope.getState().tick
+    busy.count = 3
+
+    act(() => void vi.advanceTimersByTime(5000))
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(useScope.getState().tick).toBe(afterMount)
+
+    busy.count = 0
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(useScope.getState().tick).toBe(afterMount + 1)
+  })
+
+  it('does not tick at all while paused', () => {
+    useScope.setState({ live: false })
+    render(<DashboardPage />)
+    const afterMount = useScope.getState().tick
+
+    act(() => void vi.advanceTimersByTime(20_000))
+
+    expect(useScope.getState().tick).toBe(afterMount)
   })
 })

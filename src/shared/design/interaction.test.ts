@@ -9,8 +9,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(fileURLToPath(new URL("../../index.css", import.meta.url)), "utf8");
-const tokens = readFileSync(fileURLToPath(new URL("./tokens.css", import.meta.url)), "utf8");
+// The rules below are matched as multi-line strings. A Windows checkout with
+// core.autocrlf turns every line ending into \r\n, which made them fail on a
+// stylesheet that was perfectly correct, so the source is normalised first.
+const read = (url: URL) => readFileSync(fileURLToPath(url), "utf8").replace(/\r\n/g, "\n");
+const css = read(new URL("../../index.css", import.meta.url));
+const tokens = read(new URL("./tokens.css", import.meta.url));
 
 /** The body of the first rule whose selector list contains `selector`. */
 function ruleFor(selector: string): string {

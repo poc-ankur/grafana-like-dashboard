@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { migrate, SCHEMA_VERSION } from "./dashboardsStore";
+import { migrate, SCHEMA_VERSION } from "./migrate";
 import { dashboardSchema } from "../domain/panelSpec";
 
 /**

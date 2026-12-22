@@ -26,8 +26,10 @@ interface OrbitSignalProbeProps {
 
 export function OrbitSignalProbe({ spec, ctx, onSignal, onSettle }: OrbitSignalProbeProps) {
   const forcedFault = useUi((s) => s.forcedFault);
-  const request = useMemo(() => buildPanelRequest(spec, ctx), [spec, ctx, forcedFault]);
-  const { result } = useQuery(request, [request], HIGH_PRIORITY);
+  const request = useMemo(() => buildPanelRequest(spec, ctx), [spec, ctx]);
+  // A forced fault changes what the query returns without changing the request,
+  // so it is a dependency of the query itself.
+  const { result } = useQuery(request, [request, forcedFault], HIGH_PRIORITY);
   const thresholds = useMemo(() => effectiveThresholds(spec), [spec]);
   const unit = unitFor(spec);
 

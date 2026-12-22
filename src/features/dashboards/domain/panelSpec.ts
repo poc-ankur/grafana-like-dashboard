@@ -8,7 +8,7 @@
 
 import { z } from "zod";
 import { getField, getStream, STREAMS } from "../../../shared/catalog/streams";
-import { VIZ_IDS, VIZ_LABELS, type VizId } from "../../../shared/charts/registry";
+import { VIZ_IDS, VIZ_LABELS, type VizId } from "../../../shared/charts/vizIds";
 
 /** The vocabulary of visualization kinds lives in `shared/charts/registry.ts`
  *  — every Dashboards view style reads the same charts, so `shared/` owns it,
@@ -39,7 +39,7 @@ export const READABLE_MIN: Record<VizType, { w: number; h: number }> = {
   uptimeStrip: { w: 4, h: 4 },
   funnel: { w: 3, h: 6 },
   treemap: { w: 4, h: 6 },
-  calendar: { w: 4, h: 4 },
+  calendar: { w: 4, h: 5 },
   energyBridge: { w: 4, h: 6 },
   bubbleScatter: { w: 4, h: 6 },
   radar: { w: 4, h: 6 },

@@ -154,3 +154,11 @@ export function layoutTreemap(items: TreemapItem[], x: number, y: number, w: num
   const h1 = h * leftFraction;
   return [...layoutTreemap(left, x, y, w, h1, !horizontal), ...layoutTreemap(right, x, y + h1, w, h - h1, !horizontal)];
 }
+
+/** A scale value as text. Zero reads "0 kWh", not "0.0 kWh": on an axis the
+ *  decimals of a baseline only add noise. */
+export function scaleText(value: number, unit: string | undefined, decimals: number): string {
+  if (value === 0) return unit ? `0 ${unit}` : "0";
+  const n = Math.abs(value) >= 1000 ? Math.round(value).toLocaleString() : value.toFixed(decimals);
+  return unit ? `${n} ${unit}` : n;
+}
