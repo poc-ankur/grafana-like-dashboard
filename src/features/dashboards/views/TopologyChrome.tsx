@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from "react";
 import { getDevice, getFleet, selectDevices } from "../../../shared/catalog/fleet";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import {
   buildTopology,
   layoutTopology,
@@ -20,6 +20,7 @@ import {
 import { LEVEL_COLOR } from "../../../shared/charts/types/helpers";
 import { TopologyKpis } from "./TopologyKpis";
 import { Icon } from "../../../shared/ui/Icon";
+import { arriveAt } from "../../../shared/ui/arrive";
 
 const DEPTH_LABELS = ["Fleet", "Region", "Model", "Firmware"];
 const CARD_ROW = 64;
@@ -227,8 +228,7 @@ export function TopologyChrome() {
     const el = Array.from(document.querySelectorAll<HTMLElement>("[aria-label]")).find((n) =>
       n.getAttribute("aria-label")?.startsWith("Devices by last reading, row"),
     );
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    el?.focus({ preventScroll: true });
+    arriveAt(el);
   };
 
   return (

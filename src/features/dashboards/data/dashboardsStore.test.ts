@@ -21,8 +21,9 @@ vi.mock("idb-keyval", () => ({
   }),
 }));
 
-const { useDashboard, SCHEMA_VERSION } = await import("./dashboardsStore");
-const { dashboardSchema } = await import("../domain/panelSpec");
+const { useDashboard } = await import("./dashboardsStore");
+const { SCHEMA_VERSION } = await import("./migrate");
+const { dashboardSchema, makePanel } = await import("../domain/panelSpec");
 
 function freshDashboard() {
   return useDashboard.getState().dashboard;
@@ -253,6 +254,98 @@ describe("hydrate", () => {
 
     await expect(useDashboard.getState().hydrate()).resolves.toBeUndefined();
     expect(useDashboard.getState().hydrated).toBe(true);
+  });
+});
+
+describe("a saved dashboard that cannot be read is recovered, never silently lost", () => {
+  const goodPanel = (title: string) => makePanel({ title, viz: "stat", stream: "battery", field: "soc_pct" });
+
+  beforeEach(() => {
+    useDashboard.setState({ notice: null });
+  });
+
+  it("keeps the valid panels, backs the original up, and says what happened", async () => {
+    const a = goodPanel("Keep A");
+    const b = goodPanel("Keep B");
+    const damaged = { ...goodPanel("Broken"), viz: "not-a-chart" };
+    const original = { version: SCHEMA_VERSION, dashboard: { id: "default", name: "Mine", panels: [a, damaged, b] } };
+    store["byteprism.dashboard"] = original;
+
+    await useDashboard.getState().hydrate();
+
+    const state = useDashboard.getState();
+    expect(state.dashboard.panels.map((p) => p.title)).toEqual(["Keep A", "Keep B"]);
+    expect(state.dashboard.name).toBe("Mine");
+    expect(state.notice).toEqual({ kind: "salvaged", kept: 2, dropped: 1, backedUp: true });
+    // The untouched original is what the user can download.
+    expect((store["byteprism.dashboard.backup"] as { original: unknown }).original).toEqual(original);
+    // The salvaged board, not the damaged one, is what is saved from now on.
+    const saved = store["byteprism.dashboard"] as { dashboard: { panels: unknown[] } };
+    expect(saved.dashboard.panels).toHaveLength(2);
+  });
+
+  it("starts from the starter board, with a backup and a notice, when nothing is salvageable", async () => {
+    const original = { version: SCHEMA_VERSION, dashboard: { nonsense: true } };
+    store["byteprism.dashboard"] = original;
+
+    await useDashboard.getState().hydrate();
+
+    expect(useDashboard.getState().notice).toEqual({ kind: "reset", dropped: 0, backedUp: true });
+    expect((store["byteprism.dashboard.backup"] as { original: unknown }).original).toEqual(original);
+    expect(dashboardSchema.safeParse(useDashboard.getState().dashboard).success).toBe(true);
+  });
+
+  it("still backs up a dashboard too damaged for a migration to read (null)", async () => {
+    store["byteprism.dashboard"] = { version: 1, dashboard: null };
+
+    await expect(useDashboard.getState().hydrate()).resolves.toBeUndefined();
+
+    expect(useDashboard.getState().notice?.kind).toBe("reset");
+    expect(store["byteprism.dashboard.backup"]).toBeDefined();
+  });
+
+  it("does not overwrite the stored copy when the backup could not be written", async () => {
+    const original = { version: SCHEMA_VERSION, dashboard: { nonsense: true } };
+    store["byteprism.dashboard"] = original;
+    const idb = await import("idb-keyval");
+    vi.mocked(idb.set).mockRejectedValueOnce(new Error("quota"));
+
+    await useDashboard.getState().hydrate();
+
+    expect(useDashboard.getState().notice).toEqual({ kind: "reset", dropped: 0, backedUp: false });
+    expect(store["byteprism.dashboard"]).toEqual(original);
+  });
+
+  it("shows no notice for a healthy saved dashboard", async () => {
+    store["byteprism.dashboard"] = { version: SCHEMA_VERSION, dashboard: useDashboard.getState().dashboard };
+    await useDashboard.getState().hydrate();
+    expect(useDashboard.getState().notice).toBeNull();
+  });
+
+  it("readBackup returns the original as downloadable text, or null when there is none", async () => {
+    const { readBackup } = await import("./persistence");
+    expect(await readBackup()).toBeNull();
+
+    store["byteprism.dashboard"] = { version: SCHEMA_VERSION, dashboard: { nonsense: true } };
+    await useDashboard.getState().hydrate();
+
+    expect(JSON.parse((await readBackup())!).original.dashboard).toEqual({ nonsense: true });
+  });
+
+  it("tells the user when an edit is rejected, instead of ignoring it, and clears that on the next good edit", () => {
+    const target = useDashboard.getState().dashboard.panels[0]!;
+
+    useDashboard.getState().updatePanel(target.id, { title: "" });
+    expect(useDashboard.getState().notice).toEqual({ kind: "edit-rejected" });
+
+    useDashboard.getState().updatePanel(target.id, { title: "Renamed" });
+    expect(useDashboard.getState().notice).toBeNull();
+  });
+
+  it("dismissNotice clears it", async () => {
+    useDashboard.setState({ notice: { kind: "edit-rejected" } });
+    useDashboard.getState().dismissNotice();
+    expect(useDashboard.getState().notice).toBeNull();
   });
 });
 

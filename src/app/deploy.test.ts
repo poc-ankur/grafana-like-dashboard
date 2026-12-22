@@ -36,3 +36,23 @@ describe('Vercel single-page-app routing', () => {
     expect(readFileSync(root('vite.config.ts'), 'utf8')).toMatch(/base:\s*['"]\/['"]/)
   })
 })
+
+// A red gate nobody sees is no gate: nothing ran `verify` before, so failures
+// (including a broken login layout) reached a demo unnoticed.
+describe('CI', () => {
+  const ci = readFileSync(root('.github/workflows/ci.yml'), 'utf8').replace(/\r\n/g, '\n')
+
+  it('runs the full gate on every pull request and push to master', () => {
+    expect(ci).toMatch(/on:\s*\n\s*pull_request:/)
+    expect(ci).toMatch(/push:\s*\n\s*branches: \[master\]/)
+    expect(ci).toContain('run: npm run verify')
+  })
+
+  it('installs the browser the end-to-end tests need', () => {
+    expect(ci).toContain('npx playwright install')
+  })
+
+  it('uses a Node version the project supports (20.19+ or 22.12+)', () => {
+    expect(ci).toMatch(/node-version: 22/)
+  })
+})

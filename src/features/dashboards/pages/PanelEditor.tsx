@@ -22,6 +22,14 @@ const field =
   "w-full min-h-[40px] rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 text-[13px] text-ink";
 const label = "block text-[12px] font-medium text-muted mb-1";
 
+/** The nearest ancestor that scrolls vertically, or null when the window does. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return null;
+}
+
 export function PanelEditor() {
   const editingId = useDashboard((s) => s.editingPanelId);
   const panels = useDashboard((s) => s.dashboard.panels);
@@ -32,6 +40,9 @@ export function PanelEditor() {
   const originalRef = useRef<PanelSpec | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [dirty, setDirty] = useState(false);
+  // Below md the editor is a bottom sheet; this grows it to nearly full height
+  // for the longer fields. Unused at md and up, where it is a side sheet.
+  const [tall, setTall] = useState(false);
 
   // Snapshot on open so Escape can put it back byte for byte.
   useEffect(() => {
@@ -42,10 +53,34 @@ export function PanelEditor() {
     if (!spec) originalRef.current = null;
   }, [spec]);
 
+  // Focus the first field when the editor opens or moves to another panel. Keyed
+  // by the id alone: it must not re-run (and steal focus) on every keystroke,
+  // which changes `spec` but not which panel is being edited.
+  const specId = spec?.id;
   useEffect(() => {
-    if (!spec) return;
+    if (!specId) return;
     sheetRef.current?.querySelector<HTMLElement>("input,select")?.focus();
-  }, [spec?.id]);
+  }, [specId]);
+
+  // On a small screen the sheet covers the bottom of the window, so bring the
+  // panel being edited into the part still showing above it, just under the
+  // sticky scope bar. (Side-sheet layouts reserve their own room instead.)
+  useEffect(() => {
+    if (!specId || window.matchMedia?.("(min-width: 768px)").matches) return;
+    const frame = document.querySelector<HTMLElement>(`[data-panel-id="${specId}"]`);
+    if (!frame) return;
+    const bar = document.querySelector<HTMLElement>(".sticky")?.offsetHeight ?? 0;
+    const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    // The app scrolls inside its main column, not the window, so scroll whichever
+    // ancestor actually scrolls.
+    const scroller = scrollParent(frame);
+    if (scroller) {
+      const offset = frame.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      scroller.scrollTo({ top: Math.max(scroller.scrollTop + offset - bar - 12, 0), behavior });
+    } else {
+      window.scrollTo({ top: Math.max(frame.getBoundingClientRect().top + window.scrollY - bar - 12, 0), behavior });
+    }
+  }, [specId]);
 
   if (!spec) return null;
 
@@ -80,7 +115,14 @@ export function PanelEditor() {
           apply();
         }
       }}
-      className="fixed top-0 right-0 bottom-0 z-30 flex w-[min(360px,90vw)] flex-col overflow-hidden border-l border-line bg-canvas shadow-[-8px_0_24px_rgba(11,11,11,0.08)]"
+      className={
+        // Below md: a bottom sheet (about half the window, or 92% when grown),
+        // so the panel being edited stays visible above it. From md up: the
+        // 360px side sheet, with the page keeping clear of it.
+        "fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-[var(--radius-panel)] border-t border-line bg-canvas shadow-[0_-8px_24px_rgba(11,11,11,0.12)] " +
+        (tall ? "h-[92svh] " : "h-[50svh] ") +
+        "md:inset-x-auto md:top-0 md:right-0 md:h-auto md:w-[360px] md:rounded-none md:border-t-0 md:border-l md:shadow-[-8px_0_24px_rgba(11,11,11,0.08)]"
+      }
     >
       {/* Header and footer are pinned and only the fields between them scroll: one
           scroll area with a clear edge, and Done/Cancel never scroll out of
@@ -91,9 +133,21 @@ export function PanelEditor() {
           <h2 className="text-[15px] font-semibold text-ink">Edit panel</h2>
           <p className="mt-0.5 text-[12px] text-muted">Changes apply live. Escape restores.</p>
         </div>
-        <button type="button" onClick={cancel} aria-label="Close editor" className="rounded p-1 text-muted hover:text-ink">
-          <Icon name="close" className="text-[14px]" />
-        </button>
+        <div className="flex items-center gap-1">
+          {/* Only on a small screen, where the sheet can be grown for the longer fields. */}
+          <button
+            type="button"
+            onClick={() => setTall((t) => !t)}
+            aria-expanded={tall}
+            aria-label={tall ? "Shrink editor" : "Expand editor"}
+            className="rounded p-1 text-muted hover:text-ink md:hidden"
+          >
+            <Icon name={tall ? "caretDown" : "caretUp"} className="text-[14px]" />
+          </button>
+          <button type="button" onClick={cancel} aria-label="Close editor" className="rounded p-1 text-muted hover:text-ink">
+            <Icon name="close" className="text-[14px]" />
+          </button>
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-4 [scrollbar-width:thin]">

@@ -71,7 +71,12 @@ export function UplotChart({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const plotRef = useRef<uPlot | null>(null);
   const outlierRef = useRef<Outlier[]>(outliers);
-  outlierRef.current = outliers;
+  // Kept current from an effect (writing a ref while rendering is not allowed).
+  // It is declared before the effects that create and draw the chart, so they
+  // always read the latest outliers.
+  useEffect(() => {
+    outlierRef.current = outliers;
+  });
 
   // Create once per theme; data updates go through setData below.
   useEffect(() => {

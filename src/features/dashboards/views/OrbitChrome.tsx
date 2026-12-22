@@ -9,7 +9,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useDashboard } from "../data/dashboardsStore";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { useUi } from "../../../app/uiStore";
 import { SHOW_SHARE } from "../../../app/featureFlags";
 import { useQuery } from "../../../shared/query/useQuery";
@@ -24,6 +24,7 @@ import { getStream } from "../../../shared/catalog/streams";
 import { OrbitSignalProbe } from "./OrbitSignalProbe";
 import { useFleetMean } from "./useFleetMean";
 import { Icon } from "../../../shared/ui/Icon";
+import { arriveAt } from "../../../shared/ui/arrive";
 
 // A heartbeat stream every device carries, independent of which panels a
 // user happens to have in Orbit's grid — the dial stays present even on a
@@ -226,26 +227,21 @@ export function OrbitChrome() {
   const deviceId = useScope((s) => s.deviceId);
   const region = useScope((s) => s.region);
   const range = useScope((s) => s.range);
-  const tick = useScope((s) => s.tick);
+  const now = useScope((s) => s.now);
   const forcedFault = useUi((s) => s.forcedFault);
 
-  const ctx = useMemo<ScopeContext>(
-    () => ({ fleetId, deviceId, region, range, now: Date.now() }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fleetId, deviceId, region, range, tick],
-  );
+  const ctx = useMemo<ScopeContext>(() => ({ fleetId, deviceId, region, range, now }), [fleetId, deviceId, region, range, now]);
 
   const scopeWindow = useMemo(() => {
     const { from, to } = resolveRange(range, ctx.now);
     return { fleetId, deviceId: deviceId ?? undefined, region: region ?? undefined, from, to };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fleetId, deviceId, region, range, ctx.now, forcedFault]);
+  }, [fleetId, deviceId, region, range, ctx.now]);
 
   const heartbeatRequest = useMemo<QueryRequest>(
     () => ({ mode: "snapshot", stream: HEARTBEAT_STREAM, fields: [HEARTBEAT_FIELD], aggregation: "last", seriesLimit: 1, ...scopeWindow }),
     [scopeWindow],
   );
-  const { result: heartbeat } = useQuery(heartbeatRequest, [heartbeatRequest], HIGH_PRIORITY);
+  const { result: heartbeat } = useQuery(heartbeatRequest, [heartbeatRequest, forcedFault], HIGH_PRIORITY);
 
   const avgSoc = useFleetMean("battery", "soc_pct", scopeWindow);
   const avgSoh = useFleetMean("battery", "soh_pct", scopeWindow);
@@ -255,7 +251,7 @@ export function OrbitChrome() {
     () => ({ mode: "snapshot", stream: "vehicle", fields: ["mode"], seriesLimit: 5000, ...scopeWindow }),
     [scopeWindow],
   );
-  const { result: modes } = useQuery(modeRequest, [modeRequest], HIGH_PRIORITY);
+  const { result: modes } = useQuery(modeRequest, [modeRequest, forcedFault], HIGH_PRIORITY);
   // Enum readings arrive as indices into the catalog's value list.
   const chargeIndex = useMemo(() => {
     const field = getStream("vehicle")?.fields.find((f) => f.key === "mode");
@@ -295,15 +291,14 @@ export function OrbitChrome() {
     });
   }, []);
   const scrollToRootCause = useCallback(() => {
-    document.getElementById("orbit-root-cause")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    arriveAt(document.getElementById("orbit-root-cause"));
   }, []);
   /** Panels carry no DOM id, but each section is labelled "<title>, row …". */
   const scrollToPanel = useCallback((title: string) => {
     const el = Array.from(document.querySelectorAll<HTMLElement>("[aria-label]")).find((n) =>
       n.getAttribute("aria-label")?.startsWith(`${title}, row`),
     );
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    el?.focus({ preventScroll: true });
+    arriveAt(el);
   }, []);
 
   const budget = heartbeat.status === "ok" ? reportingBudget(heartbeat.freshness) : null;

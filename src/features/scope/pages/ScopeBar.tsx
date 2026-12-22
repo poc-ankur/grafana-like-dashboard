@@ -13,12 +13,13 @@
  * device scope — the same panels, re-interpreted.
  */
 
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { devicesIn, FLEETS, getDevice } from "../../../shared/catalog/fleet";
 import { RANGES } from "../../../shared/time";
 import { Select } from "../../../shared/ui/Select";
+import { SearchSelect } from "../../../shared/ui/SearchSelect";
 import { Icon } from "../../../shared/ui/Icon";
-import { useScope } from "../data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { useUi } from "../../../app/uiStore";
 import { DeviceContextBar } from "./DeviceContextBar";
 
@@ -31,21 +32,38 @@ const control =
 const FAULT_LABEL = { slow: "slow", empty: "empty", error: "error" } as const;
 
 export function ScopeBar({ actions }: { actions?: ReactNode }) {
-  const { scope, fleetId, deviceId, region, range, live } = useScope();
-  const { setFleet, setDevice, setRegion, setRange, toggleLive } = useScope();
+  // One selector each, never the whole store: it carries `tick`, which the live
+  // ticker bumps every 5s, and a whole-store subscription re-rendered the scope
+  // bar (and its 40 options) on every bump.
+  const scope = useScope((s) => s.scope);
+  const fleetId = useScope((s) => s.fleetId);
+  const deviceId = useScope((s) => s.deviceId);
+  const region = useScope((s) => s.region);
+  const range = useScope((s) => s.range);
+  const live = useScope((s) => s.live);
+  const setFleet = useScope((s) => s.setFleet);
+  const setDevice = useScope((s) => s.setDevice);
+  const setRegion = useScope((s) => s.setRegion);
+  const setRange = useScope((s) => s.setRange);
+  const toggleLive = useScope((s) => s.toggleLive);
   const forcedFault = useUi((s) => s.forcedFault);
   const setForcedFault = useUi((s) => s.setForcedFault);
 
-  // A short, readable slice — the full picker with search arrives in Phase 2.
-  const devices = devicesIn(fleetId).slice(0, 40);
-  const regions = [...new Set(devicesIn(fleetId).map((d) => d.region))];
+  const fleetDevices = devicesIn(fleetId);
+  const regions = useMemo(() => [...new Set(fleetDevices.map((d) => d.region))], [fleetDevices]);
 
-  // The currently-scoped device can come from outside that slice — picked
-  // from a table row, say. The <select> must still show it, or the control
-  // silently lies: it would fall back to "All devices (fleet scope)" while
-  // every panel on the page is actually reading one device.
-  const selectedDevice = deviceId ? getDevice(deviceId) : undefined;
-  const deviceOptions = selectedDevice && !devices.some((d) => d.id === selectedDevice.id) ? [selectedDevice, ...devices] : devices;
+  // Every device in the fleet is searchable (the list used to stop at the first
+  // 40, which left most of them unreachable). The scoped device is always in the
+  // list even if it somehow is not in this fleet's, so the control can never
+  // show "All devices" while every panel is actually reading one.
+  const deviceOptions = useMemo(() => {
+    const options = fleetDevices.map((d) => ({ value: d.id, label: d.health === "live" ? d.id : `${d.id} · ${d.health}` }));
+    const scoped = deviceId ? getDevice(deviceId) : undefined;
+    if (scoped && !fleetDevices.some((d) => d.id === scoped.id)) {
+      options.unshift({ value: scoped.id, label: scoped.health === "live" ? scoped.id : `${scoped.id} · ${scoped.health}` });
+    }
+    return options;
+  }, [fleetDevices, deviceId]);
 
   return (
     // Sticky so scope is always one glance away while a long board scrolls.
@@ -64,30 +82,34 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
         ))}
       </Select>
 
-      <label className="sr-only" htmlFor="device">
-        Device
-      </label>
-      <Select id="device" value={deviceId ?? ""} onChange={(e) => setDevice(e.target.value || null)}>
-        <option value="">All devices (fleet scope)</option>
-        {deviceOptions.map((d) => (
-          <option key={d.id} value={d.id}>
-            {d.id}
-            {d.health !== "live" ? ` · ${d.health}` : ""}
-          </option>
-        ))}
-      </Select>
+      <SearchSelect
+        id="device"
+        label="Device"
+        options={deviceOptions}
+        value={deviceId}
+        onChange={setDevice}
+        clearLabel="All devices (fleet scope)"
+        className="w-[15.5rem]"
+      />
 
-      <label className="sr-only" htmlFor="region">
-        Region
-      </label>
-      <Select id="region" value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
-        <option value="">All regions</option>
-        {regions.map((r) => (
-          <option key={r} value={r}>
-            {r}
-          </option>
-        ))}
-      </Select>
+      {/* A fleet with one region has nothing to narrow by, so the control would
+          only be a dead choice. It still shows when a region filter is active
+          (say, from a link), so that filter can be seen and cleared. */}
+      {(regions.length > 1 || region !== null) && (
+        <>
+          <label className="sr-only" htmlFor="region">
+            Region
+          </label>
+          <Select id="region" value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
+            <option value="">All regions</option>
+            {regions.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </Select>
+        </>
+      )}
 
       <div
         className="flex items-center gap-0.5 rounded-[var(--radius-control)] border border-line-strong bg-surface p-[3px]"

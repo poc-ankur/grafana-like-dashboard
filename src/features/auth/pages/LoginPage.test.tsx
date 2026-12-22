@@ -15,7 +15,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuth } from '../data/authStore'
 import { useUi } from '../../../app/uiStore'
-import { DEMO_EMAIL, HANDOFF_MS, LoginPage, validateSignIn } from './LoginPage'
+import { DEMO_EMAIL, HANDOFF_MS, validateSignIn } from '../domain/signIn'
+import { LoginPage } from './LoginPage'
 
 function renderLogin() {
   return render(

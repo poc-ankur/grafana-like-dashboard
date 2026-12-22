@@ -37,4 +37,28 @@ describe('RadarBody', () => {
     )
     expect(container).toBeEmptyDOMElement()
   })
+
+  // Regression: a polygon with no numbers. Each axis is scaled to its own range,
+  // so the shape alone cannot say what any value actually is.
+  describe('reading the axes', () => {
+    const rows = [makeSnapshotRow({ stale: false, value: 3250, extraValues: [60, 75] })]
+    const props = { rows, stream: 'motor', field: 'rpm', extraFields: ['torque_nm', 'motor_temp_c'] }
+
+    it('lists each axis with its real value and where it sits in its range', () => {
+      render(<RadarBody {...props} />)
+      const legend = screen.getByRole('list', { name: 'Legend' })
+      expect(legend).toHaveTextContent('Motor RPM 3,250 rpm · 50% of range') // 0..6500
+      expect(legend).toHaveTextContent('Torque 60 Nm · 50% of range') // 0..120
+      expect(legend).toHaveTextContent('Motor temperature 75 °C · 50% of range') // 20..130
+    })
+
+    it('explains the dashed outline only when a previous period is drawn', () => {
+      const previousRows = [makeSnapshotRow({ stale: false, value: 3000, extraValues: [55, 70] })]
+      const { rerender } = render(<RadarBody {...props} />)
+      expect(screen.queryByText('dashed = previous period')).not.toBeInTheDocument()
+
+      rerender(<RadarBody {...props} previousRows={previousRows} />)
+      expect(screen.getByText('dashed = previous period')).toBeVisible()
+    })
+  })
 })

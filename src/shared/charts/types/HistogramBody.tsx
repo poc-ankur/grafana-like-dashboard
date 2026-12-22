@@ -5,8 +5,9 @@
 
 import type { ChartProps } from "./shared";
 import { formatValue } from "../../time";
+import { YScale } from "./YScale";
 
-export function HistogramBody({ rows, unit, decimals }: Pick<ChartProps, "rows" | "unit" | "decimals">) {
+export function HistogramBody({ rows, unit, decimals, freshness }: Pick<ChartProps, "rows" | "unit" | "decimals" | "freshness">) {
   const live = rows.filter((r) => !r.stale);
   if (live.length === 0) return null;
 
@@ -22,10 +23,15 @@ export function HistogramBody({ rows, unit, decimals }: Pick<ChartProps, "rows" 
     bins[i] = (bins[i] ?? 0) + 1;
   }
   const peak = Math.max(...bins);
+  // The rows are a capped sample of the fleet; when that is all they are, say so.
+  const fleet = freshness?.totalCount;
+  const sampled = fleet !== undefined && fleet > rows.length;
 
   return (
     <div className="flex h-full flex-col justify-end">
-      <div className="flex h-full min-h-[90px] items-end gap-[2px]">
+      <div className="flex h-full min-h-[90px] gap-1.5">
+      <YScale labels={[{ at: 4, text: String(peak) }, { at: 96, text: "0" }]} />
+      <div className="flex h-full min-h-[90px] flex-1 items-end gap-[2px]">
         {bins.map((count, i) => (
           <div
             key={i}
@@ -35,11 +41,13 @@ export function HistogramBody({ rows, unit, decimals }: Pick<ChartProps, "rows" 
           />
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
+      </div>
+      <div className="mt-1.5 flex justify-between gap-2 text-[12px] text-muted">
         <span>{formatValue(lo, unit, decimals)}</span>
-        <span>{live.length} devices</span>
+        <span className="truncate">{sampled ? `${live.length} live, sample of ${fleet!.toLocaleString()}` : `${live.length} live devices`}</span>
         <span>{formatValue(hi, unit, decimals)}</span>
       </div>
+      <p className="mt-0.5 text-[12px] text-muted">bars: devices per band</p>
     </div>
   );
 }

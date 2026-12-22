@@ -1,0 +1,86 @@
+/**
+ * Tells the user what happened to their saved work.
+ *
+ * A product whose claim is that it never misrepresents its data cannot quietly
+ * swap a damaged dashboard for a fresh one, or quietly ignore an edit it
+ * refused. So the store says what it did (DashboardNotice) and this banner says
+ * it in words, with the way to get the original back. It is an alert because
+ * it is about the user's own work and they will want to read it now.
+ */
+
+import { useState } from "react";
+import { useDashboard, type DashboardNotice as Notice } from "../data/dashboardsStore";
+import { readBackup } from "../data/persistence";
+import { Icon } from "../../../shared/ui/Icon";
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function messageFor(notice: Notice): string {
+  switch (notice.kind) {
+    case "salvaged": {
+      const lead = `Part of your saved dashboard could not be read. We kept ${plural(notice.kept, "panel", "panels")} and set aside ${notice.dropped} that ${notice.dropped === 1 ? "was" : "were"} damaged.`;
+      return notice.backedUp
+        ? `${lead} Your original is saved as a backup.`
+        : `${lead} We could not save a backup, so your stored copy was left as it was.`;
+    }
+    case "reset":
+      return notice.backedUp
+        ? "Your saved dashboard could not be read, so we started a fresh one. Your original is saved as a backup."
+        : "Your saved dashboard could not be read, so we started a fresh one. We could not save a backup, so your stored copy was left as it was.";
+    case "edit-rejected":
+      return "That change was not applied because it would have made the panel invalid. Nothing was changed or saved.";
+  }
+}
+
+export function DashboardNotice() {
+  const notice = useDashboard((s) => s.notice);
+  const dismiss = useDashboard((s) => s.dismissNotice);
+  const [noBackup, setNoBackup] = useState(false);
+
+  if (!notice) return null;
+
+  async function download() {
+    const text = await readBackup();
+    if (!text) return setNoBackup(true);
+    setNoBackup(false);
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "byteprism-dashboard-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const hasBackup = notice.kind !== "edit-rejected" && notice.backedUp;
+
+  return (
+    <div className="px-5 pt-4">
+      <div
+        role="alert"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-control)] border border-line-strong bg-warn/15 px-3.5 py-2.5 text-[13px] text-ink"
+      >
+        <Icon name="error" className="text-[13px] text-warn-ink" />
+        <p className="min-w-0 flex-1">
+          {messageFor(notice)}
+          {noBackup && " No backup was found to download."}
+        </p>
+        {hasBackup && (
+          <button
+            type="button"
+            onClick={download}
+            className="min-h-[32px] rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 text-[13px] font-medium hover:bg-sunken"
+          >
+            Download backup
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={dismiss}
+          className="min-h-[32px] rounded-[var(--radius-control)] px-2.5 text-[13px] text-muted hover:text-ink"
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -33,53 +33,11 @@ import { TimeseriesBody } from "./types/TimeseriesBody";
 import { TreemapBody } from "./types/TreemapBody";
 import { UptimeStripBody } from "./types/UptimeStripBody";
 import type { IconName } from "../ui/Icon";
+import { VIZ_IDS, VIZ_LABELS, type VizId } from "./vizIds";
 import type { ChartComponent } from "./types/shared";
 
-export const VIZ_IDS = [
-  "timeseries",
-  "stat",
-  "bar",
-  "table",
-  "stateTimeline",
-  "gauge",
-  "histogram",
-  "donut",
-  "boxPlot",
-  "heatmap",
-  "rangeBars",
-  "uptimeStrip",
-  "funnel",
-  "treemap",
-  "calendar",
-  "energyBridge",
-  "bubbleScatter",
-  "radar",
-  "geoScatter",
-] as const;
-export type VizId = (typeof VIZ_IDS)[number];
-
-export const VIZ_LABELS: Record<VizId, string> = {
-  timeseries: "Line chart",
-  stat: "Single stat",
-  bar: "Bar chart",
-  table: "Table",
-  stateTimeline: "State timeline",
-  gauge: "Gauge",
-  histogram: "Histogram",
-  donut: "Donut",
-  boxPlot: "Box plot",
-  heatmap: "Heatmap",
-  rangeBars: "Range bars",
-  uptimeStrip: "Uptime strip",
-  funnel: "Health funnel",
-  treemap: "Treemap",
-  calendar: "Calendar",
-  energyBridge: "Energy bridge",
-  bubbleScatter: "Bubble scatter",
-  radar: "Radar",
-  geoScatter: "Geo scatter",
-};
-
+export { VIZ_IDS, VIZ_LABELS };
+export type { VizId };
 /** The icon each type is drawn with in the editor's picker. */
 export const VIZ_ICONS: Record<VizId, IconName> = {
   timeseries: "vizLine",

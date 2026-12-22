@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { useScope } from "./data/scopeStore";
+import { useScope } from "../../shared/scope/scopeStore";
 import { FLEETS, getDevice } from "../../shared/catalog/fleet";
 import { RANGES, type RangeKey } from "../../shared/time";
 
@@ -40,13 +40,20 @@ export function readScopeFromUrl(): Partial<{
 }
 
 export function useUrlSync(): void {
-  const scope = useScope();
+  // Selectors for the four values the URL mirrors; the actions are read from
+  // the store when needed. The whole store would also re-render this on every
+  // live-ticker bump.
+  const fleetId = useScope((s) => s.fleetId);
+  const deviceId = useScope((s) => s.deviceId);
+  const region = useScope((s) => s.region);
+  const range = useScope((s) => s.range);
   const applied = useRef(false);
 
   // Read once on mount, before the first query goes out.
   useEffect(() => {
     if (applied.current) return;
     applied.current = true;
+    const scope = useScope.getState();
     const parsed = readScopeFromUrl();
     const targetFleetId = parsed.fleetId ?? scope.fleetId;
     if (parsed.fleetId) scope.setFleet(parsed.fleetId);
@@ -70,15 +77,15 @@ export function useUrlSync(): void {
   useEffect(() => {
     if (!applied.current) return;
     const params = new URLSearchParams(window.location.search);
-    params.set("fleet", scope.fleetId);
-    params.set("range", scope.range);
-    if (scope.deviceId) params.set("device", scope.deviceId);
+    params.set("fleet", fleetId);
+    params.set("range", range);
+    if (deviceId) params.set("device", deviceId);
     else params.delete("device");
-    if (scope.region) params.set("region", scope.region);
+    if (region) params.set("region", region);
     else params.delete("region");
     const next = `${window.location.pathname}?${params.toString()}`;
     if (next !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, "", next);
     }
-  }, [scope.fleetId, scope.deviceId, scope.region, scope.range]);
+  }, [fleetId, deviceId, region, range]);
 }

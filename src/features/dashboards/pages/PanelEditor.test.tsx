@@ -73,4 +73,95 @@ describe('PanelEditor layout', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Visualization/ }))
     expect(screen.getByRole('radio', { name: 'Gauge' })).toBeChecked()
   })
+
+  // Below md the editor is a bottom sheet, so the panel being edited can stay
+  // visible above it. The classes carry the layout (jsdom has no layout), so the
+  // contract checked here is the mobile-first shape: full width along the bottom,
+  // then a 360px side sheet from md up.
+  describe('small screens', () => {
+    it('is a bottom sheet by default and a 360px side sheet from md up', () => {
+      render(<PanelEditor />)
+      const dialog = screen.getByRole('dialog')
+
+      for (const c of ['inset-x-0', 'bottom-0', 'h-[50svh]', 'rounded-t-[var(--radius-panel)]']) expect(dialog).toHaveClass(c)
+      for (const c of ['md:right-0', 'md:top-0', 'md:w-[360px]', 'md:h-auto', 'md:inset-x-auto']) expect(dialog).toHaveClass(c)
+    })
+
+    it('grows to near full height and back, announcing its state', async () => {
+      render(<PanelEditor />)
+      const dialog = screen.getByRole('dialog')
+      const toggle = screen.getByRole('button', { name: 'Expand editor' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+      await userEvent.click(toggle)
+      expect(dialog).toHaveClass('h-[92svh]')
+      expect(screen.getByRole('button', { name: 'Shrink editor' })).toHaveAttribute('aria-expanded', 'true')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Shrink editor' }))
+      expect(dialog).toHaveClass('h-[50svh]')
+    })
+
+    it('only offers the grow control on small screens', () => {
+      render(<PanelEditor />)
+      expect(screen.getByRole('button', { name: 'Expand editor' })).toHaveClass('md:hidden')
+    })
+
+    function frameAt(top: number) {
+      const frame = document.createElement('div')
+      frame.dataset.panelId = spec.id
+      frame.getBoundingClientRect = () => ({ top }) as DOMRect
+      document.body.append(frame)
+      return frame
+    }
+
+    it('scrolls the panel into the part still showing above the sheet, on a small screen', () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation((q) => ({ matches: false, media: q }) as MediaQueryList)
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+      const frame = frameAt(900)
+
+      render(<PanelEditor />)
+
+      expect(scrollTo).toHaveBeenCalledOnce()
+      expect(scrollTo.mock.calls[0]![0]).toMatchObject({ top: expect.any(Number) })
+      expect((scrollTo.mock.calls[0]![0] as ScrollToOptions).top).toBeGreaterThan(0)
+      frame.remove()
+    })
+
+    // Regression: the app scrolls inside its main column, not the window, so a
+    // window.scrollTo left the panel exactly where it was, under the sheet.
+    it('scrolls the container that actually scrolls, when the page scrolls inside one', () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation((q) => ({ matches: false, media: q }) as MediaQueryList)
+      const windowScroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+      const container = document.createElement('div')
+      container.style.overflowY = 'auto'
+      container.scrollTop = 200
+      container.getBoundingClientRect = () => ({ top: 50 }) as DOMRect
+      const scrollTo = vi.fn()
+      container.scrollTo = scrollTo as unknown as typeof container.scrollTo
+      const frame = document.createElement('div')
+      frame.dataset.panelId = spec.id
+      frame.getBoundingClientRect = () => ({ top: 650 }) as DOMRect
+      container.append(frame)
+      document.body.append(container)
+
+      render(<PanelEditor />)
+
+      // 200 already scrolled + (650 - 50) distance to the panel, less the gap.
+      expect(scrollTo).toHaveBeenCalledOnce()
+      expect((scrollTo.mock.calls[0]![0] as ScrollToOptions).top).toBe(200 + 600 - 12)
+      expect(windowScroll).not.toHaveBeenCalled()
+      container.remove()
+    })
+
+    it('leaves the page alone at md and up, where the side sheet reserves its own room', () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation((q) => ({ matches: q.includes('min-width'), media: q }) as MediaQueryList)
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+      const frame = frameAt(900)
+
+      render(<PanelEditor />)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+      frame.remove()
+    })
+  })
 })

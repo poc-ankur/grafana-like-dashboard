@@ -11,6 +11,7 @@
 
 import type { ChartProps } from "./shared";
 import { getField } from "../../catalog/streams";
+import { formatValue } from "../../time";
 
 const CX = 50;
 const CY = 50;
@@ -47,18 +48,20 @@ export function RadarBody({ rows, previousRows, stream, field, extraFields }: Pi
 
   const ranges = axisKeys.map((key) => {
     const f = getField(stream, key);
-    return { min: f?.min ?? 0, max: f?.max ?? 100, label: f?.label ?? key };
+    return { min: f?.min ?? 0, max: f?.max ?? 100, label: f?.label ?? key, unit: f?.unit };
   });
   const normalise = (values: number[]) => values.map((v, i) => (v - ranges[i]!.min) / (ranges[i]!.max - ranges[i]!.min || 1));
 
   const n = axisKeys.length;
-  const currentPoints = normalise(current).map((f, i) => vertex(f, i, n));
+  const currentFractions = normalise(current);
+  const currentPoints = currentFractions.map((f, i) => vertex(f, i, n));
   const previousPoints = previous ? normalise(previous).map((f, i) => vertex(f, i, n)) : null;
   const spokes = Array.from({ length: n }, (_, i) => vertex(1, i, n));
   const labelPoints = Array.from({ length: n }, (_, i) => vertex(1.18, i, n));
 
   return (
-    <div className="flex h-full items-center justify-center @container">
+    <div className="flex h-full flex-col gap-1.5 @container">
+      <div className="flex min-h-[120px] flex-1 items-center justify-center">
       <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={`${n}-axis radar, ${ranges.map((r) => r.label).join(", ")}`}>
         {[0.33, 0.66, 1].map((f) => (
           <polygon key={f} points={Array.from({ length: n }, (_, i) => vertex(f, i, n).join(",")).join(" ")} fill="none" stroke="var(--color-grid)" strokeWidth="0.5" />
@@ -82,6 +85,17 @@ export function RadarBody({ rows, previousRows, stream, field, extraFields }: Pi
           </text>
         ))}
       </svg>
+      </div>
+      {/* The shape alone cannot say what any value is: every axis is scaled to its
+          own range, so each is listed with its real value and its place in it. */}
+      <ul aria-label="Legend" className="grid shrink-0 grid-cols-1 gap-x-3 gap-y-0 text-[12px] leading-snug text-muted @min-[520px]:grid-cols-2">
+        {ranges.map((r, i) => (
+          <li key={axisKeys[i]}>
+            {r.label} {formatValue(current[i]!, r.unit, 0)} · {Math.round(currentFractions[i]! * 100)}% of range
+          </li>
+        ))}
+        {previousPoints && <li>dashed = previous period</li>}
+      </ul>
     </div>
   );
 }

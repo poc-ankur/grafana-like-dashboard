@@ -72,6 +72,26 @@ describe("PanelGrid — first layout", () => {
   });
 });
 
+// A panel added while the grid is on screen can land below the fold. It is
+// scrolled to and marked once the scroll ends, so it is found at a glance.
+describe("PanelGrid — a newly added panel", () => {
+  it("is marked as the place just arrived at, without stealing focus from the ask bar", async () => {
+    useDashboard.setState({ hydrated: true });
+    render(<PanelGrid view="board" />);
+    const askBar = document.createElement("input");
+    document.body.append(askBar);
+    askBar.focus();
+
+    const added = makePanel({ title: "Brand new panel", viz: "stat", stream: "battery", field: "soc_pct" });
+    act(() => useDashboard.getState().addPanel(added));
+
+    const frame = await screen.findByRole("group", { name: /^Brand new panel, row/ });
+    await waitFor(() => expect(frame).toHaveAttribute("data-arrived"));
+    expect(document.activeElement).toBe(askBar);
+    askBar.remove();
+  });
+});
+
 // The editor sheet floats over the page's right edge, so an edit used to be
 // judged against a chart that might be hidden behind it. The panel being edited
 // is ringed and the others recede, so it is findable at a glance.

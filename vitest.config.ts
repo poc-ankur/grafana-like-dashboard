@@ -22,6 +22,10 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['src/**/*.test.ts', 'api/**/*.test.ts'],
+          // The worker tests run real 1,200-device queries. That is well under
+          // 5s normally but not under v8 coverage instrumentation (the default
+          // limit made `npm run test:coverage` fail while `npm test` passed).
+          testTimeout: 20_000,
         },
       },
       {

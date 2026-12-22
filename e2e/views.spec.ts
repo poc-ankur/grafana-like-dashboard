@@ -8,7 +8,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { signIn } from './fixtures'
+import { DATA_READY, signIn } from './fixtures'
 
 test.describe('dashboard view switcher', () => {
   test('switching view updates the URL and survives a reload', async ({ page }) => {
@@ -54,7 +54,7 @@ test.describe('dashboard view switcher', () => {
     await page.getByRole('button', { name: 'Orbit' }).click()
     // The ring is always present, independent of which panels exist — the
     // seed fleet always has some devices not reporting (ADR 0002 §4).
-    await expect(page.getByRole('img', { name: /percent of devices reporting/ })).toBeVisible()
+    await expect(page.getByRole('img', { name: /percent of devices reporting/ })).toBeVisible(DATA_READY)
     await expect(page.getByText('Root cause')).toBeVisible()
     // Still the same editable grid every other view reads.
     await expect(page.getByRole('button', { name: 'Edit Fleet SOC' })).toBeVisible()

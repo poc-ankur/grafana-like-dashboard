@@ -11,12 +11,7 @@ import { OrbitView } from "./OrbitView";
 import { LedgerView } from "./LedgerView";
 import { TopologyView } from "./TopologyView";
 
-export const DASH_VIEW_LABELS: Record<DashView, string> = {
-  orbit: "Orbit",
-  ledger: "Ledger",
-  topology: "Topology",
-  board: "Board",
-};
+export { DASH_VIEW_LABELS } from "./labels";
 
 export const DASH_VIEW_PAGES: Record<DashView, ComponentType> = {
   orbit: OrbitView,
@@ -26,5 +21,5 @@ export const DASH_VIEW_PAGES: Record<DashView, ComponentType> = {
 };
 
 // ViewSwitcher is imported directly from "./ViewSwitcher", not re-exported
-// here: it reads DASH_VIEW_LABELS from this file, and re-exporting it here
-// too would make the two modules import each other.
+// here, and it reads the labels from "./labels": importing this file would pull
+// every view component into whatever imports it.

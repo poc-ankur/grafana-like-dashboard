@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { QueryOutcome } from "../../../shared/query/useQuery";
 import type { QueryRequest } from "../../../shared/query/types";
 import { useDashboard } from "../data/dashboardsStore";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { makePanel } from "../domain/panelSpec";
 import { LedgerChrome } from "./LedgerChrome";
 

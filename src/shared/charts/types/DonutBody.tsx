@@ -16,7 +16,7 @@ const R = 40;
 const CIRCUMFERENCE = 2 * Math.PI * R;
 const MAX_SLICES = 8;
 
-export function DonutBody({ rows, groupBy }: Pick<ChartProps, "rows" | "groupBy">) {
+export function DonutBody({ rows, groupBy, freshness }: Pick<ChartProps, "rows" | "groupBy" | "freshness">) {
   const byHealth = groupBy !== "region" && groupBy !== "model" && groupBy !== "firmware";
   const grouped = groupRows(rows, groupBy)
     .map((g) => ({ key: g.key, count: g.rows.length }))
@@ -32,6 +32,11 @@ export function DonutBody({ rows, groupBy }: Pick<ChartProps, "rows" | "groupBy"
 
   const total = groups.reduce((sum, g) => sum + g.count, 0);
   if (total === 0) return null;
+
+  // Snapshot queries return a capped sample of the fleet. When the ring is only
+  // that sample, it says so: it used to read "200 devices" for a fleet of 1,200.
+  const fleet = freshness?.totalCount;
+  const sampled = fleet !== undefined && fleet > total;
 
   const { arcs } = groups.reduce<{ offset: number; arcs: Array<{ key: string; count: number; dashArray: string; dashOffset: number; color: string }> }>(
     (acc, g, i) => {
@@ -54,7 +59,7 @@ export function DonutBody({ rows, groupBy }: Pick<ChartProps, "rows" | "groupBy"
           drawing, so it never stretches) — a fixed 160px max left a small ring
           floating in an expanded panel. */}
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-      <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={`${total} devices by ${byHealth ? "health" : groupBy}`}>
+      <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={sampled ? `${total} of ${fleet!.toLocaleString()} devices by ${byHealth ? "health" : groupBy} (a sample)` : `${total} devices by ${byHealth ? "health" : groupBy}`}>
         <circle cx="50" cy="50" r={R} fill="none" stroke="var(--color-grid)" strokeWidth="14" />
         {arcs.map((a) => (
           <circle
@@ -74,7 +79,7 @@ export function DonutBody({ rows, groupBy }: Pick<ChartProps, "rows" | "groupBy"
           {total}
         </text>
         <text x="50" y="61" textAnchor="middle" className="fill-muted" style={{ font: "10px var(--font-sans)" }}>
-          devices
+          {sampled ? "sampled" : "devices"}
         </text>
       </svg>
       </div>
@@ -86,6 +91,7 @@ export function DonutBody({ rows, groupBy }: Pick<ChartProps, "rows" | "groupBy"
           </li>
         ))}
       </ul>
+      {sampled && <p className="w-full shrink-0 text-[12px] text-muted">Sample of {total} of {fleet!.toLocaleString()} devices</p>}
     </div>
   );
 }
