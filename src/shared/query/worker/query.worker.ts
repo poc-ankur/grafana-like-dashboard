@@ -10,6 +10,7 @@
  */
 
 import { getField, getStream, sends } from "../../catalog/streams";
+import { AGGREGATION_LABELS } from "../labels";
 import { selectDevices, type Device } from "../../catalog/fleet";
 import { aggregateSeries, deviceSeries, lastSeenAt, sampleValue } from "./generator";
 import { dataGapStart } from "./reporting";
@@ -61,7 +62,7 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
   const took = () => Math.round((performance.now() - started) * 10) / 10;
 
   if (fault === "error") {
-    return { status: "error", error: { code: "worker-fault", message: "Injected fault (demo control)" }, tookMs: took() };
+    return { status: "error", error: { code: "worker-fault", message: "This error was triggered by a demo control." }, tookMs: took() };
   }
   if (fault === "empty") {
     return { status: "empty", reason: "no-data-in-range", tookMs: took() };
@@ -69,7 +70,7 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
 
   const stream = getStream(request.stream);
   if (!stream) {
-    return { status: "error", error: { code: "bad-request", message: `Unknown stream "${request.stream}"` }, tookMs: took() };
+    return { status: "error", error: { code: "bad-request", message: `This panel uses data that doesn't exist: "${request.stream}"` }, tookMs: took() };
   }
   const fieldKey = request.fields[0];
   const field = fieldKey ? getField(request.stream, fieldKey) : undefined;
@@ -87,7 +88,7 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
     // rather than silently coerced.
     return {
       status: "error",
-      error: { code: "bad-request", message: `"${field.label}" is a text field and has no numeric value to chart.` },
+      error: { code: "bad-request", message: `"${field.label}" is text, not a number, so it can't be charted.` },
       tookMs: took(),
     };
   }
@@ -103,7 +104,7 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
       return { status: "error", error: { code: "bad-request", message: `Unknown field "${extraFieldKeys[i]}" on ${request.stream}` }, tookMs: took() };
     }
     if (extra.kind === "text") {
-      return { status: "error", error: { code: "bad-request", message: `"${extra.label}" is a text field and has no numeric value to chart.` }, tookMs: took() };
+      return { status: "error", error: { code: "bad-request", message: `"${extra.label}" is text, not a number, so it can't be charted.` }, tookMs: took() };
     }
   }
 
@@ -238,7 +239,7 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
       if (!agg || agg.points.length === 0) continue;
       series.push({
         key,
-        label: key === "all" ? (derived ? `of ${members.length} devices` : `${aggregation} across ${members.length}`) : key,
+        label: key === "all" ? (derived ? `of ${members.length} devices` : `${AGGREGATION_LABELS[aggregation]} across ${members.length}`) : key,
         points: agg.points as Point[],
         lastAt: agg.lastAt,
         // A group reads as stale only when every one of its members is —

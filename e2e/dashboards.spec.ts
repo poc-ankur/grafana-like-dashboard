@@ -20,7 +20,7 @@ test.describe('seed dashboards', () => {
     await expect(page.getByLabel('Project', { exact: true })).toHaveValue('zypp-del')
     const failed = panel(page, 'Cohort B · failed')
     await expect(failed).toBeVisible()
-    await expect(failed.getByText('Failed (devices) · sum · cohort B')).toBeVisible()
+    await expect(failed.getByText('Failed (devices) · total · cohort B')).toBeVisible()
     // Reading data means a number on the tile — not an error, and not any of
     // the three empties, all of which would otherwise pass this test.
     await expect(failed.getByText(/^\d+\s*devices$/)).toBeVisible()
@@ -59,5 +59,25 @@ test.describe('seed dashboards', () => {
     await page.getByLabel('Project', { exact: true }).selectOption('zypp-del')
 
     await expect(page.getByText("This project doesn't send this stream").first()).toBeVisible()
+  })
+
+  test('on a narrow stat tile the empty-state message fits, title first', async ({ page }) => {
+    // Fleet Overview on the platform project: every scooter stat tile reads
+    // "doesn't send this stream", in the grid's narrowest (~136px) column. The
+    // explanation used to overflow the tile and, being centred, cut the top
+    // of the title off as well.
+    await signIn(page, '/dashboards?fleet=platform&range=6h&view=board')
+    await expect(panel(page, 'Average charge').getByText("This project doesn't send this stream")).toBeVisible()
+
+    const overflowing = await page.locator('section').evaluateAll((sections) =>
+      sections
+        .filter((s) => s.textContent?.includes("doesn't send this stream"))
+        .filter((s) => {
+          const body = s.querySelector('header + div')
+          return body !== null && body.scrollHeight > body.clientHeight + 1
+        })
+        .map((s) => s.querySelector('h2')?.textContent),
+    )
+    expect(overflowing).toEqual([])
   })
 })

@@ -75,6 +75,6 @@ describe('DeviceContextBar', () => {
     expect(screen.getByRole('navigation', { name: 'Scope path' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Back to fleet' }))
-    expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('All devices (fleet scope)')
+    expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('All devices')
   })
 })

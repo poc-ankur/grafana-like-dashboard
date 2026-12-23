@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDashboard } from "../data/dashboardsStore";
 import { STREAMS, getField, getStream, mqttTopic } from "../../../shared/catalog/streams";
 import { COHORT_LABELS, COHORTS } from "../../../shared/catalog/fleet";
+import { AGGREGATION_LABELS } from "../../../shared/query/labels";
 import type { PanelSpec } from "../domain/panelSpec";
 import { VizPicker } from "./VizPicker";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
@@ -133,7 +134,7 @@ export function PanelEditor() {
       <div className="flex shrink-0 items-start justify-between gap-2 px-5 pt-5 pb-3">
         <div>
           <h2 className="text-[15px] font-semibold text-ink">Edit panel</h2>
-          <p className="mt-0.5 text-[12px] text-muted">Changes apply live. Escape restores.</p>
+          <p className="mt-0.5 text-[12px] text-muted">Changes show straight away. Press Escape to undo them.</p>
         </div>
         <div className="flex items-center gap-1">
           {/* Only on a small screen, where the sheet can be grown for the longer fields. */}
@@ -188,10 +189,9 @@ export function PanelEditor() {
               });
             }}
           >
-            {/* Label first for the fleet operator, the stream name after it
-                for the firmware engineer who knows it by its MQTT topic. */}
+            {/* Label only: the stream name is in the topic under Technical details. */}
             {STREAMS.map((s) => (
-              <option key={s.name} value={s.name}>{s.label} · {s.name}</option>
+              <option key={s.name} value={s.name}>{s.label}</option>
             ))}
           </select>
         </div>
@@ -210,13 +210,17 @@ export function PanelEditor() {
           </select>
         </div>
       </div>
-      <div id="panel-field-about" className="-mt-1 text-[12px] leading-snug text-muted">
-        {fieldSpec?.description && <p>{fieldSpec.description}</p>}
+      {/* The plain sentence is for everyone, so it is what the field picker
+          announces. Source, interval and MQTT topic help only someone who knows
+          Bytebeam's pipeline, so they wait behind a disclosure. */}
+      <div className="-mt-1 text-[12px] leading-snug text-muted">
+        {fieldSpec?.description && <p id="panel-field-about">{fieldSpec.description}</p>}
         {stream && (
-          <p className="mt-0.5">
-            {stream.description}{" "}
-            <span className="font-mono">{stream.derived ? "Computed by the platform." : mqttTopic(stream.name)}</span>
-          </p>
+          <details className="mt-1">
+            <summary className="w-fit cursor-pointer rounded-sm hover:text-ink">Technical details</summary>
+            <p className="mt-1">{stream.description}</p>
+            <p className="mt-0.5 break-all font-mono">{stream.derived ? "Computed by the platform." : mqttTopic(stream.name)}</p>
+          </details>
         )}
       </div>
 
@@ -283,11 +287,11 @@ export function PanelEditor() {
             onChange={(e) => patch({ query: { ...spec.query, aggregation: e.target.value as PanelSpec["query"]["aggregation"] } })}
           >
             {AGGREGATIONS.map((a) => (
-              <option key={a} value={a}>{a}</option>
+              <option key={a} value={a}>{AGGREGATION_LABELS[a]}</option>
             ))}
           </select>
           <p className="mt-1 text-[12px] leading-snug text-muted">
-            {stream?.derived ? "Always a device count for this stream." : "Used in fleet scope; ignored for a single device."}
+            {stream?.derived ? "Always a device count for this stream." : "Used when showing all devices; ignored for a single device."}
           </p>
         </div>
         <div>
@@ -320,7 +324,7 @@ export function PanelEditor() {
             <option key={c} value={c}>{COHORT_LABELS[c]}</option>
           ))}
         </select>
-        <p className="mt-1 text-[12px] leading-snug text-muted">Rollout cohort, a device metadata tag. Pins this panel to one cohort whatever the scope bar says.</p>
+        <p className="mt-1 text-[12px] leading-snug text-muted">The rollout group a device belongs to. Pins this panel to one cohort, whatever is picked at the top.</p>
       </div>
 
       <div>
@@ -331,8 +335,8 @@ export function PanelEditor() {
           value={spec.query.scope}
           onChange={(e) => patch({ query: { ...spec.query, scope: e.target.value as PanelSpec["query"]["scope"] } })}
         >
-          <option value="inherit">Follow the scope bar</option>
-          <option value="fleet">Always fleet</option>
+          <option value="inherit">Follow the filters at the top</option>
+          <option value="fleet">Always all devices</option>
         </select>
       </div>
 
@@ -344,7 +348,7 @@ export function PanelEditor() {
             checked={spec.options.useCatalogThresholds}
             onChange={(e) => patch({ options: { ...spec.options, useCatalogThresholds: e.target.checked } })}
           />
-          Use the stream's defaults
+          Use the default limits
         </label>
 
         <div className="mt-2.5 flex flex-col gap-2">
@@ -360,8 +364,8 @@ export function PanelEditor() {
                   patch({ options: { ...spec.options, thresholds: next } });
                 }}
               >
-                <option value="warn">warn</option>
-                <option value="crit">crit</option>
+                <option value="warn">Warning</option>
+                <option value="crit">Critical</option>
               </select>
               <input
                 aria-label="Threshold value"

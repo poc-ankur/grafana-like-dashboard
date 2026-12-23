@@ -48,7 +48,7 @@ describe('ScopeBar', () => {
 
     await pickDevice('ZYPP-DEL-0001')
     await userEvent.click(screen.getByRole('combobox', { name: 'Device' }))
-    await userEvent.click(screen.getByRole('option', { name: 'All devices (fleet scope)' }))
+    await userEvent.click(screen.getByRole('option', { name: 'All devices' }))
 
     expect(useScope.getState().deviceId).toBeNull()
     expect(useScope.getState().scope).toBe('fleet')
@@ -151,9 +151,9 @@ describe('ScopeBar', () => {
 
     useUi.setState({ forcedFault: 'error' })
     rerender(<ScopeBar />)
-    expect(screen.getByText(/Forced: error/)).toBeInTheDocument()
+    expect(screen.getByText(/Demo mode: error/)).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: /Forced: error/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Demo mode: error/ }))
     expect(useUi.getState().forcedFault).toBeNull()
   })
 })

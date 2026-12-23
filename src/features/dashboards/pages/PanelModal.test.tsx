@@ -85,9 +85,9 @@ describe("PanelModal", () => {
     useScope.setState({ range: "24h", region: "Delhi NCR" });
     render(<PanelModal spec={spec} opener={null} onClose={() => {}} />);
     const details = screen.getByRole("complementary", { name: "Panel details" });
-    expect(within(details).getByText("battery")).toBeInTheDocument();
-    expect(within(details).getByText("cell_temp_max_c")).toBeInTheDocument();
-    expect(within(details).getByText("max")).toBeInTheDocument();
+    expect(within(details).getByText("Battery")).toBeInTheDocument();
+    expect(within(details).getByText("Max cell temperature")).toBeInTheDocument();
+    expect(within(details).getByText("maximum")).toBeInTheDocument();
     // Catalog limits for max cell temperature: warn 55, crit 62.
     expect(within(details).getByText("Warning above")).toBeInTheDocument();
     expect(within(details).getByText("Critical above")).toBeInTheDocument();

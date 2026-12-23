@@ -129,7 +129,7 @@ describe("draftToResult", () => {
   it("refuses a text field rather than inventing a numeric value for it", () => {
     const out = draftToResult({ stream: "logs", field: "message" }, "log message", "local");
     expect(out.kind).toBe("refuse");
-    if (out.kind === "refuse") expect(out.reason).toMatch(/text field/i);
+    if (out.kind === "refuse") expect(out.reason).toMatch(/is text, not a number/i);
   });
 });
 

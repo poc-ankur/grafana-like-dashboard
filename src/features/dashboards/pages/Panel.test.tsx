@@ -33,20 +33,20 @@ describe("Panel header", () => {
   it("names the field by label and unit, with the aggregation and grouping", () => {
     const spec = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c", aggregation: "max", groupBy: "model" });
     render(<Panel spec={spec} />);
-    expect(screen.getByText("Max cell temperature (°C) · max by model")).toBeInTheDocument();
+    expect(screen.getByText("Max cell temperature (°C) · maximum by model")).toBeInTheDocument();
   });
 
   it("keeps the raw stream.field and the field's description in the tooltip", () => {
     const spec = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c", aggregation: "max" });
     render(<Panel spec={spec} />);
-    const subtitle = screen.getByText("Max cell temperature (°C) · max");
-    expect(subtitle).toHaveAttribute("title", expect.stringContaining("battery.cell_temp_max_c — Hottest cell in the pack."));
+    const subtitle = screen.getByText("Max cell temperature (°C) · maximum");
+    expect(subtitle).toHaveAttribute("title", expect.stringContaining("battery.cell_temp_max_c — Temperature of the hottest part of the battery."));
   });
 
   it("says which cohort a pinned panel reads", () => {
     const spec = makePanel({ title: "Cohort B · failed", viz: "stat", stream: "action_status", field: "failed", aggregation: "sum", cohort: "B" });
     render(<Panel spec={spec} />);
-    expect(screen.getByText("Failed (devices) · sum · cohort B")).toBeInTheDocument();
+    expect(screen.getByText("Failed (devices) · total · cohort B")).toBeInTheDocument();
   });
 
   it("names the device instead of the aggregation under device scope", () => {
@@ -62,7 +62,7 @@ describe("Panel header", () => {
     const spec = makePanel({ title: "Offline", viz: "timeseries", stream: "connectivity", field: "devices_offline" });
     spec.query.aggregation = "avg";
     render(<Panel spec={spec} />);
-    expect(screen.getByText("Devices offline (devices) · sum")).toBeInTheDocument();
+    expect(screen.getByText("Devices offline (devices) · total")).toBeInTheDocument();
   });
 });
 

@@ -38,7 +38,7 @@ export type DeviceClass =
 
 export const DEVICE_CLASS_LABELS: Record<DeviceClass, string> = {
   two_wheeler: "Two-wheeler EV",
-  truck_diesel: "Diesel truck (J1939)",
+  truck_diesel: "Diesel truck",
   truck_ev: "Electric truck",
   bess: "Battery storage unit",
   mqtt_broker: "MQTT broker node",
@@ -52,7 +52,7 @@ export const DEVICE_CLASS_LABELS: Record<DeviceClass, string> = {
 export const COHORTS = ["A", "B", "C", "D"] as const;
 export type Cohort = (typeof COHORTS)[number];
 export const COHORT_LABELS: Record<Cohort, string> = {
-  A: "Cohort A · canary",
+  A: "Cohort A · test group",
   B: "Cohort B · phase 1",
   C: "Cohort C · phase 2",
   D: "Cohort D · phase 3",

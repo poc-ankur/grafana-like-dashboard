@@ -44,11 +44,11 @@ export function narrateLocally(stats: PanelStats, title: string, unit?: string, 
   const warn = stats.breaches.filter((b) => b.level === "warn");
   if (crit.length > 0) {
     parts.push(
-      `${crit.length} series crossed the critical line of ${formatValue(crit[0]!.threshold, unit, 0)}, first at ${ago(crit[0]!.firstAt)}.`,
+      `${crit.length} series crossed the critical limit of ${formatValue(crit[0]!.threshold, unit, 0)}, starting ${ago(crit[0]!.firstAt)}.`,
     );
   } else if (warn.length > 0) {
     parts.push(
-      `${warn.length} series crossed the warning line of ${formatValue(warn[0]!.threshold, unit, 0)}, first at ${ago(warn[0]!.firstAt)}.`,
+      `${warn.length} series crossed the warning limit of ${formatValue(warn[0]!.threshold, unit, 0)}, starting ${ago(warn[0]!.firstAt)}.`,
     );
   }
 

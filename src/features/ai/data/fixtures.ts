@@ -44,8 +44,8 @@ export const FIXTURES: Fixture[] = [
           { label: "Max cell temperature (battery)", stream: "battery", field: "cell_temp_max_c" },
           { label: "Motor temperature (motor)", stream: "motor", field: "motor_temp_c" },
           { label: "Controller temperature (motor)", stream: "motor", field: "controller_temp_c" },
-          { label: "Coolant temperature (j1939_engine)", stream: "j1939_engine", field: "coolant_temp_c" },
-          { label: "Max cell temperature (bess)", stream: "bess", field: "cell_temp_max_c" },
+          { label: "Coolant temperature (diesel engine)", stream: "j1939_engine", field: "coolant_temp_c" },
+          { label: "Max cell temperature (battery storage)", stream: "bess", field: "cell_temp_max_c" },
         ],
       },
     },
@@ -57,7 +57,7 @@ export const FIXTURES: Fixture[] = [
   {
     match: ["soc", "model"],
     draft: {
-      title: "SOC by model",
+      title: "Battery charge by model",
       viz: "bar",
       stream: "battery",
       field: "soc_pct",

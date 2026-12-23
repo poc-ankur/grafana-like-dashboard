@@ -21,10 +21,10 @@ interface Phrase {
 
 const PHRASES: Phrase[] = [
   // update_firmware / OTA — success, failure, rollback, progress.
-  { match: [/\b(ota|rollout|update_firmware|firmware update|update)\b/, /\b(rolled? ?back|rollbacks?)\b/], draft: { title: "update_firmware rolled back", viz: "timeseries", stream: "action_status", field: "rolled_back", aggregation: "sum" } },
-  { match: [/\b(ota|rollout|update_firmware|firmware update|update)\b/, /\b(fail(ed|ures?|ing)?)\b/], draft: { title: "update_firmware failures", viz: "timeseries", stream: "action_status", field: "failed", aggregation: "sum" } },
-  { match: [/\b(ota|rollout|update_firmware|firmware update|update)\b/, /\b(success(ful)?|succeeded|completed?|done)\b/], draft: { title: "update_firmware completed", viz: "timeseries", stream: "action_status", field: "completed", aggregation: "sum" } },
-  { match: [/\b(ota|rollout|update_firmware|firmware update)\b/, /\b(progress|state|status)\b/], draft: { title: "update_firmware progress", viz: "timeseries", stream: "action_status", field: "progress_pct", aggregation: "avg" } },
+  { match: [/\b(ota|rollout|update_firmware|firmware update|update)\b/, /\b(rolled? ?back|rollbacks?)\b/], draft: { title: "Firmware updates rolled back", viz: "timeseries", stream: "action_status", field: "rolled_back", aggregation: "sum" } },
+  { match: [/\b(ota|rollout|update_firmware|firmware update|update)\b/, /\b(fail(ed|ures?|ing)?)\b/], draft: { title: "Firmware update failures", viz: "timeseries", stream: "action_status", field: "failed", aggregation: "sum" } },
+  { match: [/\b(ota|rollout|update_firmware|firmware update|update)\b/, /\b(success(ful)?|succeeded|completed?|done)\b/], draft: { title: "Firmware updates completed", viz: "timeseries", stream: "action_status", field: "completed", aggregation: "sum" } },
+  { match: [/\b(ota|rollout|update_firmware|firmware update)\b/, /\b(progress|state|status)\b/], draft: { title: "Firmware update progress", viz: "timeseries", stream: "action_status", field: "progress_pct", aggregation: "avg" } },
   { match: [/\bfirmware (versions?|distribution)\b|\bversions? (in|across) the fleet\b/], draft: { title: "Firmware versions", viz: "donut", stream: "device_shadow", field: "status", aggregation: "last", groupBy: "firmware" } },
 
   // Connectivity — Device Pulse / No Signal.
@@ -38,7 +38,7 @@ const PHRASES: Phrase[] = [
   { match: [/\baction\b/, /\b(dispatch|latency)\b/], draft: { title: "Action dispatch latency", viz: "timeseries", stream: "action_dispatch", field: "latency_ms", aggregation: "avg" } },
 
   // Alerts.
-  { match: [/\blow (soc|battery|charge)\b/], draft: { title: "Low SOC alerts", viz: "timeseries", stream: "alerts", field: "low_soc", aggregation: "sum" } },
+  { match: [/\blow (soc|battery|charge)\b/], draft: { title: "Low battery alerts", viz: "timeseries", stream: "alerts", field: "low_soc", aggregation: "sum" } },
   { match: [/\blow fuel\b|\bfuel theft\b/], draft: { title: "Low fuel alerts", viz: "timeseries", stream: "alerts", field: "low_fuel", aggregation: "sum" } },
   { match: [/\bgeofence\b/], draft: { title: "Geofence breaches", viz: "timeseries", stream: "alerts", field: "geofence_breach", aggregation: "sum" } },
   { match: [/\bover.?temp(erature)?\b|\bthermal (alerts?|excursion)\b/], draft: { title: "Over-temperature alerts", viz: "timeseries", stream: "alerts", field: "over_temperature", aggregation: "sum" } },

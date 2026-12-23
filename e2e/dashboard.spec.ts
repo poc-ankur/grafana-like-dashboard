@@ -38,7 +38,7 @@ test.describe('dashboard', () => {
 
     // Whatever keys this machine has, the test must not have used a real model:
     // it would make the result vary and spend a free quota on every run.
-    await expect(page.getByText(/interpreted by (the local grammar|a recorded response)/)).toBeVisible()
+    await expect(page.getByText(/interpreted by (the built-in phrase matcher|a saved example answer)/)).toBeVisible()
     await expect(page.getByText('interpreted by the model')).toHaveCount(0)
 
     // Persistence is the claim worth proving: the layout is written to

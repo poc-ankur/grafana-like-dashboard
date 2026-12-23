@@ -74,9 +74,9 @@ function PerfReadout() {
 
   return (
     <p className="font-mono text-[12px] text-muted">
-      {panelCount} panels · frame p50 {perf.frameP50}ms · p95{' '}
-      <span className={budget ? 'text-ok-ink' : 'text-warn-ink'}>{perf.frameP95}ms</span> · query p95 {perf.queryP95}ms ·{' '}
-      {perf.longTasks} long tasks
+      {panelCount} panels · typical screen update {perf.frameP50}ms · slowest 5%{' '}
+      <span className={budget ? 'text-ok-ink' : 'text-warn-ink'}>{perf.frameP95}ms</span> · slowest 5% of data loads {perf.queryP95}ms ·{' '}
+      {perf.longTasks} freezes
     </p>
   )
 }
@@ -185,9 +185,8 @@ export function DashboardPage() {
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4 text-[12px] text-muted">
         <p className="max-w-[70ch] leading-relaxed">
-          Telemetry is generated deterministically in a Worker — the same window always returns the same numbers, and
-          nothing is persisted. Devices that stop reporting are excluded from aggregates and labelled, never drawn as
-          live.
+          This is demo data, made in your browser. The same time window always shows the same numbers, and no
+          readings are saved. Devices that stop reporting are labelled and left out of totals, never shown as live.
         </p>
         <PerfReadout />
       </footer>

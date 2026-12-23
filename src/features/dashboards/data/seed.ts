@@ -35,7 +35,7 @@ function fleetOverview(): Dashboard {
       createdBy: "seed",
     }),
     makePanel({
-      title: "Fleet SOC",
+      title: "Average charge",
       viz: "stat",
       stream: "battery",
       field: "soc_pct",
@@ -81,7 +81,7 @@ function fleetOverview(): Dashboard {
       createdBy: "seed",
     }),
     makePanel({
-      title: "SOC distribution",
+      title: "Battery charge distribution",
       viz: "histogram",
       stream: "battery",
       field: "soc_pct",
@@ -172,7 +172,7 @@ function fleetOverview(): Dashboard {
       createdBy: "seed",
     }),
     makePanel({
-      title: "Charging energy per bucket",
+      title: "Charging energy over time",
       viz: "rangeBars",
       stream: "charging",
       field: "energy_kwh",
@@ -245,7 +245,7 @@ function fleetOverview(): Dashboard {
       createdBy: "seed",
     }),
     makePanel({
-      title: "Speed vs regen",
+      title: "Speed vs regenerative braking",
       viz: "bubbleScatter",
       stream: "vehicle",
       field: "speed_kmph",
@@ -345,9 +345,9 @@ function fleetOverview(): Dashboard {
       "Fleet health mix": { x: 8, y: 20, w: 4, h: 6 },
       "Motor temperature by model": { x: 0, y: 26, w: 4, h: 7 },
       "Energy delivered by model": { x: 4, y: 26, w: 4, h: 7 },
-      "Fleet SOC": { x: 8, y: 26, w: 4, h: 7 },
+      "Average charge": { x: 8, y: 26, w: 4, h: 7 },
       "Vehicle mode": { x: 0, y: 33, w: 6, h: 5 },
-      "SOC distribution": { x: 6, y: 33, w: 6, h: 5 },
+      "Battery charge distribution": { x: 6, y: 33, w: 6, h: 5 },
     },
     // Volt Ledger: the hero chart is chrome (it reads the tracked timeseries,
     // so one is placed below as its editable twin); a calm trio, then a wide table.
@@ -355,7 +355,7 @@ function fleetOverview(): Dashboard {
       "Pack temperature by hour": { x: 0, y: 0, w: 6, h: 7 },
       "Controller temperature by model": { x: 6, y: 0, w: 6, h: 7 },
       "Pack temperature · max cell": { x: 0, y: 7, w: 6, h: 8 },
-      "SOC distribution": { x: 6, y: 7, w: 6, h: 8 },
+      "Battery charge distribution": { x: 6, y: 7, w: 6, h: 8 },
       "Devices by last reading": { x: 0, y: 15, w: 12, h: 8 },
     },
     // Paper Topology: the KPI strip and service map are chrome; below them logs
@@ -367,7 +367,7 @@ function fleetOverview(): Dashboard {
     },
     // Prism Board: the whole chart gallery on one page.
     board: {
-      "Fleet SOC": { x: 0, y: 0, w: 2, h: 5 },
+      "Average charge": { x: 0, y: 0, w: 2, h: 5 },
       "Pack voltage": { x: 2, y: 0, w: 2, h: 5 },
       "Peak cell temperature": { x: 4, y: 0, w: 2, h: 5 },
       "Average speed": { x: 6, y: 0, w: 2, h: 5 },
@@ -375,16 +375,16 @@ function fleetOverview(): Dashboard {
       "Controller temperature": { x: 10, y: 0, w: 2, h: 5 },
       "Pack temperature by model": { x: 0, y: 5, w: 8, h: 8 },
       "State of health": { x: 8, y: 5, w: 4, h: 8 },
-      "Charging energy per bucket": { x: 0, y: 13, w: 4, h: 7 },
+      "Charging energy over time": { x: 0, y: 13, w: 4, h: 7 },
       "Fleet health mix": { x: 4, y: 13, w: 4, h: 7 },
       "Motor temperature spread": { x: 8, y: 13, w: 4, h: 7 },
       "Fleet GPS": { x: 0, y: 20, w: 5, h: 8 },
       "Energy delivered by model": { x: 5, y: 20, w: 4, h: 8 },
       "Device health funnel": { x: 9, y: 20, w: 3, h: 8 },
       "Vehicle mode": { x: 0, y: 28, w: 4, h: 7 },
-      "SOC distribution": { x: 4, y: 28, w: 4, h: 7 },
+      "Battery charge distribution": { x: 4, y: 28, w: 4, h: 7 },
       "Motor temperature spread by model": { x: 8, y: 28, w: 4, h: 7 },
-      "Speed vs regen": { x: 0, y: 35, w: 4, h: 7 },
+      "Speed vs regenerative braking": { x: 0, y: 35, w: 4, h: 7 },
       "Fleet signals": { x: 4, y: 35, w: 4, h: 7 },
       "Energy bridge": { x: 8, y: 35, w: 4, h: 7 },
       "Devices by last reading": { x: 0, y: 42, w: 7, h: 8 },
@@ -397,11 +397,11 @@ function fleetOverview(): Dashboard {
   // Fleet and connectivity panels, added with the Bytebeam terminology pass.
   // Board only: the other three views are fixed compositions (ADR 0002).
   panels.push(
-    makePanel({ title: "Devices offline · no heartbeat", viz: "timeseries", stream: "connectivity", field: "devices_offline", aggregation: "sum", createdBy: "seed" }),
+    makePanel({ title: "Devices offline · not checking in", viz: "timeseries", stream: "connectivity", field: "devices_offline", aggregation: "sum", createdBy: "seed" }),
     makePanel({ title: "Firmware versions", viz: "donut", stream: "device_shadow", field: "status", aggregation: "last", groupBy: "firmware", createdBy: "seed" }),
     makePanel({ title: "Open over-temperature alerts", viz: "stat", stream: "alerts", field: "over_temperature", aggregation: "sum", createdBy: "seed" }),
   );
-  VIEW_LAYOUTS.board["Devices offline · no heartbeat"] = { x: 0, y: 56, w: 6, h: 7 };
+  VIEW_LAYOUTS.board["Devices offline · not checking in"] = { x: 0, y: 56, w: 6, h: 7 };
   VIEW_LAYOUTS.board["Firmware versions"] = { x: 6, y: 56, w: 3, h: 7 };
   VIEW_LAYOUTS.board["Open over-temperature alerts"] = { x: 9, y: 56, w: 3, h: 7 };
 
@@ -425,13 +425,13 @@ function batteryHealth(): Dashboard {
     id: "battery-health",
     name: "Battery Health",
     projectId: "zypp-del",
-    description: "BMS signals and battery alerts. Six B1 packs are running hot right now.",
+    description: "Battery readings and alerts. Six B1 battery packs are running hot right now.",
     panels: [
       seed({ title: "Max cell temperature by model", viz: "timeseries", stream: "battery", field: "cell_temp_max_c", aggregation: "max", groupBy: "model", at: { x: 0, y: 0, w: 8, h: 10 } }),
       seed({ title: "Over-temperature alerts", viz: "stat", stream: "alerts", field: "over_temperature", aggregation: "sum", at: { x: 8, y: 0, w: 4, h: 5 } }),
-      seed({ title: "Low SOC alerts", viz: "stat", stream: "alerts", field: "low_soc", aggregation: "sum", at: { x: 8, y: 5, w: 4, h: 5 } }),
+      seed({ title: "Low battery alerts", viz: "stat", stream: "alerts", field: "low_soc", aggregation: "sum", at: { x: 8, y: 5, w: 4, h: 5 } }),
       seed({ title: "Max cell temperature by device", viz: "table", stream: "battery", field: "cell_temp_max_c", aggregation: "last", at: { x: 0, y: 10, w: 6, h: 8 } }),
-      seed({ title: "Cell imbalance (p95)", viz: "timeseries", stream: "battery", field: "cell_imbalance_mv", aggregation: "p95", at: { x: 6, y: 10, w: 6, h: 8 } }),
+      seed({ title: "Cell imbalance (95th percentile)", viz: "timeseries", stream: "battery", field: "cell_imbalance_mv", aggregation: "p95", at: { x: 6, y: 10, w: 6, h: 8 } }),
       seed({ title: "State of health distribution", viz: "histogram", stream: "battery", field: "soh_pct", aggregation: "last", at: { x: 0, y: 18, w: 4, h: 7 } }),
       seed({ title: "Min cell voltage", viz: "timeseries", stream: "battery", field: "cell_voltage_min_v", aggregation: "min", groupBy: "model", at: { x: 4, y: 18, w: 4, h: 7 } }),
       seed({ title: "Fleet state of charge", viz: "gauge", stream: "battery", field: "soc_pct", aggregation: "avg", at: { x: 8, y: 18, w: 4, h: 7 } }),
@@ -455,7 +455,7 @@ function truckOperations(): Dashboard {
       seed({ title: "Truck positions", viz: "geoScatter", stream: "gps", field: "lat", extraFields: ["lon"], aggregation: "last", at: { x: 6, y: 5, w: 6, h: 8 } }),
       seed({ title: "Coolant temperature (diesel)", viz: "timeseries", stream: "j1939_engine", field: "coolant_temp_c", aggregation: "max", at: { x: 0, y: 13, w: 4, h: 7 } }),
       seed({ title: "Fuel level (diesel)", viz: "histogram", stream: "j1939_engine", field: "fuel_level_pct", aggregation: "last", at: { x: 4, y: 13, w: 4, h: 7 } }),
-      seed({ title: "Traction pack SOC (electric)", viz: "histogram", stream: "ev_powertrain", field: "pack_soc_pct", aggregation: "last", at: { x: 8, y: 13, w: 4, h: 7 } }),
+      seed({ title: "Truck battery charge (electric)", viz: "histogram", stream: "ev_powertrain", field: "pack_soc_pct", aggregation: "last", at: { x: 8, y: 13, w: 4, h: 7 } }),
       seed({ title: "Lowest tyre pressure", viz: "table", stream: "tpms", field: "tyre_pressure_min_kpa", aggregation: "last", at: { x: 0, y: 20, w: 6, h: 8 } }),
       seed({ title: "Reefer cargo temperature", viz: "timeseries", stream: "reefer", field: "cargo_temp_c", aggregation: "max", at: { x: 6, y: 20, w: 6, h: 8 } }),
       seed({ title: "Payload by model", viz: "bar", stream: "payload", field: "payload_kg", aggregation: "avg", groupBy: "model", at: { x: 0, y: 28, w: 4, h: 7 } }),
@@ -470,18 +470,18 @@ function otaRollout(): Dashboard {
     id: "ota-rollout",
     name: "OTA Rollout",
     projectId: "zypp-del",
-    description: "update_firmware to 2.6.0, phased by cohort. Cohort B is failing and rolling back.",
+    description: "Firmware update to 2.6.0, rolled out cohort by cohort. Cohort B is failing and rolling back.",
     panels: [
       seed({ title: "Completed by cohort", viz: "timeseries", stream: "action_status", field: "completed", aggregation: "sum", groupBy: "cohort", at: { x: 0, y: 0, w: 6, h: 8 } }),
       seed({ title: "Failed by cohort", viz: "timeseries", stream: "action_status", field: "failed", aggregation: "sum", groupBy: "cohort", at: { x: 6, y: 0, w: 6, h: 8 } }),
       seed({ title: "Cohort B · failed", viz: "stat", stream: "action_status", field: "failed", aggregation: "sum", cohort: "B", at: { x: 0, y: 8, w: 3, h: 6 } }),
       seed({ title: "Cohort B · rolled back", viz: "stat", stream: "action_status", field: "rolled_back", aggregation: "sum", cohort: "B", at: { x: 3, y: 8, w: 3, h: 6 } }),
       seed({ title: "Progress by cohort", viz: "timeseries", stream: "action_status", field: "progress_pct", aggregation: "avg", groupBy: "cohort", at: { x: 6, y: 14, w: 6, h: 7 } }),
-      seed({ title: "Cohort B · update_firmware state", viz: "stateTimeline", stream: "action_status", field: "state", aggregation: "last", cohort: "B", at: { x: 0, y: 14, w: 6, h: 7 } }),
+      seed({ title: "Cohort B · firmware update state", viz: "stateTimeline", stream: "action_status", field: "state", aggregation: "last", cohort: "B", at: { x: 0, y: 14, w: 6, h: 7 } }),
       seed({ title: "Firmware versions", viz: "donut", stream: "device_shadow", field: "status", aggregation: "last", groupBy: "firmware", at: { x: 9, y: 8, w: 3, h: 6 } }),
       seed({ title: "Motor-controller faults by cohort", viz: "timeseries", stream: "motor", field: "mcu_fault_count", aggregation: "sum", groupBy: "cohort", at: { x: 0, y: 21, w: 7, h: 7 } }),
-      seed({ title: "Canary update duration (p95)", viz: "stat", stream: "action_status", field: "duration_s", aggregation: "p95", cohort: "A", at: { x: 6, y: 8, w: 3, h: 6 } }),
-      seed({ title: "update_firmware progress by device", viz: "table", stream: "action_status", field: "progress_pct", aggregation: "last", at: { x: 7, y: 21, w: 5, h: 7 } }),
+      seed({ title: "Test group update time (95th percentile)", viz: "stat", stream: "action_status", field: "duration_s", aggregation: "p95", cohort: "A", at: { x: 6, y: 8, w: 3, h: 6 } }),
+      seed({ title: "Firmware update progress by device", viz: "table", stream: "action_status", field: "progress_pct", aggregation: "last", at: { x: 7, y: 21, w: 5, h: 7 } }),
     ],
   };
 }
@@ -491,14 +491,14 @@ function platformHealth(): Dashboard {
     id: "platform-health",
     name: "Platform Health & Ingest",
     projectId: "platform",
-    description: "Bytebeam's own ingest, MQTT and action dispatch. Inferred metrics; the regional dip and its backlog flush show here.",
+    description: "Bytebeam's own data intake, MQTT and action delivery. These figures are estimates; a regional outage and the catch-up after it show here.",
     panels: [
       seed({ title: "Total ingest rate", viz: "stat", stream: "platform_ingest", field: "messages_per_sec", aggregation: "sum", at: { x: 0, y: 0, w: 3, h: 5 } }),
       seed({ title: "MQTT connections", viz: "stat", stream: "mqtt_broker", field: "connections", aggregation: "sum", at: { x: 3, y: 0, w: 3, h: 5 } }),
       seed({ title: "Actions in flight", viz: "stat", stream: "action_dispatch", field: "actions_in_flight", aggregation: "sum", at: { x: 6, y: 0, w: 3, h: 5 } }),
       seed({ title: "Action dispatch success", viz: "stat", stream: "action_dispatch", field: "success_pct", aggregation: "min", at: { x: 9, y: 0, w: 3, h: 5 } }),
       seed({ title: "Ingest rate by stream", viz: "timeseries", stream: "platform_ingest", field: "messages_per_sec", aggregation: "sum", groupBy: "device", at: { x: 0, y: 5, w: 8, h: 8 } }),
-      seed({ title: "Device → console latency (p95)", viz: "timeseries", stream: "platform_ingest", field: "e2e_latency_ms", aggregation: "max", at: { x: 8, y: 5, w: 4, h: 8 } }),
+      seed({ title: "Device to console delay (95th percentile)", viz: "timeseries", stream: "platform_ingest", field: "e2e_latency_ms", aggregation: "max", at: { x: 8, y: 5, w: 4, h: 8 } }),
       seed({ title: "MQTT connections per broker", viz: "timeseries", stream: "mqtt_broker", field: "connections", aggregation: "sum", groupBy: "device", at: { x: 0, y: 13, w: 6, h: 8 } }),
       seed({ title: "MQTT disconnects", viz: "timeseries", stream: "mqtt_broker", field: "disconnects_per_min", aggregation: "sum", at: { x: 6, y: 13, w: 6, h: 8 } }),
       seed({ title: "Action dispatch latency", viz: "timeseries", stream: "action_dispatch", field: "latency_ms", aggregation: "avg", at: { x: 0, y: 21, w: 6, h: 7 } }),

@@ -60,7 +60,7 @@ export function CommandPalette() {
       })),
       ...RANGES.map((r) => ({ id: `range-${r.key}`, label: `Time range: ${r.label}`, run: () => setRange(r.key) })),
       ...DASH_VIEWS.map((v) => ({ id: `view-${v}`, label: `Dashboard view: ${DASH_VIEW_LABELS[v]}`, run: () => setDashView(v) })),
-      { id: "fleet-scope", label: "Back to fleet scope", run: () => setDevice(null) },
+      { id: "fleet-scope", label: "Back to all devices", run: () => setDevice(null) },
       { id: "live", label: "Toggle live updates", run: toggleLive },
       { id: "theme", label: "Toggle light and dark theme", run: toggleTheme },
       { id: "sidebar", label: "Collapse or expand the navigation", run: toggleSidebar },
@@ -68,12 +68,12 @@ export function CommandPalette() {
       ...(SHOW_AUTO_FIT
         ? [{ id: "autofit", label: "Auto-fit panels to the page", hint: "no scrolling, stays readable", run: requestAutoFit }]
         : []),
-      { id: "stress", label: "Load the 24-panel stress dashboard", hint: "for measuring", run: loadStress },
-      { id: "seed", label: "Reset this dashboard to its seed", run: resetToSeed },
-      { id: "fault-slow", label: "Force every panel slow", run: () => setForcedFault("slow") },
-      { id: "fault-empty", label: "Force every panel empty", run: () => setForcedFault("empty") },
-      { id: "fault-error", label: "Force every panel to error", run: () => setForcedFault("error") },
-      { id: "fault-none", label: "Clear the forced panel state", run: () => setForcedFault(null) },
+      { id: "stress", label: "Demo: open a 24-panel speed test dashboard", hint: "to check speed", run: loadStress },
+      { id: "seed", label: "Reset this dashboard to how it started", run: resetToSeed },
+      { id: "fault-slow", label: "Demo: make every panel load slowly", run: () => setForcedFault("slow") },
+      { id: "fault-empty", label: "Demo: show every panel with no data", run: () => setForcedFault("empty") },
+      { id: "fault-error", label: "Demo: show every panel as failed", run: () => setForcedFault("error") },
+      { id: "fault-none", label: "Demo: show panels normally again", run: () => setForcedFault(null) },
     ],
     [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView],
   );

@@ -38,6 +38,18 @@ describe("stream catalog", () => {
     }
   });
 
+  // The field description is the one line the panel editor always shows, so it
+  // is written for someone who has never seen a CAN bus. The engineering terms
+  // live in the stream description, under the editor's Technical details.
+  it("writes every field description in plain language, leaving the jargon to the stream", () => {
+    const jargon = /\b(BMS|CAN|MCU|VCU|MOSFET|RSSI|DTCs?|HDOP|GNSS|WGS-84|LFP|SPN|FMI|J1939|DBC|MQTT|RAM|CPU|uplink|shadow|heartbeat|geofence|stator|derates?|ingest|schema|dispatch(ed|es)?|telemetry)\b/;
+    for (const s of STREAMS) {
+      for (const f of s.fields) {
+        expect(f.description, `${s.name}.${f.key}`).not.toMatch(jargon);
+      }
+    }
+  });
+
   it("gives every numeric field a recognised unit (HDOP and the 0/1 online flag are unitless by nature)", () => {
     for (const { s, f } of numeric) {
       const path = `${s.name}.${f.key}`;
@@ -66,7 +78,7 @@ describe("stream catalog", () => {
   it("uses Bytebeam's own names where Bytebeam has one", () => {
     expect(getStream("device_shadow")).toBeDefined();
     expect(getField("device_shadow", "status")?.kind).toBe("enum");
-    expect(getStream("action_status")?.label).toContain("update_firmware");
+    expect(getStream("action_status")?.label).toBe("Firmware update status");
     expect(getField("action_status", "state")?.values).toEqual(["Scheduled", "Running", "Completed", "Failed"]);
     expect(getStream("uplink_system_stats")).toBeDefined();
   });
@@ -77,7 +89,7 @@ describe("stream catalog", () => {
 
   it("reads a field as label and unit together", () => {
     expect(fieldDisplayName(getField("battery", "cell_temp_max_c")!)).toBe("Max cell temperature · °C");
-    expect(fieldDisplayName(getField("gps", "hdop")!)).toBe("HDOP");
+    expect(fieldDisplayName(getField("gps", "hdop")!)).toBe("GPS accuracy");
   });
 });
 

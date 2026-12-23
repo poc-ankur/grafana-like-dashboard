@@ -76,6 +76,40 @@ describe('PanelShell — the three empty reasons read and act differently', () =
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Widen to the next range' })).toBeNull()
   })
+
+  // A narrow tile has room for the title only, so the explanation drops out of
+  // sight there. It must stay one hover away on the title, and still be read
+  // out by a screen reader (visually hidden, not removed).
+  it('keeps the explanation as the title tooltip and in the document for a narrow tile', () => {
+    render(
+      <PanelShell title="x" result={result.empty('never-reported')}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    const heading = screen.getByText("This project doesn't send this stream")
+    expect(heading).toHaveAttribute('title', expect.stringMatching(/^None of the devices in scope has ever reported it/))
+    expect(screen.getByText(/^None of the devices in scope has ever reported it/)).toBeInTheDocument()
+  })
+
+  it('gives the error and the all-silent states the same tooltip', () => {
+    const { unmount } = render(
+      <PanelShell title="x" result={{ status: 'error', error: { code: 'worker-fault', message: 'Worker stopped responding' }, retry: noop }}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(screen.getByText('Query failed')).toHaveAttribute('title', 'Worker stopped responding')
+    unmount()
+
+    render(
+      <PanelShell title="x" result={result.ok({ series: [], rows: [], freshness: makeFreshness({ stale: true, staleCount: 4, totalCount: 4 }) })}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(screen.getByText('All 4 devices in scope have been silent for the whole window')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^Last data .*Nothing is drawn rather than a line they did not send\.$/),
+    )
+  })
 })
 
 describe('PanelShell — the ok state', () => {

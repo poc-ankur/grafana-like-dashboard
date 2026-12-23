@@ -13,7 +13,36 @@
 import type { Dashboard } from "../domain/panelSpec";
 
 /** Bump with every PanelSpec change, and add the step to `migrate`. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
+
+/* v6 is a wording change, not a shape change: stock titles and descriptions
+ * were rewritten in plain language. Saved text is replaced only where it still
+ * matches the old stock wording exactly, so anything a user typed is kept. */
+const V6_TITLES = new Map([
+  ["Fleet SOC", "Average charge"],
+  ["SOC distribution", "Battery charge distribution"],
+  ["SOC by model", "Battery charge by model"],
+  ["Low SOC alerts", "Low battery alerts"],
+  ["Cell imbalance (p95)", "Cell imbalance (95th percentile)"],
+  ["Traction pack SOC (electric)", "Truck battery charge (electric)"],
+  ["Canary update duration (p95)", "Test group update time (95th percentile)"],
+  ["Device → console latency (p95)", "Device to console delay (95th percentile)"],
+  ["Speed vs regen", "Speed vs regenerative braking"],
+  ["Charging energy per bucket", "Charging energy over time"],
+  ["Cohort B · update_firmware state", "Cohort B · firmware update state"],
+  ["update_firmware progress by device", "Firmware update progress by device"],
+  ["Devices offline · no heartbeat", "Devices offline · not checking in"],
+  ["update_firmware rolled back", "Firmware updates rolled back"],
+  ["update_firmware failures", "Firmware update failures"],
+  ["update_firmware completed", "Firmware updates completed"],
+  ["update_firmware progress", "Firmware update progress"],
+]);
+
+const V6_DESCRIPTIONS = new Map([
+  ["BMS signals and battery alerts. Six B1 packs are running hot right now.", "Battery readings and alerts. Six B1 battery packs are running hot right now."],
+  ["update_firmware to 2.6.0, phased by cohort. Cohort B is failing and rolling back.", "Firmware update to 2.6.0, rolled out cohort by cohort. Cohort B is failing and rolling back."],
+  ["Bytebeam's own ingest, MQTT and action dispatch. Inferred metrics; the regional dip and its backlog flush show here.", "Bytebeam's own data intake, MQTT and action delivery. These figures are estimates; a regional outage and the catch-up after it show here."],
+]);
 
 /**
  * Migrations run oldest-first. Each step moves one version forward, so a
@@ -86,6 +115,18 @@ export function migrate(from: number, data: unknown): unknown {
     for (const panel of d.panels ?? []) {
       const query = panel.query as Record<string, unknown> | undefined;
       if (query && query.cohort === undefined) query.cohort = null;
+    }
+  }
+
+  if (from < 6) {
+    const d = current as { description?: unknown; panels?: Array<Record<string, unknown>> };
+    if (typeof d.description === "string") d.description = V6_DESCRIPTIONS.get(d.description) ?? d.description;
+    for (const panel of d.panels ?? []) {
+      if (typeof panel.title !== "string") continue;
+      // The ask bar suffixes " · cohort B" to its titles; rename the part before it.
+      const [, base = "", cohort = ""] = /^(.*?)( · cohort [A-D])?$/.exec(panel.title) ?? [];
+      const renamed = V6_TITLES.get(base);
+      if (renamed) panel.title = renamed + cohort;
     }
   }
 

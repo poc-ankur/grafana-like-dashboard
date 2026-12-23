@@ -59,7 +59,7 @@ describe("text fields are refused, never faked as numbers", () => {
     expect(res.status).toBe("error");
     if (res.status === "error") {
       expect(res.error.code).toBe("bad-request");
-      expect(res.error.message).toMatch(/text field/i);
+      expect(res.error.message).toMatch(/is text, not a number/i);
     }
   });
 
@@ -394,7 +394,7 @@ describe("extra fields — bubbleScatter, radar, geoScatter (ADR 0002)", () => {
       null,
     );
     expect(res.status).toBe("error");
-    if (res.status === "error") expect(res.error.message).toMatch(/text field/i);
+    if (res.status === "error") expect(res.error.message).toMatch(/is text, not a number/i);
   });
 });
 

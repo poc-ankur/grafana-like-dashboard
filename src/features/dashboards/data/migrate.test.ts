@@ -177,6 +177,36 @@ describe("v4 → v5", () => {
   });
 });
 
+describe("v5 → v6 (plain-language titles)", () => {
+  const panel = (title: string) => ({ id: "p1", title, query: { stream: "battery", field: "soc_pct" } });
+  const run = (titles: string[], description?: string) =>
+    migrate(5, { id: "d", name: "d", description, panels: titles.map(panel) }) as { description?: string; panels: Array<{ title: string }> };
+
+  it("renames titles that still match the old stock wording, cohort suffix and all", () => {
+    const out = run(["Fleet SOC", "Low SOC alerts", "update_firmware failures · cohort B"]);
+    expect(out.panels.map((p) => p.title)).toEqual(["Average charge", "Low battery alerts", "Firmware update failures · cohort B"]);
+  });
+
+  it("leaves a title the user edited exactly as it was", () => {
+    const out = run(["My Fleet SOC", "Fleet SOC (night shift)", "Pune scooters"]);
+    expect(out.panels.map((p) => p.title)).toEqual(["My Fleet SOC", "Fleet SOC (night shift)", "Pune scooters"]);
+  });
+
+  it("rewords a stock description and keeps any other", () => {
+    expect(run([], "BMS signals and battery alerts. Six B1 packs are running hot right now.").description).toBe(
+      "Battery readings and alerts. Six B1 battery packs are running hot right now.",
+    );
+    expect(run([], "Our own notes").description).toBe("Our own notes");
+  });
+
+  it("renames to exactly what a fresh seed dashboard now says", async () => {
+    const { seedDashboards } = await import("./seed");
+    const titles = seedDashboards().flatMap((d) => d.panels.map((p) => p.title));
+    const stale = titles.filter((t) => /SOC|\(p95\)|update_firmware|no heartbeat|vs regen$|per bucket/.test(t));
+    expect(stale).toEqual([]);
+  });
+});
+
 describe("mergeLegacy", () => {
   it("puts a legacy dashboard in the seed slot with its id, under the seed's name and project", async () => {
     const { mergeLegacy } = await import("./migrate");

@@ -5,7 +5,7 @@
  * grows a second scroll area that competes with the page's.
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makePanelSpec } from '../../../test/factories'
@@ -182,12 +182,12 @@ describe("PanelEditor — metric picker", () => {
   const current = () => useDashboard.getState().dashboard.panels[0]!;
 
   describe("PanelEditor metric picker", () => {
-    it("lists each stream by its label and its Bytebeam stream name", () => {
+    it("lists each stream by its plain label, leaving the stream name to Technical details", () => {
       render(<PanelEditor />);
       const stream = screen.getByRole("combobox", { name: "Stream" });
-      expect(stream).toHaveDisplayValue("Battery (BMS) · battery");
-      expect(screen.getByRole("option", { name: "Device shadow · device_shadow" })).toBeInTheDocument();
-      expect(screen.getByRole("option", { name: "Action status · update_firmware · action_status" })).toBeInTheDocument();
+      expect(stream).toHaveDisplayValue("Battery");
+      expect(screen.getByRole("option", { name: "Device shadow" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Firmware update status" })).toBeInTheDocument();
     });
 
     it("shows each field with its unit", () => {
@@ -196,25 +196,39 @@ describe("PanelEditor — metric picker", () => {
       expect(screen.getByRole("option", { name: "Cell imbalance (mV)" })).toBeInTheDocument();
     });
 
-    it("describes the chosen field and its stream, wired to the field picker", () => {
+    // One plain sentence describes the field; the stream's source, interval and
+    // MQTT topic are for people who know Bytebeam, so they sit behind a
+    // collapsed "Technical details" rather than in every user's way.
+    it("describes the chosen field in one plain sentence, wired to the field picker", () => {
       render(<PanelEditor />);
       const fieldPicker = screen.getByRole("combobox", { name: "Field" });
-      expect(fieldPicker).toHaveAccessibleDescription(/Hottest cell in the pack\. Warning at 55 °C, critical at 62 °C\./);
-      expect(fieldPicker).toHaveAccessibleDescription(/\/tenants\/\{tenant_id\}\/devices\/\{device_id\}\/events\/battery\/jsonarray/);
+      expect(fieldPicker).toHaveAccessibleDescription("Temperature of the hottest part of the battery. Warning at 55 °C, critical at 62 °C.");
+    });
+
+    it("keeps the stream source and MQTT topic under a collapsed Technical details", async () => {
+      render(<PanelEditor />);
+      const details = screen.getByText("Technical details").closest("details");
+      expect(details).not.toBeNull();
+      expect(details).not.toHaveAttribute("open");
+      expect(within(details!).getByText(/Battery management system \(BMS\) signals/)).not.toBeVisible();
+
+      await userEvent.click(screen.getByText("Technical details"));
+      expect(details).toHaveAttribute("open");
+      expect(within(details!).getByText("/tenants/{tenant_id}/devices/{device_id}/events/battery/jsonarray")).toBeVisible();
     });
 
     it("updates the description when the field changes", async () => {
       render(<PanelEditor />);
       await userEvent.selectOptions(screen.getByRole("combobox", { name: "Field" }), "pack_voltage_v");
-      expect(screen.getByRole("combobox", { name: "Field" })).toHaveAccessibleDescription(/Total pack voltage/);
+      expect(screen.getByRole("combobox", { name: "Field" })).toHaveAccessibleDescription(/^Battery voltage\./);
     });
 
     it("says a derived stream is computed by the platform rather than naming a topic", async () => {
       render(<PanelEditor />);
       await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stream" }), "connectivity");
-      const fieldPicker = screen.getByRole("combobox", { name: "Field" });
-      expect(fieldPicker).toHaveDisplayValue("Devices online (devices)");
-      expect(fieldPicker).toHaveAccessibleDescription(/Computed by the platform\./);
+      expect(screen.getByRole("combobox", { name: "Field" })).toHaveDisplayValue("Devices online (devices)");
+      expect(screen.getByText("Computed by the platform.")).toBeInTheDocument();
+      expect(screen.queryByText(/\/tenants\//)).toBeNull();
     });
 
     it("pins a panel to one rollout cohort, and back to all", async () => {
@@ -241,7 +255,7 @@ describe("PanelEditor — metric picker", () => {
       await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stream" }), "connectivity");
       const aggregation = screen.getByRole("combobox", { name: "Aggregation" });
       expect(aggregation).toBeDisabled();
-      expect(aggregation).toHaveDisplayValue("sum");
+      expect(aggregation).toHaveDisplayValue("total");
       expect(current().query.aggregation).toBe("sum");
     });
   });

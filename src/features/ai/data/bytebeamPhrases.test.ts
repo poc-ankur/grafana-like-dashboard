@@ -21,7 +21,7 @@ describe("Bytebeam phrasing", () => {
   it("reads 'OTA rollout success for cohort B' as completed update_firmware, pinned to cohort B", async () => {
     const out = await ask("show OTA rollout success for cohort B");
     expect(out.spec.query).toMatchObject({ stream: "action_status", field: "completed", aggregation: "sum", cohort: "B" });
-    expect(out.spec.title).toBe("update_firmware completed · cohort B");
+    expect(out.spec.title).toBe("Firmware updates completed · cohort B");
   });
 
   it("reads 'devices offline in the last hour' as the Device Pulse offline count over 1h", async () => {

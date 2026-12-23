@@ -124,7 +124,7 @@ export function draftToResult(draft: PanelDraft, prompt: string, source: Provide
         source,
       };
     }
-    return { kind: "refuse", reason: `Nothing in the catalog matches “${prompt}”.`, source };
+    return { kind: "refuse", reason: `No available reading matches “${prompt}”.`, source };
   }
 
   const matchedField = getField(outcome.stream, outcome.fieldKey);
@@ -135,7 +135,7 @@ export function draftToResult(draft: PanelDraft, prompt: string, source: Provide
     // ever come back "Query failed".
     return {
       kind: "refuse",
-      reason: `"${matchedField.label}" is a text field and has no numeric value to chart.`,
+      reason: `"${matchedField.label}" is text, not a number, so it can't be charted.`,
       source,
     };
   }
@@ -241,7 +241,7 @@ export const localProvider: NlPanelProvider = {
     }
 
     const best = rankFields(stripIntent(text), 1, entries)[0];
-    if (!best) return { kind: "refuse", reason: `Nothing in the catalog matches “${prompt}”.`, source: "local" };
+    if (!best) return { kind: "refuse", reason: `No available reading matches “${prompt}”.`, source: "local" };
 
     const viz: VizType = /\btable\b|\blist\b/.test(text)
       ? "table"
@@ -352,5 +352,5 @@ export async function parsePrompt(
     const result = await provider.parse(prompt, context, signal);
     if (result) return result;
   }
-  return { kind: "refuse", reason: "No provider could read that request.", source: "local" };
+  return { kind: "refuse", reason: "Sorry, I couldn't understand that request.", source: "local" };
 }

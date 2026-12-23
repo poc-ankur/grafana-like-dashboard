@@ -19,9 +19,9 @@ import { makePanel, type PanelSpec } from "../../dashboards/domain/panelSpec";
 // Bytebeam's own phrasing: rollouts by cohort, connectivity as Device
 // Pulse sees it, platform ingest, and a battery signal by hardware model.
 const SUGGESTIONS = [
-  "show OTA rollout success for cohort B",
+  "show firmware update success for cohort B",
   "devices offline in the last hour",
-  "update_firmware failures by cohort",
+  "firmware update failures by cohort",
   "max cell temperature by model",
   "ingest rate by stream",
 ];
@@ -116,7 +116,7 @@ export function AskBar({ onAddPanel }: { onAddPanel: (spec: PanelSpec) => void }
           ref={inputRef}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Describe a panel — “update_firmware failures by cohort”"
+          placeholder="Describe a panel — “firmware update failures by cohort”"
           className="min-h-[44px] flex-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted"
         />
         <button
@@ -189,7 +189,7 @@ export function AskBar({ onAddPanel }: { onAddPanel: (spec: PanelSpec) => void }
 
       {result?.kind === "panel" && (
         <p className="text-[12px] text-muted">
-          Added “{result.spec.title}” · interpreted by {result.source === "model" ? "the model" : result.source === "recorded" ? "a recorded response" : "the local grammar"}
+          Added “{result.spec.title}” · interpreted by {result.source === "model" ? "the model" : result.source === "recorded" ? "a saved example answer" : "the built-in phrase matcher"}
         </p>
       )}
     </div>

@@ -13,6 +13,7 @@ import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import type { QueryRequest, QueryResult } from "../../../shared/query/types";
 import { getField, getStream } from "../../../shared/catalog/streams";
+import { AGGREGATION_LABELS } from "../../../shared/query/labels";
 import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
 import { buildPanelRequest } from "../domain/panelQuery";
 import { RANGES } from "../../../shared/time";
@@ -131,7 +132,7 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
   const aggregationShown = getStream(spec.query.stream)?.derived ? "sum" : spec.query.aggregation;
   const subtitle = effectiveDevice
     ? `${fieldName} · ${effectiveDevice}`
-    : `${fieldName} · ${aggregationShown}${spec.query.groupBy ? ` by ${spec.query.groupBy}` : ""}${cohortNote}`;
+    : `${fieldName} · ${AGGREGATION_LABELS[aggregationShown]}${spec.query.groupBy ? ` by ${spec.query.groupBy}` : ""}${cohortNote}`;
   const subtitleDetail = `${spec.query.stream}.${spec.query.field}${fieldSpec?.description ? ` — ${fieldSpec.description}` : ""}`;
 
   return (

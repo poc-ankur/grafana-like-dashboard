@@ -105,7 +105,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
         options={deviceOptions}
         value={deviceId}
         onChange={setDevice}
-        clearLabel="All devices (fleet scope)"
+        clearLabel="All devices"
         className="w-[15.5rem]"
       />
 
@@ -157,9 +157,9 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
           type="button"
           onClick={() => setForcedFault(null)}
           className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full bg-warn/15 px-3 text-[12px] text-warn-ink"
-          title="Demo control: every panel is being forced into one state. Click to clear."
+          title="Demo mode: every panel is showing one test state. Click to turn it off."
         >
-          Forced: {FAULT_LABEL[forcedFault]}
+          Demo mode: {FAULT_LABEL[forcedFault]}
           <Icon name="close" className="text-[10px]" />
           <span className="sr-only">Clear the forced panel state</span>
         </button>
@@ -167,7 +167,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
 
       <span
         className="hidden rounded-full bg-accent-weak px-2.5 py-1 text-[12px] text-ink xl:inline"
-        title="Fleet scope aggregates; device scope shows raw series"
+        title="All devices are combined; a single device shows its own readings"
       >
         {scope} scope
       </span>

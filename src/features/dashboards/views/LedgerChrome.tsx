@@ -21,6 +21,8 @@ import { breachLevel, hasPendingSignals, reportingBudget, reportingLevel, type L
 import { LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
 import { fleetHealthScore, partLevel, scoreLevel, summarizeLedger, thermalHeadroomPct } from "../domain/ledgerChrome";
 import { getStream } from "../../../shared/catalog/streams";
+import { getFleet } from "../../../shared/catalog/fleet";
+import { LEVEL_LABELS } from "../../../shared/query/labels";
 import { useFleetMean } from "./useFleetMean";
 import type { ScopeContext } from "../domain/panelQuery";
 import { OrbitSignalProbe } from "./OrbitSignalProbe";
@@ -151,7 +153,7 @@ function HeroChart({ hero, unit, decimals }: { hero: OrbitSignal; unit?: string;
                 color: b.level === "crit" ? "var(--color-crit-ink)" : "var(--color-warn-ink)",
               }}
             >
-              {b.level} · {formatValue(b.threshold, unit, decimals)} · first {ago(b.firstAt)}
+              {LEVEL_LABELS[b.level]} · {formatValue(b.threshold, unit, decimals)} · first {ago(b.firstAt)}
             </li>
           ))}
         </ul>
@@ -301,7 +303,7 @@ export function LedgerChrome() {
       ))}
 
       <p className="text-[12px] text-muted">
-        Window {range} · {fleetId}
+        Window {range} · {getFleet(fleetId)?.name ?? fleetId}
       </p>
       <h2 className="mt-2 max-w-[24ch] text-[44px] font-medium leading-[1.05] tracking-[-0.02em] text-ink">
         {budget ? summary.headline : "Loading fleet health…"}
