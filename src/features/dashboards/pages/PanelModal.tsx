@@ -74,7 +74,7 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
         <Row label="Stream">{getStream(spec.query.stream)?.label ?? spec.query.stream}</Row>
         <Row label="Field">{[spec.query.field, ...spec.query.extraFields].map((key) => getField(spec.query.stream, key)?.label ?? key).join(", ")}</Row>
         {/* The aggregation actually applied: a platform-computed stream is always summed. */}
-        <Row label="Aggregation">{AGGREGATION_LABELS[getStream(spec.query.stream)?.derived ? "sum" : spec.query.aggregation]}</Row>
+        {spec.viz !== "map" && <Row label="Aggregation">{AGGREGATION_LABELS[getStream(spec.query.stream)?.derived ? "sum" : spec.query.aggregation]}</Row>}
         {spec.query.groupBy && <Row label="Grouped by">{spec.query.groupBy}</Row>}
         {/* A panel pinned to a cohort reads only that cohort, whatever the scope bar says — say so. */}
         <Row label="Cohort">{spec.query.cohort ? COHORT_LABELS[spec.query.cohort] : "all cohorts"}</Row>

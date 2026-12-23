@@ -260,3 +260,58 @@ describe("PanelEditor — metric picker", () => {
     });
   });
 });
+
+describe('PanelEditor for a map', () => {
+  const map = makePanelSpec({ title: 'Positions', viz: 'map', stream: 'gps', field: 'hdop' })
+  beforeEach(() => {
+    const { dashboard } = useDashboard.getState()
+    useDashboard.setState({ dashboard: { ...dashboard, panels: [map] }, editingPanelId: map.id })
+  })
+  const panel = () => useDashboard.getState().dashboard.panels[0]!
+
+  it('colours by health without asking for a field, and offers no aggregation', () => {
+    render(<PanelEditor />)
+    expect(screen.getByRole('combobox', { name: 'Colour markers by' })).toHaveValue('health')
+    expect(screen.queryByRole('combobox', { name: 'Field' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Aggregation' })).not.toBeInTheDocument()
+  })
+
+  it('asks for the reading once colouring by one', async () => {
+    render(<PanelEditor />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Colour markers by' }), 'value')
+    expect(screen.getByRole('combobox', { name: 'Field' })).toBeInTheDocument()
+    expect(panel().options.map?.colorBy).toBe('value')
+  })
+
+  it('saves marker size and clustering', async () => {
+    render(<PanelEditor />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Marker size by' }), 'battery.soc_pct')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Group nearby devices' }))
+    expect(panel().options.map).toMatchObject({ size: { stream: 'battery', field: 'soc_pct' }, cluster: false })
+  })
+})
+
+// Regression: a map offered latitude and longitude as marker colours.
+describe('PanelEditor map colour choices', () => {
+  const show = (field: string, colorBy: 'health' | 'value') => {
+    const map = makePanelSpec({ title: 'Positions', viz: 'map', stream: 'gps', field, map: { colorBy } })
+    const { dashboard } = useDashboard.getState()
+    useDashboard.setState({ dashboard: { ...dashboard, panels: [map] }, editingPanelId: map.id })
+    render(<PanelEditor />)
+  }
+  const query = () => useDashboard.getState().dashboard.panels[0]!.query
+
+  it('never offers a coordinate as the colour', () => {
+    show('hdop', 'value')
+    const field = screen.getByRole('combobox', { name: 'Field' })
+    expect(within(field).queryByRole('option', { name: /Latitude|Longitude/ })).not.toBeInTheDocument()
+  })
+
+  it('moves a saved coordinate off when a reading is chosen', async () => {
+    show('lat', 'value')
+    const colour = screen.getByRole('combobox', { name: 'Colour markers by' })
+    expect(colour).toHaveValue('health')
+    await userEvent.selectOptions(colour, 'value')
+    expect(query().field).toBe('hdop')
+  })
+})

@@ -13,7 +13,7 @@
 import type { Dashboard } from "../domain/panelSpec";
 
 /** Bump with every PanelSpec change, and add the step to `migrate`. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /* v6 is a wording change, not a shape change: stock titles and descriptions
  * were rewritten in plain language. Saved text is replaced only where it still
@@ -127,6 +127,24 @@ export function migrate(from: number, data: unknown): unknown {
       const [, base = "", cohort = ""] = /^(.*?)( · cohort [A-D])?$/.exec(panel.title) ?? [];
       const renamed = V6_TITLES.get(base);
       if (renamed) panel.title = renamed + cohort;
+    }
+  }
+
+  if (from < 7) {
+    // v7 replaces the Geo scatter panel with Map. Its latitude/longitude pair
+    // becomes the map's own position, so the panel's reading moves to GPS
+    // accuracy and its colours stay the health colours it had.
+    const d = current as { panels?: Array<Record<string, unknown>> };
+    for (const panel of d.panels ?? []) {
+      if (panel.viz !== "geoScatter") continue;
+      panel.viz = "map";
+      const query = panel.query as Record<string, unknown> | undefined;
+      if (query) {
+        query.extraFields = [];
+        if (query.stream === "gps" && (query.field === "lat" || query.field === "lon")) query.field = "hdop";
+      }
+      const options = panel.options as Record<string, unknown> | undefined;
+      if (options) options.map = { colorBy: "health", size: null, cluster: true };
     }
   }
 
