@@ -14,6 +14,8 @@
 
 import { getFleet, otaPlanFor, ROLLOUTS, type Device } from "../../catalog/fleet";
 import { getField, getStream, sends, type FieldSpec, type StreamSpec } from "../../catalog/streams";
+import { FREIGHT_FLEET_ID } from "../../catalog/routes";
+import { movementAt } from "./movement";
 import { fbm, hashString, noiseAt } from "./prng";
 import { connectivityAt, dataGapStart, lastSeenAt } from "./reporting";
 import { platformValue } from "./platform";
@@ -50,6 +52,10 @@ const CORRIDORS: Record<string, readonly [readonly [number, number], readonly [n
 };
 
 function gpsAt(device: Device, axis: 0 | 1, t: number): number {
+  if (device.fleetId === FREIGHT_FLEET_ID) {
+    const at = movementAt(device, t);
+    return axis === 0 ? at.lat : at.lon;
+  }
   const seed = seedFor(device, "gps", axis === 0 ? "lat" : "lon");
   const corridor = CORRIDORS[device.region];
   if (corridor) {
@@ -101,6 +107,9 @@ export function makeSampler(device: Device, stream: string, field: FieldSpec, no
   if (stream === "gps" && (field.key === "lat" || field.key === "lon")) {
     const axis = field.key === "lat" ? 0 : 1;
     return (t) => gpsAt(device, axis, t);
+  }
+  if (device.fleetId === FREIGHT_FLEET_ID && stream === "haul_trip" && field.key === "speed_kmph") {
+    return (t) => movementAt(device, t).speedKmph;
   }
   // The shadow mirrors the BMS: one device must never report two SOCs.
   if (stream === "device_shadow" && field.key === "soc_pct") {

@@ -25,7 +25,7 @@ export const VIZ_IDS = [
   "energyBridge",
   "bubbleScatter",
   "radar",
-  "geoScatter",
+  "map",
 ] as const;
 export type VizId = (typeof VIZ_IDS)[number];
 
@@ -48,5 +48,5 @@ export const VIZ_LABELS: Record<VizId, string> = {
   energyBridge: "Energy bridge",
   bubbleScatter: "Bubble scatter",
   radar: "Radar",
-  geoScatter: "Geo scatter",
+  map: "Map",
 };

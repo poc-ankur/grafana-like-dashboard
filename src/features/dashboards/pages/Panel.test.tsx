@@ -9,6 +9,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePanel } from "../domain/panelSpec";
+import { makeTrack } from "../../../test/trackFactory";
 import { useScope } from "../../../shared/scope/scopeStore";
 import { Panel } from "./Panel";
 import type { QueryRequest } from "../../../shared/query/types";
@@ -98,5 +99,34 @@ describe("Panel — no devices", () => {
     const spec = makePanel({ title: "Temp", viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
     render(<Panel spec={spec} />);
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
+  });
+});
+
+describe("Map panel", () => {
+  const spec = makePanel({ title: "Positions", viz: "map", stream: "gps", field: "hdop" });
+
+  it("names what colours it, and offers no Explain", () => {
+    query.result = { status: "ok", series: [], rows: [], freshness: { lastAt: Date.now(), expectedEverySec: 30, stale: false, staleCount: 0, totalCount: 0 }, tookMs: 1 };
+    render(<Panel spec={spec} />);
+    expect(screen.getByText("Device health")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Explain" })).not.toBeInTheDocument();
+    expect(firstRequest().mode).toBe("track");
+  });
+
+  it("words the never-reported empty for GPS", () => {
+    query.result = { status: "empty", reason: "never-reported" };
+    render(<Panel spec={spec} />);
+    expect(screen.getByText("No GPS from this project")).toBeInTheDocument();
+  });
+});
+
+// Regression: a track result carries no series or rows, so the shell read it as
+// "every device silent" and the map never appeared.
+describe("Map panel with a track", () => {
+  it("draws the map, silent devices included", () => {
+    const track = makeTrack({ devices: [{ id: "A", value: 1, reporting: false }] });
+    query.result = { status: "ok", series: [], rows: [], track, freshness: { lastAt: Date.now(), expectedEverySec: 30, stale: true, staleCount: 1, totalCount: 1 }, tookMs: 1 };
+    render(<Panel spec={makePanel({ title: "Positions", viz: "map", stream: "gps", field: "hdop" })} />);
+    expect(screen.getByRole("group", { name: /1 devices, 1 not reporting/ })).toBeInTheDocument();
   });
 });

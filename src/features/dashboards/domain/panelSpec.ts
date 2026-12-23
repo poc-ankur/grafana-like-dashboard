@@ -43,7 +43,7 @@ export const READABLE_MIN: Record<VizType, { w: number; h: number }> = {
   energyBridge: { w: 4, h: 6 },
   bubbleScatter: { w: 4, h: 6 },
   radar: { w: 4, h: 6 },
-  geoScatter: { w: 4, h: 6 },
+  map: { w: 4, h: 6 },
 };
 
 export function readableMin(viz: VizType): { w: number; h: number } {
@@ -54,6 +54,15 @@ export const thresholdSchema = z.object({
   value: z.number(),
   level: z.enum(["warn", "crit"]),
 });
+
+/** Map panel settings (v7). The query's stream and field are the reading that
+ *  colours the markers; position always comes from GPS. */
+export const mapOptionsSchema = z.object({
+  colorBy: z.enum(["health", "value"]).default("health"),
+  size: z.object({ stream: z.string().min(1), field: z.string().min(1) }).nullable().default(null),
+  cluster: z.boolean().default(true),
+});
+export type MapOptions = z.infer<typeof mapOptionsSchema>;
 
 export const panelLayoutSchema = z.object({
   x: z.number().int().min(0).max(11),
@@ -109,6 +118,7 @@ export const panelSpecSchema = z.object({
     thresholds: z.array(thresholdSchema).default([]),
     /** Inherit the catalog's thresholds when the panel defines none. */
     useCatalogThresholds: z.boolean().default(true),
+    map: mapOptionsSchema.nullish(),
   }),
 
   layouts: panelLayoutsSchema,
@@ -157,6 +167,18 @@ export function unitFor(spec: PanelSpec): string | undefined {
   return spec.options.unit ?? getField(spec.query.stream, spec.query.field)?.unit;
 }
 
+/** The map settings in force. A panel that has none (switched to Map in the
+ *  editor) colours by its reading, or by health when that reading is GPS. */
+export function mapOptions(spec: PanelSpec): MapOptions {
+  const options: MapOptions = spec.options.map ?? { colorBy: spec.query.stream === "gps" ? "health" : "value", size: null, cluster: true };
+  // A coordinate is where the marker is, never a reading to colour it by.
+  return isCoordinate(spec.query.stream, spec.query.field) ? { ...options, colorBy: "health" } : options;
+}
+
+export function isCoordinate(stream: string, field: string): boolean {
+  return stream === "gps" && (field === "lat" || field === "lon");
+}
+
 /** A spec with everything defaulted — what the editor and the AI layer build on.
  *  `layout` is one convenience box, not one per view: a brand-new panel starts
  *  out identical in all four views, and `dashboardsStore.addPanel` re-slots
@@ -170,6 +192,7 @@ export function makePanel(partial: {
   aggregation?: PanelSpec["query"]["aggregation"];
   groupBy?: PanelSpec["query"]["groupBy"];
   cohort?: PanelSpec["query"]["cohort"];
+  map?: Partial<MapOptions>;
   layout?: Partial<PanelLayout>;
   createdBy?: PanelSpec["meta"]["createdBy"];
   prompt?: string;
@@ -195,7 +218,7 @@ export function makePanel(partial: {
       cohort: partial.cohort ?? null,
       aggregation,
     },
-    options: { thresholds: [], useCatalogThresholds: true, decimals: wholeNumbers ? 0 : 1 },
+    options: { thresholds: [], useCatalogThresholds: true, decimals: wholeNumbers ? 0 : 1, map: partial.map ?? null },
     layouts: {
       orbit: { ...layout },
       ledger: { ...layout },

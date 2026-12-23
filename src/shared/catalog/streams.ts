@@ -507,8 +507,8 @@ export const STREAMS: readonly StreamSpec[] = [
     cadenceSec: 30,
     deviceClasses: VEHICLES,
     fields: [
-      { key: "lat", label: "Latitude", kind: "numeric", unit: "°", min: 8, max: 30, base: 12.93, description: "Latitude of the vehicle's position." },
-      { key: "lon", label: "Longitude", kind: "numeric", unit: "°", min: 70, max: 82, base: 77.68, description: "Longitude of the vehicle's position." },
+      { key: "lat", label: "Latitude", kind: "numeric", unit: "°", min: 6, max: 38, base: 12.93, description: "Latitude of the vehicle's position." },
+      { key: "lon", label: "Longitude", kind: "numeric", unit: "°", min: 68, max: 98, base: 77.68, description: "Longitude of the vehicle's position." },
       { key: "hdop", label: "GPS accuracy", kind: "numeric", min: 0.6, max: 5, base: 1.2, description: "How accurate the GPS position is. Lower is better; under 2 is good." },
     ],
   },

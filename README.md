@@ -58,7 +58,7 @@ absence.
 
 | Brief | Where it is |
 | --- | --- |
-| 4+ panel types | 19: line, bar, single stat, table, state timeline, gauge, histogram, donut, box plot, heatmap, range bars, uptime strip, health funnel, treemap, calendar, energy bridge, bubble scatter, radar, geo scatter — one registry, `shared/charts/registry.ts` |
+| 4+ panel types | 19: line, bar, single stat, table, state timeline, gauge, histogram, donut, box plot, heatmap, range bars, uptime strip, health funnel, treemap, calendar, energy bridge, bubble scatter, radar, map — one registry, `shared/charts/registry.ts` |
 | Four dashboard layout styles | Orbit, Ledger, Topology, Board — same panels and data, switchable from the sidebar, each with its own computed chrome and its own accent colour (`features/dashboards/views/`); see [docs/ui-revamp-plan.md](docs/ui-revamp-plan.md) |
 | Add / edit / delete / drag / resize, in every style | Panel menu, side-sheet editor, custom grid on dnd-kit; "remove from this view" and delete are distinct, both reversible |
 | Layout survives refresh | IndexedDB, schema-versioned with migrations — one layout per panel per view style |
@@ -352,8 +352,9 @@ contrast        every token pair the chrome draws clears WCAG, both themes
 
 ## Known gaps
 
-- Map panels (Locate / Track Devices) are not built — half a day plus tile
-  hosting, and the brief does not ask for them.
+- The Map panel shows India only, on bundled outlines: no streets or place
+  names, no geofences, no heatmap layer (ADR 0005). Outlines are credited to
+  DataMeet (CC BY 4.0) and rebuilt with `scripts/build-india-outline.mjs`.
 - The serverless function is only live once `ANTHROPIC_API_KEY` is set on the
   host; without it the demo uses the recorded and local providers. Its rate
   limit is per function instance, so for a real cap add a Vercel Firewall rule

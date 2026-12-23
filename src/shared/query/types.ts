@@ -17,7 +17,8 @@ export type Aggregation = "avg" | "min" | "max" | "sum" | "count" | "last" | "p9
  * is far cheaper than shipping a series per device and reducing it on the main
  * thread.
  */
-export type QueryMode = "timeseries" | "snapshot";
+/** "track" is the map's: positions over time (worker/track.ts). */
+export type QueryMode = "timeseries" | "snapshot" | "track";
 
 export interface QueryRequest {
   mode?: QueryMode;
@@ -42,6 +43,32 @@ export interface QueryRequest {
   maxPoints?: number;
   /** Cap on returned series (timeseries) or rows (snapshot). */
   seriesLimit?: number;
+  /** Track mode only: a second reading, drawn as marker size. */
+  size?: { stream: string; field: string };
+}
+
+export interface TrackDevice {
+  id: string;
+  region: string;
+  health: string;
+  /** Last reading at or before the final step. */
+  lastAt: number;
+  /** False when this hardware never sends the colour reading. */
+  sendsValue: boolean;
+}
+
+/** Parallel arrays indexed by `device * times.length + step`, so a thousand
+ *  devices over a hundred steps cross the Worker boundary cheaply. */
+export interface TrackData {
+  times: number[];
+  devices: TrackDevice[];
+  lat: Float32Array;
+  lon: Float32Array;
+  /** NaN where there is nothing to show: not reporting, or never sent. */
+  value: Float32Array;
+  size: Float32Array | null;
+  /** 1 when the device was reporting at that step. */
+  reporting: Uint8Array;
 }
 
 /** One device's latest reading. Tables, histograms and per-device bars read these. */
@@ -49,7 +76,7 @@ export interface SnapshotRow {
   deviceId: string;
   value: number;
   /** One entry per `QueryRequest.fields` past the first, same order — what
-   *  bubbleScatter, radar and geoScatter read for their second (and further)
+   *  bubbleScatter and radar read for their second (and further)
    *  axis. Undefined when the request asked for one field, which is every
    *  type except those three (see ADR 0002). Not part of any persisted
    *  contract — `QueryResult` is regenerated every query, never stored — so
@@ -101,14 +128,14 @@ export interface QueryError {
 
 /** What the Worker sends back. */
 export type QueryResponse =
-  | { status: "ok"; series: Series[]; rows: SnapshotRow[]; freshness: Freshness; tookMs: number }
+  | { status: "ok"; series: Series[]; rows: SnapshotRow[]; track?: TrackData; freshness: Freshness; tookMs: number }
   | { status: "empty"; reason: EmptyReason; tookMs: number }
   | { status: "error"; error: QueryError; tookMs: number };
 
 /** What a panel actually renders against — the response plus the in-flight state. */
 export type QueryResult =
   | { status: "loading" }
-  | { status: "ok"; series: Series[]; rows: SnapshotRow[]; freshness: Freshness; tookMs: number }
+  | { status: "ok"; series: Series[]; rows: SnapshotRow[]; track?: TrackData; freshness: Freshness; tookMs: number }
   | { status: "empty"; reason: EmptyReason }
   | { status: "error"; error: QueryError; retry: () => void };
 

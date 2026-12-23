@@ -72,7 +72,7 @@ describe("VIZ_REGISTRY", () => {
 
   it.each(VIZ_IDS)("%s declares a valid mode and field arity", (id) => {
     const def = VIZ_REGISTRY[id];
-    expect(["timeseries", "snapshot"]).toContain(def.mode);
+    expect(["timeseries", "snapshot", "track"]).toContain(def.mode);
     expect([1, 2, "n"]).toContain(def.fieldArity);
     expect(def.label.length).toBeGreaterThan(0);
   });

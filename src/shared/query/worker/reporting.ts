@@ -73,6 +73,17 @@ export function lastSeenAt(device: Device, now: number): number {
   return night !== null ? Math.min(silent, night) : silent;
 }
 
+/**
+ * When this device last had a row at or before `to`. Usually its last reading
+ * or `to` itself — but a window that ends inside a gap (a commuter scooter
+ * parked overnight) ends at the gap's start: the device sent nothing after
+ * that, so nothing may invent a reading at `to`.
+ */
+export function lastReadingBy(device: Device, to: number, now: number): number {
+  const at = Math.min(lastSeenAt(device, now), to);
+  return dataGapStart(device, at, now) ?? at;
+}
+
 /** When the gap containing t began, or null if the device has data at t. */
 export function dataGapStart(device: Device, t: number, now: number): number | null {
   const last = lastSeenAt(device, now);

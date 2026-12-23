@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makePanel } from "./panelSpec";
+import { makePanel, mapOptions } from "./panelSpec";
 import { buildPanelRequest, type ScopeContext } from "./panelQuery";
 
 const ctx: ScopeContext = { fleetId: "zypp-del", deviceId: null, region: null, range: "6h", now: 1_000_000 };
@@ -73,5 +73,19 @@ describe("buildPanelRequest — snapshot rows", () => {
   it.each(["donut", "histogram", "treemap", "funnel", "boxPlot"] as const)("asks for every device for a %s, which is a distribution", (viz) => {
     const spec = makePanel({ title: "D", viz, stream: "device_shadow", field: "status" });
     expect(buildPanelRequest(spec, ctx).seriesLimit).toBeGreaterThanOrEqual(1200);
+  });
+});
+
+describe("map panels", () => {
+  it("ask for the latest position of every device, with no aggregation", () => {
+    const spec = makePanel({ title: "m", viz: "map", stream: "haul_trip", field: "speed_kmph", map: { colorBy: "value", size: { stream: "haul_trip", field: "idle_min" } } });
+    const request = buildPanelRequest(spec, ctx);
+    expect(request).toMatchObject({ mode: "track", maxPoints: 1, fields: ["speed_kmph"], size: { stream: "haul_trip", field: "idle_min" } });
+    expect(request.aggregation).toBeUndefined();
+  });
+
+  it("colour by health when reading GPS, by value otherwise", () => {
+    expect(mapOptions(makePanel({ title: "m", viz: "map", stream: "gps", field: "hdop" })).colorBy).toBe("health");
+    expect(mapOptions(makePanel({ title: "m", viz: "map", stream: "battery", field: "soc_pct" })).colorBy).toBe("value");
   });
 });

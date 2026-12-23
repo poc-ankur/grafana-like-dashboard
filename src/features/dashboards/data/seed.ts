@@ -113,10 +113,9 @@ function fleetOverview(): Dashboard {
     }),
     makePanel({
       title: "Fleet GPS",
-      viz: "geoScatter",
+      viz: "map",
       stream: "gps",
-      field: "lat",
-      extraFields: ["lon"],
+      field: "hdop",
       aggregation: "last",
       layout: { x: 0, y: 26, w: 4, h: 7 },
       createdBy: "seed",
@@ -452,7 +451,7 @@ function truckOperations(): Dashboard {
       seed({ title: "Active fault codes", viz: "stat", stream: "can_faults", field: "active_dtc_count", aggregation: "sum", at: { x: 6, y: 0, w: 3, h: 5 } }),
       seed({ title: "Low fuel alerts", viz: "stat", stream: "alerts", field: "low_fuel", aggregation: "sum", at: { x: 9, y: 0, w: 3, h: 5 } }),
       seed({ title: "Speed by corridor", viz: "timeseries", stream: "haul_trip", field: "speed_kmph", aggregation: "avg", groupBy: "region", at: { x: 0, y: 5, w: 6, h: 8 } }),
-      seed({ title: "Truck positions", viz: "geoScatter", stream: "gps", field: "lat", extraFields: ["lon"], aggregation: "last", at: { x: 6, y: 5, w: 6, h: 8 } }),
+      seed({ title: "Truck positions", viz: "map", stream: "gps", field: "hdop", aggregation: "last", at: { x: 6, y: 5, w: 6, h: 8 } }),
       seed({ title: "Coolant temperature (diesel)", viz: "timeseries", stream: "j1939_engine", field: "coolant_temp_c", aggregation: "max", at: { x: 0, y: 13, w: 4, h: 7 } }),
       seed({ title: "Fuel level (diesel)", viz: "histogram", stream: "j1939_engine", field: "fuel_level_pct", aggregation: "last", at: { x: 4, y: 13, w: 4, h: 7 } }),
       seed({ title: "Truck battery charge (electric)", viz: "histogram", stream: "ev_powertrain", field: "pack_soc_pct", aggregation: "last", at: { x: 8, y: 13, w: 4, h: 7 } }),
@@ -507,9 +506,24 @@ function platformHealth(): Dashboard {
   };
 }
 
+function nationalFreight(): Dashboard {
+  return {
+    id: "national-freight",
+    name: "National Freight",
+    projectId: "freight-ind",
+    description: "A fictional all-India truck fleet on twelve highway routes.",
+    panels: [
+      seed({ title: "Where the trucks are", viz: "map", stream: "haul_trip", field: "speed_kmph", map: { colorBy: "value" }, at: { x: 0, y: 0, w: 8, h: 14 } }),
+      seed({ title: "Trucks offline", viz: "stat", stream: "connectivity", field: "devices_offline", aggregation: "sum", at: { x: 8, y: 0, w: 4, h: 5 } }),
+      seed({ title: "Speed", viz: "timeseries", stream: "haul_trip", field: "speed_kmph", aggregation: "avg", at: { x: 8, y: 5, w: 4, h: 9 } }),
+      seed({ title: "Fuel level (diesel)", viz: "histogram", stream: "j1939_engine", field: "fuel_level_pct", aggregation: "last", at: { x: 0, y: 14, w: 12, h: 6 } }),
+    ],
+  };
+}
+
 /** Every seed dashboard, in the order the switcher lists them. */
 export function seedDashboards(): Dashboard[] {
-  return [fleetOverview(), batteryHealth(), truckOperations(), otaRollout(), platformHealth()];
+  return [fleetOverview(), batteryHealth(), truckOperations(), nationalFreight(), otaRollout(), platformHealth()];
 }
 
 /** One seed by id — what "reset to seed" restores. */
