@@ -3,8 +3,7 @@
    chrome used by the routed layout and the not-found page. Feature UI is styled
    with Tailwind utilities and the tokens above, never raw colours here. */
 @import 'tailwindcss';
-@import '@fortawesome/fontawesome-free/css/fontawesome.css';
-@import '@fortawesome/fontawesome-free/css/solid.css';
+@import './shared/ui/icons.generated.css';
 @import './shared/design/tokens.css';
 @import './features/dashboards/views/viewPalettes.css';
 
@@ -440,6 +439,51 @@
 
 .panel-enter {
   animation: panel-enter 360ms var(--ease-out) both;
+}
+
+/* Arrival cue (shared/ui/arrive.ts). Set on a target after the app scrolled to it
+   for the user: two ring pulses outward, then the ring fades. The outline is the
+   cue that survives everything (forced colours, a still screenshot); the shadow
+   is the pulse. Matches ARRIVED_MS in arrive.ts. */
+@keyframes arrive-pulse {
+  0% {
+    outline-color: var(--color-accent-mark);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent-mark) 55%, transparent);
+  }
+  22% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-accent-mark) 0%, transparent);
+  }
+  44% {
+    outline-color: var(--color-accent-mark);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent-mark) 45%, transparent);
+  }
+  66% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-accent-mark) 0%, transparent);
+  }
+  82% {
+    outline-color: var(--color-accent-mark);
+  }
+  100% {
+    outline-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+[data-arrived] {
+  /* The target is often a bare wrapper with no radius of its own. */
+  border-radius: var(--radius-panel);
+  outline: 3px solid var(--color-accent-mark);
+  outline-offset: 4px;
+  animation: arrive-pulse 2000ms var(--ease-out) both;
+}
+
+/* Reduced motion: no pulse, and tokens.css would collapse the animation to its
+   last frame (an invisible ring). Keep the ring still and visible instead; the
+   script removes it after the same two seconds. */
+@media (prefers-reduced-motion: reduce) {
+  [data-arrived] {
+    animation: none;
+  }
 }
 
 .panel-enter-ai {

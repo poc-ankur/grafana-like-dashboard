@@ -13,9 +13,8 @@ import { useRef, useState } from "react";
 import { Icon } from "../../../shared/ui/Icon";
 import { parsePrompt, type ClarifyOption, type ParseResult } from "../data/providers";
 import type { Repair } from "../data/repair";
-import { useDashboard } from "../../dashboards/data/dashboardsStore";
-import { useScope } from "../../scope/data/scopeStore";
-import { makePanel } from "../../dashboards/domain/panelSpec";
+import { useScope } from "../../../shared/scope/scopeStore";
+import { makePanel, type PanelSpec } from "../../dashboards/domain/panelSpec";
 
 // Bytebeam's own phrasing: rollouts by cohort, connectivity as Device
 // Pulse sees it, platform ingest, and a battery signal by hardware model.
@@ -27,8 +26,14 @@ const SUGGESTIONS = [
   "ingest rate by stream",
 ];
 
-export function AskBar() {
-  const addPanel = useDashboard((s) => s.addPanel);
+/**
+ * `onAddPanel` is handed in by the page that owns the dashboard, so the AI
+ * feature never reaches into the dashboard's store (features do not import each
+ * other's data). The ask bar produces a PanelSpec and offers it; the page
+ * decides what adding means.
+ */
+export function AskBar({ onAddPanel }: { onAddPanel: (spec: PanelSpec) => void }) {
+  const addPanel = onAddPanel;
   const fleetId = useScope((s) => s.fleetId);
   const range = useScope((s) => s.range);
   const setRange = useScope((s) => s.setRange);

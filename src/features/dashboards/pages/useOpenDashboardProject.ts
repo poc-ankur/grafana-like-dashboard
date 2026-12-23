@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { useDashboard } from "../data/dashboardsStore";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { getFleet } from "../../../shared/catalog/fleet";
 
 /**

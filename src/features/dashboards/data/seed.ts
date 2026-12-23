@@ -284,7 +284,7 @@ function fleetOverview(): Dashboard {
       createdBy: "seed",
     }),
     makePanel({
-      title: "Fault calendar",
+      title: "Overheating by time",
       viz: "calendar",
       stream: "battery",
       field: "cell_temp_max_c",
@@ -389,7 +389,7 @@ function fleetOverview(): Dashboard {
       "Energy bridge": { x: 8, y: 35, w: 4, h: 7 },
       "Devices by last reading": { x: 0, y: 42, w: 7, h: 8 },
       "Motor temperature range": { x: 7, y: 42, w: 5, h: 8 },
-      "Fault calendar": { x: 0, y: 50, w: 5, h: 6 },
+      "Overheating by time": { x: 0, y: 50, w: 5, h: 6 },
       "Controller temperature by model": { x: 5, y: 50, w: 4, h: 6 },
       "Reporting uptime": { x: 9, y: 50, w: 3, h: 6 },
     },

@@ -1,0 +1,49 @@
+# The project's own gate (`npm run verify`: typecheck, lint, tests, end-to-end)
+# on every pull request and every push to master, so a red gate is seen before
+# merge rather than after a demo. Runs on GitHub's free hosted runners.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # The project needs 20.19+ or 22.12+.
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install the browser the end-to-end tests drive
+        run: npx playwright install --with-deps chromium
+
+      - name: Typecheck, lint, unit and component tests, end-to-end
+        run: npm run verify
+
+      - name: Keep the Playwright report when end-to-end fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

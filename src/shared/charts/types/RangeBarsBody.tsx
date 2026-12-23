@@ -13,37 +13,9 @@
 
 import type { ChartProps } from "./shared";
 import { clockHM, formatValue } from "../../time";
-
-export const MAX_BUCKETS = 40;
-
-interface Bucket {
-  t: number;
-  avg: number;
-  min?: number;
-  max?: number;
-}
-
-export function foldBuckets(
-  avg: Array<[number, number]>,
-  min: Array<[number, number]> | undefined,
-  max: Array<[number, number]> | undefined,
-  limit = MAX_BUCKETS,
-): Bucket[] {
-  const hasBand = min !== undefined && max !== undefined && min.length === avg.length && max.length === avg.length;
-  const size = Math.max(Math.ceil(avg.length / limit), 1);
-  const out: Bucket[] = [];
-  for (let i = 0; i < avg.length; i += size) {
-    const idx = Array.from({ length: Math.min(size, avg.length - i) }, (_, k) => i + k);
-    const mean = idx.reduce((s, j) => s + avg[j]![1], 0) / idx.length;
-    out.push({
-      t: avg[i]![0],
-      avg: mean,
-      min: hasBand ? Math.min(...idx.map((j) => min![j]![1])) : undefined,
-      max: hasBand ? Math.max(...idx.map((j) => max![j]![1])) : undefined,
-    });
-  }
-  return out;
-}
+import { foldBuckets } from "./foldBuckets";
+import { scaleText } from "./helpers";
+import { YScale } from "./YScale";
 
 export function RangeBarsBody({
   series,
@@ -59,25 +31,36 @@ export function RangeBarsBody({
   const hasBand = buckets[0]?.min !== undefined;
 
   const allValues = hasBand ? buckets.flatMap((b) => [b.min!, b.max!]) : buckets.map((b) => b.avg);
-  const lo = Math.min(...allValues);
-  const hi = Math.max(...allValues);
+  // A band is read by where its ends sit, so it floats on the data's own range.
+  // Plain bars are read by their LENGTH, so they start at zero: scaled from the
+  // smallest value, 2.7 against 3.1 drew as a bar shrinking to nothing.
+  const lo = hasBand ? Math.min(...allValues) : Math.min(0, ...allValues);
+  const hi = hasBand ? Math.max(...allValues) : Math.max(0, ...allValues);
   const span = hi - lo || 1;
   const yTop = 4;
   const yBottom = 60;
   const toY = (v: number) => yBottom - ((v - lo) / span) * (yBottom - yTop);
+  const baseline = toY(Math.max(lo, Math.min(hi, 0)));
 
   const n = buckets.length;
   const slot = 100 / n;
   const color = avg.stale ? "var(--color-stale)" : "var(--color-series-1)";
 
+  const scale = [
+    { at: (toY(hi) / 64) * 100, text: scaleText(hi, unit, decimals) },
+    { at: (toY(lo) / 64) * 100, text: scaleText(lo, unit, decimals) },
+  ];
+
   return (
     <div className="flex h-full flex-col @container">
+      <div className="flex min-h-[90px] flex-1 gap-1.5">
+      <YScale labels={scale} />
       <svg
         viewBox="0 0 100 64"
         preserveAspectRatio="none"
-        className="h-full min-h-[90px] w-full"
+        className="h-full min-h-[90px] w-full flex-1"
         role="img"
-        aria-label={hasBand ? `Minimum, average and maximum across ${n} buckets` : `Average across ${n} buckets, band not yet available`}
+        aria-label={hasBand ? `Minimum, average and maximum across ${n} buckets, from ${formatValue(lo, unit, decimals)} to ${formatValue(hi, unit, decimals)}` : `Average across ${n} buckets, from zero to ${formatValue(hi, unit, decimals)}; band not yet available`}
       >
         {buckets.map((b, i) => {
           const cx = slot * i + slot / 2;
@@ -101,14 +84,15 @@ export function RangeBarsBody({
               </g>
             );
           }
-          return <rect key={b.t} x={cx - slot * 0.2} y={avgY} width={slot * 0.4} height={Math.max(yBottom - avgY, 0.5)} fill={color} />;
+          // From the zero line up (or down, for a negative value).
+          return <rect key={b.t} x={cx - slot * 0.2} y={Math.min(avgY, baseline)} width={slot * 0.4} height={Math.max(Math.abs(baseline - avgY), 0.5)} fill={color} />;
         })}
       </svg>
-      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
+      </div>
+      <div className="mt-1.5 flex justify-between gap-2 text-[12px] text-muted">
         <span>{clockHM(avg.points[0]![0])}</span>
-        <span>
-          {formatValue(lo, unit, decimals)}–{formatValue(hi, unit, decimals)}
-        </span>
+        {/* What the marks are, in words: the picture alone does not say. */}
+        <span className="truncate">{hasBand ? "dot = average, line = min to max" : "average per bucket, from zero"}</span>
         <span>{clockHM(avg.points.at(-1)![0])}</span>
       </div>
     </div>

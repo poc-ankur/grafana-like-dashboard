@@ -72,6 +72,81 @@ describe("PanelGrid — first layout", () => {
   });
 });
 
+// A panel added while the grid is on screen can land below the fold. It is
+// scrolled to and marked once the scroll ends, so it is found at a glance.
+describe("PanelGrid — a newly added panel", () => {
+  it("is marked as the place just arrived at, without stealing focus from the ask bar", async () => {
+    useDashboard.setState({ hydrated: true });
+    render(<PanelGrid view="board" />);
+    const askBar = document.createElement("input");
+    document.body.append(askBar);
+    askBar.focus();
+
+    const added = makePanel({ title: "Brand new panel", viz: "stat", stream: "battery", field: "soc_pct" });
+    act(() => useDashboard.getState().addPanel(added));
+
+    const frame = await screen.findByRole("group", { name: /^Brand new panel, row/ });
+    await waitFor(() => expect(frame).toHaveAttribute("data-arrived"));
+    expect(document.activeElement).toBe(askBar);
+    askBar.remove();
+  });
+});
+
+// The editor sheet floats over the page's right edge, so an edit used to be
+// judged against a chart that might be hidden behind it. The panel being edited
+// is ringed and the others recede, so it is findable at a glance.
+describe("PanelGrid — spotlight while the editor is open", () => {
+  const frame = (name: RegExp) => screen.getByRole("group", { name });
+
+  it("leaves every panel as it is when nothing is being edited", () => {
+    render(<PanelGrid view="board" />);
+    for (const f of [frame(/^Pack temperature, row/), frame(/^Fleet SOC, row/)]) {
+      expect(f).not.toHaveClass("ring-[3px]");
+      expect(f).not.toHaveClass("opacity-45");
+    }
+  });
+
+  it("labels the panel being edited in words, not only colour", () => {
+    render(<PanelGrid view="board" />);
+    expect(screen.queryByText("Editing")).not.toBeInTheDocument();
+
+    act(() => useDashboard.setState({ editingPanelId: useDashboard.getState().dashboard.panels[0]!.id }));
+    const tag = screen.getByText("Editing");
+    expect(frame(/^Pack temperature, row/)).toContainElement(tag);
+    expect(frame(/^Fleet SOC, row/)).not.toContainElement(tag);
+  });
+
+  it("rings the panel being edited and dims the others", () => {
+    render(<PanelGrid view="board" />);
+    act(() => useDashboard.setState({ editingPanelId: useDashboard.getState().dashboard.panels[0]!.id }));
+
+    expect(frame(/^Pack temperature, row/)).toHaveClass("ring-[3px]");
+    expect(frame(/^Pack temperature, row/)).not.toHaveClass("opacity-45");
+    expect(frame(/^Fleet SOC, row/)).toHaveClass("opacity-45");
+    expect(frame(/^Fleet SOC, row/)).not.toHaveClass("ring-[3px]");
+  });
+
+  it("dims, but does not disable, the other panels: their edit control still works", async () => {
+    render(<PanelGrid view="board" />);
+    const [a, b] = useDashboard.getState().dashboard.panels;
+    act(() => useDashboard.setState({ editingPanelId: a!.id }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Fleet SOC" }));
+
+    expect(useDashboard.getState().editingPanelId).toBe(b!.id);
+    expect(frame(/^Fleet SOC, row/)).toHaveClass("ring-[3px]");
+  });
+
+  it("clears the spotlight when the editor closes", () => {
+    render(<PanelGrid view="board" />);
+    act(() => useDashboard.setState({ editingPanelId: useDashboard.getState().dashboard.panels[0]!.id }));
+    act(() => useDashboard.setState({ editingPanelId: null }));
+
+    expect(frame(/^Fleet SOC, row/)).not.toHaveClass("opacity-45");
+    expect(frame(/^Pack temperature, row/)).not.toHaveClass("ring-[3px]");
+  });
+});
+
 describe("PanelGrid — remove from this view / show here (ADR 0002, P9)", () => {
   it("has no 'hidden from this view' disclosure while every panel has a slot", () => {
     render(<PanelGrid view="board" />);

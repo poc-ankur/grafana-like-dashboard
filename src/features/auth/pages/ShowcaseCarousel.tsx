@@ -67,7 +67,7 @@ export function ShowcaseCarousel({ theme }: { theme: Theme }) {
     <section
       aria-roledescription="carousel"
       aria-label="BytePrism product tour"
-      className="flex flex-col gap-3"
+      className="flex min-h-0 shrink flex-col gap-4"
       onMouseEnter={() => setSuspended(true)}
       onMouseLeave={() => setSuspended(false)}
       onFocus={() => setSuspended(true)}
@@ -78,17 +78,23 @@ export function ShowcaseCarousel({ theme }: { theme: Theme }) {
     >
       {/* Slides: stacked and crossfaded. Announced only when the user moves
           them, so auto-rotation never talks over the form. */}
-      <div aria-live={rotating ? 'off' : 'polite'} className="flex flex-col gap-4">
-        <div className="relative overflow-hidden rounded-[var(--radius-panel)] border border-shell-line bg-shell-bg shadow-[0_24px_60px_-28px_color-mix(in_srgb,var(--color-ink)_45%,transparent)]">
+      <div aria-live={rotating ? 'off' : 'polite'} className="flex min-h-0 shrink flex-col gap-4">
+        {/* The frame is the screen's own aspect at full column width, and only
+            shrinks (cropping the bottom, which fades out) when the window is too
+            short: it never scales the whole screenshot down to a postage stamp
+            with unreadable text. */}
+        <div className="relative flex aspect-[1208/900] min-h-[180px] shrink flex-col overflow-hidden rounded-t-[var(--radius-panel)] border border-b-0 border-shell-line bg-shell-bg">
           {/* A quiet window bar, so the image reads as a product screen. */}
-          <div aria-hidden="true" className="flex h-6 items-center gap-1.5 border-b border-shell-line px-3">
+          <div aria-hidden="true" className="flex h-6 shrink-0 items-center gap-1.5 border-b border-shell-line px-3">
             <span className="h-2 w-2 rounded-full bg-shell-line" />
             <span className="h-2 w-2 rounded-full bg-shell-line" />
             <span className="h-2 w-2 rounded-full bg-shell-line" />
           </div>
-          {/* 1208:900 is the screen without the app sidebar: cropping it out draws
-              the part that sells (the dashboard) about 25% larger. */}
-          <div className="relative aspect-[1208/900]">
+          {/* Each capture is 1440 wide with a 232px app sidebar; drawing it 119%
+              of the frame and pinning it right crops the sidebar out so the
+              dashboard (the part that sells) fills the frame. The bottom edge
+              fades out rather than being cut off mid-panel. */}
+          <div className="relative min-h-0 flex-1 [mask-image:linear-gradient(to_bottom,#000_82%,transparent)]">
             {SHOWCASE_SLIDES.map((slide, i) => (
               <div
                 key={slide.view}
@@ -109,21 +115,27 @@ export function ShowcaseCarousel({ theme }: { theme: Theme }) {
                   height={900}
                   loading={i === 0 ? 'eager' : 'lazy'}
                   decoding="async"
-                  className="h-full w-full object-cover [object-position:right_top]"
+                  className="absolute top-0 right-0 h-auto w-[119.2%] max-w-none"
                 />
               </div>
             ))}
           </div>
         </div>
 
-        <div className="min-h-[84px]">
-          <p className="text-[12px] font-semibold tracking-[0.06em] text-shell-muted uppercase">{active.name} view</p>
+        <div className="min-h-[92px] shrink-0">
+          <p className="flex items-center gap-2 text-[12px] font-semibold tracking-[0.06em] text-shell-muted uppercase">
+            {active.name} view
+            {/* Decorative: the slide groups already carry "n of N" for assistive tech. */}
+            <span aria-hidden="true" className="font-medium tabular-nums opacity-70">
+              {index + 1} / {count}
+            </span>
+          </p>
           <p className="mt-1 text-[18px] leading-snug font-semibold text-shell-ink">{active.title}</p>
-          <p className="mt-1 max-w-[52ch] text-[14px] leading-relaxed text-shell-muted">{active.body}</p>
+          <p className="mt-1 max-w-[56ch] text-[14px] leading-relaxed text-shell-muted">{active.body}</p>
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={() => setPlaying((p) => !p)}

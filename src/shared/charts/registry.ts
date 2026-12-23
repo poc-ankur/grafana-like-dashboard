@@ -32,52 +32,51 @@ import { TableBody } from "./types/TableBody";
 import { TimeseriesBody } from "./types/TimeseriesBody";
 import { TreemapBody } from "./types/TreemapBody";
 import { UptimeStripBody } from "./types/UptimeStripBody";
+import type { IconName } from "../ui/Icon";
+import { VIZ_IDS, VIZ_LABELS, type VizId } from "./vizIds";
 import type { ChartComponent } from "./types/shared";
 
-export const VIZ_IDS = [
-  "timeseries",
-  "stat",
-  "bar",
-  "table",
-  "stateTimeline",
-  "gauge",
-  "histogram",
-  "donut",
-  "boxPlot",
-  "heatmap",
-  "rangeBars",
-  "uptimeStrip",
-  "funnel",
-  "treemap",
-  "calendar",
-  "energyBridge",
-  "bubbleScatter",
-  "radar",
-  "geoScatter",
-] as const;
-export type VizId = (typeof VIZ_IDS)[number];
-
-export const VIZ_LABELS: Record<VizId, string> = {
-  timeseries: "Line chart",
-  stat: "Single stat",
-  bar: "Bar chart",
-  table: "Table",
-  stateTimeline: "State timeline",
-  gauge: "Gauge",
-  histogram: "Histogram",
-  donut: "Donut",
-  boxPlot: "Box plot",
-  heatmap: "Heatmap",
-  rangeBars: "Range bars",
-  uptimeStrip: "Uptime strip",
-  funnel: "Health funnel",
-  treemap: "Treemap",
-  calendar: "Calendar",
-  energyBridge: "Energy bridge",
-  bubbleScatter: "Bubble scatter",
-  radar: "Radar",
-  geoScatter: "Geo scatter",
+export { VIZ_IDS, VIZ_LABELS };
+export type { VizId };
+/** The icon each type is drawn with in the editor's picker. */
+export const VIZ_ICONS: Record<VizId, IconName> = {
+  timeseries: "vizLine",
+  stat: "vizStat",
+  bar: "vizBar",
+  table: "vizTable",
+  stateTimeline: "vizStates",
+  gauge: "vizGauge",
+  histogram: "vizHistogram",
+  donut: "vizDonut",
+  boxPlot: "vizBox",
+  heatmap: "vizHeatmap",
+  rangeBars: "vizRange",
+  uptimeStrip: "vizUptime",
+  funnel: "vizFunnel",
+  treemap: "vizTreemap",
+  calendar: "vizCalendar",
+  energyBridge: "vizEnergy",
+  bubbleScatter: "vizBubble",
+  radar: "vizRadar",
+  geoScatter: "vizGeo",
 };
+
+/**
+ * What the user is trying to see, not what the chart is called: people arrive
+ * at the picker with a question ("how is it changing?", "is it healthy?"), and
+ * a flat list of 19 names makes them scan every one. Every type is in exactly
+ * one group (checked by registry.test). Within a group the more general type
+ * comes first.
+ */
+export const VIZ_GROUPS: readonly { id: string; label: string; types: readonly VizId[] }[] = [
+  { id: "trend", label: "Change over time", types: ["timeseries", "heatmap", "rangeBars", "calendar"] },
+  { id: "now", label: "Current value", types: ["stat", "gauge"] },
+  { id: "compare", label: "Compare", types: ["bar", "radar", "energyBridge"] },
+  { id: "spread", label: "Spread and share", types: ["histogram", "boxPlot", "donut", "treemap"] },
+  { id: "health", label: "Status and health", types: ["stateTimeline", "uptimeStrip", "funnel"] },
+  { id: "where", label: "Location and relationships", types: ["geoScatter", "bubbleScatter"] },
+  { id: "list", label: "Lists", types: ["table"] },
+];
 
 export interface VizDefinition {
   label: string;

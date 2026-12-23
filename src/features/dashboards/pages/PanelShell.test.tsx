@@ -193,17 +193,20 @@ describe('PanelShell — the ok state', () => {
     expect(explain).toHaveClass('@max-[170px]:size-[22px]')
   })
 
-  it('offers a count-only stale label for the narrowest tiles, keeping the full sentence as the tooltip', () => {
+  // Regression: the bare count ("● 59") took over at 170px, which is every stat
+  // tile, and said nothing about what 59 counted. "59 silent" fits down to about
+  // 110px, so the count-only form is now only for the very narrowest.
+  it('offers a count-only stale label only for the very narrowest tiles, keeping the full sentence as the tooltip', () => {
     render(
       <PanelShell title="x" result={result.ok({ freshness: makeFreshness({ staleCount: 59, totalCount: 1200 }) })}>
         {() => null}
       </PanelShell>,
     )
-    const compact = screen.getByText('59', { selector: 'span.\\@max-\\[170px\\]\\:inline-flex' })
+    const compact = screen.getByText('59', { selector: 'span.\\@max-\\[110px\\]\\:inline-flex' })
     expect(compact).toHaveAttribute('aria-hidden', 'true')
     expect(compact.closest('p')).toHaveAttribute('title', '59 of 1200 devices have sent nothing for over three reporting intervals. They are excluded from this panel, not drawn as zero.')
-    // The 260px "N silent" label steps aside at that width rather than stacking with it.
-    expect(screen.getByText('59 silent')).toHaveClass('@max-[170px]:hidden')
+    // The "N silent" label steps aside at that width rather than stacking with it.
+    expect(screen.getByText('59 silent')).toHaveClass('@max-[110px]:hidden')
   })
 
   it('renders no stale line at all when every device is reporting', () => {
@@ -295,5 +298,21 @@ describe('PanelShell — every device silent for the whole window', () => {
     // Nothing is drawn, and no empty-state copy claims the window simply had no readings.
     expect(screen.queryByText('chart body')).toBeNull()
     expect(screen.queryByText('No readings in this window')).toBeNull()
+  })
+})
+
+// Regression: a narrow stat tile cut its title to "Peak…", "Motor…", "Controller…",
+// which said nothing about which signal the tile showed. A title now wraps to two
+// lines there (the full text is still in its tooltip), and only then is shortened.
+describe('PanelShell — titles in narrow tiles', () => {
+  it('lets a long title wrap onto two lines when the tile is narrow, instead of cutting it to one', () => {
+    render(
+      <PanelShell title="Controller temperature" result={result.ok({})}>
+        {() => null}
+      </PanelShell>,
+    )
+    const title = screen.getByRole('heading', { name: 'Controller temperature' })
+    expect(title).toHaveClass('@max-[260px]:line-clamp-2', '@max-[260px]:whitespace-normal')
+    expect(title).toHaveAttribute('title', 'Controller temperature')
   })
 })

@@ -7,7 +7,7 @@
  */
 
 import { useMemo } from "react";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import { formatValue, resolveRange } from "../../../shared/time";
@@ -50,10 +50,10 @@ function KpiTile({ tile }: { tile: Tile }) {
   const deviceId = useScope((s) => s.deviceId);
   const region = useScope((s) => s.region);
   const range = useScope((s) => s.range);
-  const tick = useScope((s) => s.tick);
+  const now = useScope((s) => s.now);
 
   const request = useMemo<QueryRequest>(() => {
-    const { from, to } = resolveRange(range, Date.now());
+    const { from, to } = resolveRange(range, now);
     return {
       mode: "timeseries",
       stream: tile.stream,
@@ -67,8 +67,7 @@ function KpiTile({ tile }: { tile: Tile }) {
       seriesLimit: 1,
       maxPoints: 40,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tile, fleetId, deviceId, region, range, tick]);
+  }, [tile, fleetId, deviceId, region, range, now]);
   const { result } = useQuery(request, [request], HIGH_PRIORITY);
 
   const values = result.status === "ok" ? (result.series[0]?.points.map((p) => p[1]) ?? []) : [];

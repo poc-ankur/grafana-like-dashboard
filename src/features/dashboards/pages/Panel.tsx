@@ -16,7 +16,7 @@ import { getField, getStream } from "../../../shared/catalog/streams";
 import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
 import { buildPanelRequest } from "../domain/panelQuery";
 import { RANGES } from "../../../shared/time";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { useUi } from "../../../app/uiStore";
 import { computeStats } from "../../../shared/analytics/stats";
 import { narrate, narrateLocally } from "../../../shared/analytics/narrate";
@@ -40,7 +40,7 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
   const deviceId = useScope((s) => s.deviceId);
   const region = useScope((s) => s.region);
   const range = useScope((s) => s.range);
-  const tick = useScope((s) => s.tick);
+  const now = useScope((s) => s.now);
   const setRange = useScope((s) => s.setRange);
   const setRegion = useScope((s) => s.setRegion);
   const setDevice = useScope((s) => s.setDevice);
@@ -62,15 +62,13 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
 
   // One request builder for the whole app (domain/panelQuery.ts), so the
   // panel and Orbit's chrome can never ask different questions of one spec.
-  // tick and forcedFault are deliberate dependencies: each live tick and each
-  // forced state must issue a fresh request even though neither is read here.
+  // `now` comes from the scope store's live ticker, so each tick re-asks.
   const request = useMemo<QueryRequest>(
-    () => buildPanelRequest(spec, { fleetId, deviceId, region, range, now: Date.now() }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spec, fleetId, deviceId, region, range, tick, forcedFault],
+    () => buildPanelRequest(spec, { fleetId, deviceId, region, range, now }),
+    [spec, fleetId, deviceId, region, range, now],
   );
 
-  const { result, refreshing } = useQuery(request, [request], queryOptions);
+  const { result, refreshing } = useQuery(request, [request, forcedFault], queryOptions);
   useEffect(() => {
     onResult?.(result);
   }, [result, onResult]);
@@ -93,8 +91,8 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
     () => (bandRequest ? { ...bandRequest, aggregation: "max" } : null),
     [bandRequest],
   );
-  const { result: bandMinResult } = useQuery(bandMinRequest, [bandMinRequest], queryOptions);
-  const { result: bandMaxResult } = useQuery(bandMaxRequest, [bandMaxRequest], queryOptions);
+  const { result: bandMinResult } = useQuery(bandMinRequest, [bandMinRequest, forcedFault], queryOptions);
+  const { result: bandMaxResult } = useQuery(bandMaxRequest, [bandMaxRequest, forcedFault], queryOptions);
 
   // Energy bridge and radar both compare this window to the one immediately
   // before it, same span — one extra query, only for these two, shifted back
@@ -105,7 +103,7 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
     const span = request.to - request.from;
     return { ...request, from: request.from - span, to: request.from };
   }, [spec.viz, request]);
-  const { result: previousResult } = useQuery(previousRequest, [previousRequest], queryOptions);
+  const { result: previousResult } = useQuery(previousRequest, [previousRequest, forcedFault], queryOptions);
 
   const widen = () => {
     const i = RANGES.findIndex((r) => r.key === range);

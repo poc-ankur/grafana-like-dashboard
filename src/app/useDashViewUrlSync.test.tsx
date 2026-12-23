@@ -9,7 +9,7 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useUi } from './uiStore'
 import { useDashViewUrlSync } from './useDashViewUrlSync'
-import { useScope } from '../features/scope/data/scopeStore'
+import { useScope } from '../shared/scope/scopeStore'
 import { useUrlSync } from '../features/scope/useUrlSync'
 
 function withUrl(search: string) {

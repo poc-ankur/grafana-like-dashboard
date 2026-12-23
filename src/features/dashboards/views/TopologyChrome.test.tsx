@@ -5,7 +5,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { TopologyChrome } from "./TopologyChrome";
 
 vi.mock("../../../shared/query/useQuery", () => ({ useQuery: vi.fn() }));
@@ -111,6 +111,21 @@ describe("TopologyChrome", () => {
   it("has a View devices action in the details rail", () => {
     render(<TopologyChrome />);
     expect(screen.getByRole("button", { name: "View devices" })).toBeInTheDocument();
+  });
+
+  // Scrolling to the table with no cue left people hunting for where they landed.
+  it("View devices scrolls to the devices table and marks it as the place just arrived at", async () => {
+    const table = document.createElement("section");
+    table.setAttribute("aria-label", "Devices by last reading, row 7, column 1, 7 by 7");
+    document.body.append(table);
+    render(<TopologyChrome />);
+    expect(table).not.toHaveAttribute("data-arrived");
+
+    await userEvent.click(screen.getByRole("button", { name: "View devices" }));
+
+    expect(table).toHaveAttribute("data-arrived");
+    expect(table).toHaveFocus();
+    table.remove();
   });
 
   it("colours a KPI only when its field has catalog limits — peak cell temperature, never SOC or speed", () => {

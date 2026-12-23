@@ -5,8 +5,8 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDashboard } from "../data/dashboardsStore";
-import { seedDashboards } from "../data/seeds";
-import { useScope } from "../../scope/data/scopeStore";
+import { seedDashboards } from "../data/seed";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { openDashboard } from "./openDashboard";
 
 beforeEach(() => {

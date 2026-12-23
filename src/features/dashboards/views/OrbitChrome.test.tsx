@@ -2,11 +2,12 @@
  *  panels currently sit in Orbit's layout, never stored or editable itself. */
 
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { QueryOutcome } from "../../../shared/query/useQuery";
 import type { QueryRequest } from "../../../shared/query/types";
 import { useDashboard } from "../data/dashboardsStore";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { makePanel } from "../domain/panelSpec";
 import { OrbitChrome } from "./OrbitChrome";
 
@@ -145,6 +146,33 @@ describe("OrbitChrome", () => {
     expect(screen.getByText("Charging now").nextSibling).toHaveTextContent("2");
     expect(screen.getByText("Reporting target")).toBeInTheDocument();
     expect(screen.getByText("Silent devices").nextSibling).toHaveTextContent("59");
+  });
+
+  // Scrolling to a panel or the root-cause card with no cue left people hunting
+  // for where they landed; each destination is now marked once the scroll ends.
+  it("Investigate marks the root-cause card as the place just arrived at", async () => {
+    setResponder({}, okOutcome({}));
+    render(<OrbitChrome />);
+    const card = document.getElementById("orbit-root-cause")!;
+    expect(card).not.toHaveAttribute("data-arrived");
+
+    await userEvent.click(screen.getByRole("button", { name: /Investigate/ }));
+
+    expect(card).toHaveAttribute("data-arrived");
+    expect(card).toHaveFocus();
+  });
+
+  it("View devices marks the devices table as the place just arrived at", async () => {
+    setResponder({}, okOutcome({}));
+    const table = document.createElement("section");
+    table.setAttribute("aria-label", "Devices by last reading, row 7, column 1, 7 by 7");
+    document.body.append(table);
+    render(<OrbitChrome />);
+
+    await userEvent.click(screen.getByRole("button", { name: "View devices" }));
+
+    expect(table).toHaveAttribute("data-arrived");
+    table.remove();
   });
 
   it("offers a 'View devices' action in the root-cause card", () => {

@@ -2,7 +2,7 @@
  *  all share — correctness here is correctness for all three at once. */
 
 import { describe, expect, it } from "vitest";
-import { groupRows, layoutTreemap, percentile, rowGroupKey } from "./helpers";
+import { groupRows, layoutTreemap, percentile, rowGroupKey, scaleText } from "./helpers";
 import { makeSnapshotRow } from "../../../test/factories";
 
 describe("rowGroupKey", () => {
@@ -107,3 +107,20 @@ describe("layoutTreemap", () => {
     expect(layoutTreemap([{ key: "a", value: 0 }, { key: "b", value: 0 }], 0, 0, 10, 10)).toEqual([]);
   });
 });
+
+describe('scaleText', () => {
+  it('writes zero without decimals, with its unit', () => {
+    expect(scaleText(0, 'kWh', 1)).toBe('0 kWh')
+    expect(scaleText(0, undefined, 2)).toBe('0')
+  })
+
+  it('writes other values with the given decimals and the unit', () => {
+    expect(scaleText(3.14159, 'kWh', 1)).toBe('3.1 kWh')
+    expect(scaleText(62, '°C', 0)).toBe('62 °C')
+    expect(scaleText(-4.25, undefined, 1)).toBe('-4.3')
+  })
+
+  it('groups thousands, like the rest of the app', () => {
+    expect(scaleText(12345.6, 'W', 1)).toBe('12,346 W')
+  })
+})

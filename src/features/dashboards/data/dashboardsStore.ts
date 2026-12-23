@@ -15,7 +15,7 @@
  */
 
 import { create } from "zustand";
-import { get as idbGet, set as idbSet } from "idb-keyval";
+import { get as idbGet } from "idb-keyval";
 import {
   dashboardSchema,
   DASH_VIEWS,
@@ -27,128 +27,62 @@ import {
   type PanelSpec,
 } from "../domain/panelSpec";
 import { compact, findSlot, type Box } from "../domain/gridEngine";
-import { seedById, seedDashboards } from "./seeds";
+import { salvageDashboard } from "../domain/salvage";
+import { mergeLegacy, migrate, SCHEMA_VERSION } from "./migrate";
+import { persist, saveBackup, STORE_KEY, type Persisted } from "./persistence";
+import { seedById, seedDashboards } from "./seed";
 
-const STORE_KEY = "byteprism.dashboard";
-export const SCHEMA_VERSION = 5;
-
-/** v5: every dashboard, plus which one is open. */
-interface Persisted {
-  version: number;
-  dashboards?: unknown[];
-  activeId?: string;
-  /** v1–v4 stored exactly one dashboard under this key. */
-  dashboard?: unknown;
+/** Migrate one stored dashboard, tolerating a copy too damaged to migrate. */
+function migrateOne(version: number, raw: unknown): unknown {
+  try {
+    return version < SCHEMA_VERSION ? migrate(version, raw) : raw;
+  } catch {
+    // Damaged beyond what a migration can read (e.g. no dashboard at all):
+    // carry on with the raw copy, so it is still backed up and salvaged.
+    return raw;
+  }
 }
 
 /**
- * Migrations run oldest-first. Each step moves one version forward, so a
- * dashboard saved by any released build still opens.
+ * Salvage rebuilds a dashboard from its id, name and valid panels only. The
+ * project it opens on and its description come back from the stored copy
+ * when they are still plain strings, else from the seed with the same id.
  */
-export function migrate(from: number, data: unknown): unknown {
-  let current = data;
-
-  if (from < 2) {
-    // v1 stored thresholds as a bare number array.
-    const d = current as { panels?: Array<Record<string, unknown>> };
-    for (const panel of d.panels ?? []) {
-      const options = panel.options as Record<string, unknown> | undefined;
-      if (options && Array.isArray(options.thresholds) && typeof options.thresholds[0] === "number") {
-        options.thresholds = (options.thresholds as number[]).map((value) => ({ value, level: "warn" }));
-      }
-    }
-  }
-
-  if (from < 3) {
-    // v2 allowed query.fields: string[]; v3 is a single field per panel.
-    const d = current as { panels?: Array<Record<string, unknown>> };
-    for (const panel of d.panels ?? []) {
-      const query = panel.query as Record<string, unknown> | undefined;
-      if (query && Array.isArray(query.fields)) {
-        query.field = query.fields[0] ?? "";
-        delete query.fields;
-      }
-      if (query && query.useCatalogThresholds === undefined) {
-        const options = (panel.options ?? {}) as Record<string, unknown>;
-        if (options.useCatalogThresholds === undefined) options.useCatalogThresholds = true;
-        panel.options = options;
-      }
-    }
-  }
-
-  if (from < 4) {
-    // v3 held one layout per panel; v4 lets each of the four Dashboards view
-    // styles position a panel independently (ADR 0002), since editing is now
-    // live in all four and a drag in one must never move the panel in
-    // another. Every existing dashboard's arrangement becomes Board's
-    // arrangement — unchanged — and starts out identical in the other three,
-    // a predictable default the user can then rearrange per view, rather
-    // than a guess at a composition nobody has customised yet.
-    const d = current as { panels?: Array<Record<string, unknown>> };
-    for (const panel of d.panels ?? []) {
-      const layout = panel.layout;
-      if (layout !== undefined) {
-        panel.layouts = {
-          board: layout,
-          orbit: structuredClone(layout),
-          ledger: structuredClone(layout),
-          topology: structuredClone(layout),
-        };
-        delete panel.layout;
-      }
-      const query = panel.query as Record<string, unknown> | undefined;
-      if (query && query.extraFields === undefined) query.extraFields = [];
-    }
-  }
-
-  if (from < 5) {
-    // v5 adds query.cohort (a per-panel rollout-cohort filter) and "cohort" as
-    // a groupBy value. Every existing panel is explicitly unfiltered, so it
-    // reads exactly what it read before. The groupBy enum only widened, so no
-    // stored value needs rewriting.
-    const d = current as { panels?: Array<Record<string, unknown>> };
-    for (const panel of d.panels ?? []) {
-      const query = panel.query as Record<string, unknown> | undefined;
-      if (query && query.cohort === undefined) query.cohort = null;
-    }
-  }
-
-  return current;
+function withMeta(salvaged: Dashboard, raw: unknown, seeds: Dashboard[]): Dashboard {
+  const stored = (typeof raw === "object" && raw !== null ? raw : {}) as { projectId?: unknown; description?: unknown };
+  const seed = seeds.find((d) => d.id === salvaged.id);
+  return {
+    ...salvaged,
+    projectId: typeof stored.projectId === "string" ? stored.projectId : seed?.projectId,
+    description: typeof stored.description === "string" ? stored.description : seed?.description,
+  };
 }
 
 /**
- * Fold a v1–v4 single dashboard into the v5 list. It takes the slot of the
- * seed with the same id (every pre-v5 dashboard is "default", Fleet
- * Overview's id) so the user's customised overview replaces the stock one
- * rather than appearing twice; anything else is kept alongside the seeds.
+ * Something the user needs to be told about their saved work. Each kind says
+ * what actually happened, so the banner never claims more than the store knows.
+ * `backedUp` is false only when the backup itself could not be written, in
+ * which case the stored copy is left untouched rather than overwritten.
  */
-export function mergeLegacy(legacy: Dashboard, seeds: Dashboard[]): Dashboard[] {
-  const slot = seeds.findIndex((d) => d.id === legacy.id);
-  if (slot < 0) return [...seeds, legacy];
-  const seed = seeds[slot]!;
-  // The seed's name too: names are not user-editable, so a legacy name is
-  // only ever the old stock one ("Fleet overview").
-  const merged: Dashboard = { ...legacy, name: seed.name, projectId: legacy.projectId ?? seed.projectId, description: legacy.description ?? seed.description };
-  return seeds.map((d, i) => (i === slot ? merged : d));
-}
-
+export type DashboardNotice =
+  | { kind: "salvaged"; kept: number; dropped: number; backedUp: boolean }
+  | { kind: "reset"; dropped: number; backedUp: boolean }
+  /** v5: whole dashboards in the saved list could not be read; the rest loaded. */
+  | { kind: "dashboards-lost"; count: number; dropped: number; backedUp: boolean }
+  | { kind: "edit-rejected" };
 
 interface DashboardState {
   /** The active dashboard. */
   dashboard: Dashboard;
   dashboards: Dashboard[];
   activeId: string;
-  /**
-   * Stored dashboards that failed validation on load. They are not shown — a
-   * dashboard that does not parse cannot be rendered safely — but they are
-   * written back with every save, so the next save does not quietly delete
-   * them: a later release, or a person, may still be able to recover them.
-   */
-  unreadable: unknown[];
   hydrated: boolean;
   editingPanelId: string | null;
+  /** What the user has to be told about their saved work, if anything. */
+  notice: DashboardNotice | null;
 
   hydrate: () => Promise<void>;
+  dismissNotice: () => void;
   addPanel: (spec: PanelSpec) => void;
   updatePanel: (id: string, patch: Partial<PanelSpec>) => void;
   removePanel: (id: string) => void;
@@ -161,20 +95,6 @@ interface DashboardState {
   selectDashboard: (id: string) => void;
   resetToSeed: () => void;
   loadStressDashboard: () => void;
-}
-
-function persist(dashboards: Dashboard[], activeId: string, unreadable: unknown[]): void {
-  const payload: Persisted = { version: SCHEMA_VERSION, dashboards: [...dashboards, ...unreadable], activeId };
-  // Persistence is best-effort. A private window with IndexedDB disabled
-  // should still be able to use the dashboard for the session — and where
-  // IndexedDB is missing outright, idb-keyval throws synchronously rather than
-  // rejecting, so both paths are caught. Uncaught, that throw aborted the
-  // caller midway: switching dashboards never reached the project switch.
-  try {
-    void idbSet(STORE_KEY, payload).catch(() => {});
-  } catch {
-    // As above.
-  }
 }
 
 export const useDashboard = create<DashboardState>((set, get) => {
@@ -192,13 +112,22 @@ export const useDashboard = create<DashboardState>((set, get) => {
     const parsed = dashboardSchema.safeParse(next);
     if (!parsed.success) {
       console.warn("Rejected a dashboard edit that would not validate; nothing was changed or saved.", parsed.error.issues);
+      set({ notice: { kind: "edit-rejected" } });
       return;
     }
+    // A later good edit clears the "rejected" notice; a notice about the saved
+    // copy stays until the user dismisses it.
     const { dashboards } = get();
     const exists = dashboards.some((d) => d.id === parsed.data.id);
     const nextList = exists ? dashboards.map((d) => (d.id === parsed.data.id ? parsed.data : d)) : [...dashboards, parsed.data];
-    set({ dashboard: parsed.data, dashboards: nextList, activeId: parsed.data.id, ...extra });
-    persist(nextList, parsed.data.id, get().unreadable);
+    set((s) => ({
+      dashboard: parsed.data,
+      dashboards: nextList,
+      activeId: parsed.data.id,
+      ...extra,
+      notice: s.notice?.kind === "edit-rejected" ? null : s.notice,
+    }));
+    persist(nextList, parsed.data.id);
   }
 
   const initial = seedDashboards();
@@ -206,56 +135,85 @@ export const useDashboard = create<DashboardState>((set, get) => {
     dashboard: initial[0]!,
     dashboards: initial,
     activeId: initial[0]!.id,
-    unreadable: [],
     hydrated: false,
     editingPanelId: null,
+    notice: null,
+
+    dismissNotice: () => set({ notice: null }),
 
     hydrate: async () => {
-      const unreadable: unknown[] = [];
       try {
         const stored = (await idbGet(STORE_KEY)) as Persisted | undefined;
-        if (stored && Array.isArray(stored.dashboards)) {
-          // One bad dashboard must not take the others with it: each is
-          // parsed on its own, and one that fails is skipped (its seed, if it
-          // has one, takes its place below).
-          const parsed: Dashboard[] = [];
-          for (const raw of stored.dashboards) {
-            const migrated = stored.version < SCHEMA_VERSION ? migrate(stored.version, raw) : raw;
-            const one = dashboardSchema.safeParse(migrated);
-            if (one.success) parsed.push(one.data);
-            else {
-              // Kept in its migrated form, so it is not migrated twice next time.
-              unreadable.push(migrated);
-              console.warn("A stored dashboard failed validation; it is hidden but kept in storage.", one.error.issues);
+        if (stored) {
+          const seeds = seedDashboards();
+          // v5 keeps a list; v1–v4 kept one dashboard, folded into the list.
+          const raws: unknown[] = Array.isArray(stored.dashboards) ? stored.dashboards : stored.dashboard !== undefined ? [stored.dashboard] : [];
+          const legacy = !Array.isArray(stored.dashboards);
+
+          // Each dashboard is read on its own, so one damaged dashboard never
+          // takes the others with it. A damaged one is salvaged the same way a
+          // single dashboard always was: valid panels kept, broken ones set
+          // aside, the original backed up before anything is overwritten.
+          const loaded: Dashboard[] = [];
+          let kept = 0;
+          let dropped = 0;
+          let damaged = false;
+          let lostCount = 0;
+          for (const raw of raws) {
+            const migrated = migrateOne(stored.version, raw);
+            const parsed = dashboardSchema.safeParse(migrated);
+            if (parsed.success) {
+              loaded.push(parsed.data);
+              continue;
+            }
+            damaged = true;
+            console.warn("A stored dashboard failed validation; salvaging what is valid.", parsed.error.issues);
+            const salvage = salvageDashboard(migrated);
+            dropped += salvage.dropped;
+            if (salvage.dashboard) {
+              kept += salvage.kept;
+              loaded.push(withMeta(salvage.dashboard, migrated, seeds));
+            } else {
+              lostCount++;
             }
           }
-          // Seeds the user has never had (added in a later release) appear too.
-          for (const seed of seedDashboards()) if (!parsed.some((d) => d.id === seed.id)) parsed.push(seed);
-          const active = parsed.find((d) => d.id === stored.activeId) ?? parsed[0]!;
-          set({ dashboards: parsed, dashboard: active, activeId: active.id, unreadable, hydrated: true });
-          if (stored.version < SCHEMA_VERSION) persist(parsed, active.id, unreadable);
-          return;
-        }
-        if (stored && stored.dashboard !== undefined) {
-          const migrated = migrate(stored.version, stored.dashboard);
-          const parsed = dashboardSchema.safeParse(migrated);
-          if (parsed.success) {
-            const list = mergeLegacy(parsed.data, seedDashboards());
-            const active = list.find((d) => d.id === parsed.data.id)!;
-            set({ dashboards: list, dashboard: active, activeId: active.id, unreadable, hydrated: true });
-            persist(list, active.id, unreadable);
+
+          let list: Dashboard[];
+          if (legacy) {
+            list = loaded[0] ? mergeLegacy(loaded[0], seeds) : seeds;
+          } else {
+            list = loaded;
+            // Seeds the user has never had (added in a later release) appear too.
+            for (const seed of seeds) if (!list.some((d) => d.id === seed.id)) list.push(seed);
+          }
+          const activeId = legacy ? (loaded[0]?.id ?? seeds[0]!.id) : stored.activeId;
+          const active = list.find((d) => d.id === activeId) ?? list[0]!;
+
+          if (!damaged) {
+            set({ dashboards: list, dashboard: active, activeId: active.id, hydrated: true });
+            if (stored.version < SCHEMA_VERSION) persist(list, active.id);
             return;
           }
-          // A stored dashboard that no longer validates is not silently dropped
-          // on the floor — the seeds are shown, it is kept in storage, and the
-          // user is told.
-          unreadable.push(migrated);
-          console.warn("Stored dashboard failed validation; showing the seeds and keeping it in storage.", parsed.error.issues);
+          // The stored copy is replaced only once the backup is safe.
+          const backedUp = await saveBackup(stored);
+          // A single saved dashboard (v1–v4) keeps its original wording; in a
+          // list, a dashboard that could not be read at all is named as such,
+          // because the others loaded and "we started a fresh one" would be false.
+          const notice: DashboardNotice = legacy
+            ? lostCount > 0
+              ? { kind: "reset", dropped, backedUp }
+              : { kind: "salvaged", kept, dropped, backedUp }
+            : lostCount > 0
+              ? { kind: "dashboards-lost", count: lostCount, dropped, backedUp }
+              : { kind: "salvaged", kept, dropped, backedUp };
+          set({ dashboards: list, dashboard: active, activeId: active.id, hydrated: true, notice });
+          if (backedUp) persist(list, active.id);
+          return;
         }
       } catch {
         // Ignore and fall through to the seed.
       }
-      set({ hydrated: true, unreadable });
+      set({ hydrated: true });
     },
 
     addPanel: (spec) => {
@@ -392,7 +350,7 @@ export const useDashboard = create<DashboardState>((set, get) => {
       const next = get().dashboards.find((d) => d.id === id);
       if (!next) return;
       set({ dashboard: next, activeId: id, editingPanelId: null });
-      persist(get().dashboards, id, get().unreadable);
+      persist(get().dashboards, id);
     },
 
     // Restores the active dashboard to its seed. A dashboard with no seed (the
@@ -411,7 +369,7 @@ export const useDashboard = create<DashboardState>((set, get) => {
       const next = remaining.find((d) => d.id === "default") ?? remaining[0] ?? seedDashboards()[0]!;
       const list = remaining.length > 0 ? remaining : [next];
       set({ dashboards: list, dashboard: next, activeId: next.id, editingPanelId: null });
-      persist(list, next.id, get().unreadable);
+      persist(list, next.id);
     },
 
     /** 24 panels, for measuring the performance budget rather than asserting it. */

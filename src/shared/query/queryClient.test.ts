@@ -126,3 +126,53 @@ describe("query scheduling", () => {
     expect(StubWorker.instance!.order).toEqual(["lost", "after"]);
   });
 });
+
+// Regression: the live ticker moves every panel's query window each 5s, which
+// aborts and re-queues any query not yet answered. When the whole board takes
+// longer than one tick to answer, the queries at the back of the line were
+// cancelled before they ever got a turn, so some panels never loaded. The ticker
+// skips a beat while queries are outstanding; this is what it asks.
+describe("outstanding queries", () => {
+  it("counts a query from the moment it is asked until it is answered", async () => {
+    expect(client.busyQueryCount()).toBe(0);
+    void client.query(req("a"));
+    expect(client.busyQueryCount()).toBe(1); // asked, not yet sent: still busy
+    await tick();
+    expect(client.busyQueryCount()).toBe(1); // with the Worker, unanswered
+
+    StubWorker.instance!.reply(StubWorker.instance!.posted[0]!.id);
+    await tick();
+    expect(client.busyQueryCount()).toBe(0);
+  });
+
+  it("counts every one that is waiting, not just the one with the Worker", async () => {
+    void client.query(req("a"));
+    void client.query(req("b"));
+    void client.query(req("c"));
+    await tick();
+    expect(client.busyQueryCount()).toBe(3);
+  });
+
+  it("stops counting a query that was aborted, whether it was queued or already sent", async () => {
+    const queued = new AbortController();
+    const sentOne = new AbortController();
+    void client.query(req("sent"), sentOne.signal).catch(() => {});
+    void client.query(req("queued"), queued.signal).catch(() => {});
+    await tick();
+
+    queued.abort();
+    sentOne.abort();
+
+    expect(client.busyQueryCount()).toBe(0);
+  });
+
+  // A reply that never comes must not stop the live updates for good.
+  it("stops counting a query that has gone unanswered for too long", async () => {
+    void client.query(req("lost"));
+    await tick();
+    expect(client.busyQueryCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(15_001);
+    expect(client.busyQueryCount()).toBe(0);
+  });
+});

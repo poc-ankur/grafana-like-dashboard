@@ -31,4 +31,27 @@ describe('BubbleScatterBody', () => {
     )
     expect(container).toBeEmptyDOMElement()
   })
+
+  // Regression: the axes were named with arrows but had no values, and the
+  // colours had no key.
+  describe('reading the axes', () => {
+    const rows = [
+      makeSnapshotRow({ deviceId: 'a', stale: false, health: 'live', value: 10, extraValues: [100] }),
+      makeSnapshotRow({ deviceId: 'b', stale: false, health: 'degraded', value: 90, extraValues: [2800] }),
+    ]
+    const props = { rows, stream: 'vehicle', field: 'speed_kmph', extraFields: ['regen_power_w'], decimals: 0 }
+
+    it('gives each axis its range, in its own unit', () => {
+      render(<BubbleScatterBody {...props} />)
+      expect(screen.getByText('Speed → 10 to 90 km/h')).toBeVisible()
+      expect(screen.getByText('↑ Regen power 100 to 2,800 W')).toBeVisible()
+    })
+
+    it('has a legend naming the point colours in use', () => {
+      render(<BubbleScatterBody {...props} />)
+      const legend = screen.getByRole('list', { name: 'Legend' })
+      expect(legend).toHaveTextContent('live 1')
+      expect(legend).toHaveTextContent('degraded 1')
+    })
+  })
 })

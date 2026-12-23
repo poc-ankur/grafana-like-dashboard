@@ -75,7 +75,7 @@ export function GaugeBody({
         {unit && <span className="ml-0.5 text-[12px] text-muted">{unit}</span>}
       </div>
       <div className="mt-0.5 shrink-0 text-[12px] text-muted">
-        {min}–{max}
+        scale {min}–{max}
       </div>
       {window && (
         <dl className="mt-3 hidden w-full max-w-[260px] grid-cols-3 gap-2 border-t border-line pt-3 text-center @min-[200px]:grid">

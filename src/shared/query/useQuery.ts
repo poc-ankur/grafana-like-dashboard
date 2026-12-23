@@ -32,7 +32,12 @@ export function useQuery(request: QueryRequest | null, deps: unknown[], options?
   const [attempt, setAttempt] = useState(0);
   const controllerRef = useRef<AbortController | null>(null);
   const resultRef = useRef(result);
-  resultRef.current = result;
+  // Kept current from an effect, not by writing the ref while rendering (which
+  // React's rules forbid). It is declared before the fetching effect below, and
+  // effects run in order, so that one always sees the latest result.
+  useEffect(() => {
+    resultRef.current = result;
+  });
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 

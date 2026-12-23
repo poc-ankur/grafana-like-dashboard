@@ -9,7 +9,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePanel } from "../domain/panelSpec";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { Panel } from "./Panel";
 import type { QueryRequest } from "../../../shared/query/types";
 

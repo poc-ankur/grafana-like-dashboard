@@ -39,4 +39,32 @@ describe('BoxPlotBody', () => {
     const { container } = render(<BoxPlotBody rows={rows} groupBy="region" decimals={1} />)
     expect(container).toBeEmptyDOMElement()
   })
+
+  // Regression: the chart had no value axis, no medians and no key, so it showed
+  // that groups differed but never by how much, or what the box and lines meant.
+  describe('reading the values', () => {
+    const rows = [
+      makeSnapshotRow({ deviceId: 'a', region: 'Delhi', value: 40, stale: false }),
+      makeSnapshotRow({ deviceId: 'b', region: 'Delhi', value: 60, stale: false }),
+      makeSnapshotRow({ deviceId: 'c', region: 'Pune', value: 20, stale: false }),
+      makeSnapshotRow({ deviceId: 'd', region: 'Pune', value: 30, stale: false }),
+    ]
+
+    it('puts the highest and lowest values on an axis', () => {
+      render(<BoxPlotBody rows={rows} groupBy="region" unit="°C" decimals={0} />)
+      expect(screen.getByText('60 °C')).toBeInTheDocument()
+      expect(screen.getByText('20 °C')).toBeInTheDocument()
+    })
+
+    it("writes each group's median under its name", () => {
+      render(<BoxPlotBody rows={rows} groupBy="region" unit="°C" decimals={0} />)
+      expect(screen.getByText('median 50 °C')).toBeInTheDocument() // Delhi: 40 and 60
+      expect(screen.getByText('median 25 °C')).toBeInTheDocument() // Pune: 20 and 30
+    })
+
+    it('explains the box, the line and the whiskers in words', () => {
+      render(<BoxPlotBody rows={rows} groupBy="region" decimals={0} />)
+      expect(screen.getByText('box = middle half of devices, line = median, whiskers = lowest to highest')).toBeInTheDocument()
+    })
+  })
 })

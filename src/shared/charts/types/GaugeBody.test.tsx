@@ -3,7 +3,7 @@
  *  registry move; the arc already handled it, the number's own colour did
  *  not — fixed here alongside the move.) */
 
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { makeSeries, makeStaleSeries } from '../../../test/factories'
 import { GaugeBody } from './GaugeBody'
@@ -46,5 +46,11 @@ describe('GaugeBody', () => {
     const dial = container.querySelector('svg')!
     expect(dial.getAttribute('class')).not.toMatch(/max-w-\[/)
     expect(dial).toHaveClass('h-full', 'w-full')
+  })
+
+  // A bare "70–100" under the number did not say what it was.
+  it('says the range under the value is the scale of the dial', () => {
+    render(<GaugeBody series={[makeSeries({ points: [[0, 90]] })]} unit="%" decimals={1} thresholds={[]} min={70} max={100} />)
+    expect(screen.getByText('scale 70–100')).toBeVisible()
   })
 })

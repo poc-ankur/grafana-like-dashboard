@@ -6,7 +6,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePanel } from "../domain/panelSpec";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { PanelModal } from "./PanelModal";
 
 const outcome = vi.hoisted(() => ({ current: { result: { status: "loading" }, refreshing: false } as unknown }));

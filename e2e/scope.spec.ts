@@ -23,14 +23,15 @@ test.describe('scope', () => {
   test('picking a device moves the dashboard into device scope, and it survives a reload', async ({ page }) => {
     await signIn(page)
 
-    const device = page.getByLabel('Device', { exact: true })
-    const firstDevice = await device.locator('option').nth(1).getAttribute('value')
-    expect(firstDevice).toBeTruthy()
+    // A device far past the 40 the old dropdown stopped at, found by typing part of its ID.
+    const target = 'ZYPP-DEL-0777'
+    const device = page.getByRole('combobox', { name: 'Device', exact: true })
+    await device.click()
+    await device.fill('0777')
+    await page.getByRole('option', { name: new RegExp(`^${target}`) }).click()
 
-    await device.selectOption(firstDevice as string)
-
-    await expect(page).toHaveURL(new RegExp(`device=${firstDevice}`))
-    await expect(device).toHaveValue(firstDevice as string)
+    await expect(page).toHaveURL(new RegExp(`device=${target}`))
+    await expect(device).toHaveValue(new RegExp(`^${target}`))
     // Not just the control and the URL — the scope chip, and therefore the
     // panels behind it, must actually have switched.
     await expect(page.getByText('device scope')).toBeVisible()
@@ -39,7 +40,7 @@ test.describe('scope', () => {
     // not fall back to "All devices" while the URL still names one.
     await page.reload()
     await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
-    await expect(device).toHaveValue(firstDevice as string)
+    await expect(device).toHaveValue(new RegExp(`^${target}`))
     await expect(page.getByText('device scope')).toBeVisible()
   })
 

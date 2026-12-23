@@ -20,6 +20,14 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+
+  // Assertions wait up to 10s, not Playwright's default 5s. These tests run
+  // against the Vite dev server, where the first queries of a page wait on a
+  // cold Web Worker and on-demand module transforms; with several workers (or a
+  // busy machine, or a slow CI runner) that alone can pass 5s, and the Orbit and
+  // Ledger checks failed on exactly that while passing alone. A real failure
+  // still fails, only a little later.
+  expect: { timeout: 10_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : [['list']],
 

@@ -100,10 +100,15 @@ export function EnergyBridgeBody({ rows, previousRows, groupBy, unit, decimals }
           );
         })}
       </svg>
-      <ul className="mt-1.5 flex justify-around text-[10px] text-muted">
+      <ul className="mt-1.5 flex justify-around text-[12px] text-muted">
         {steps.map((s) => (
-          <li key={s.label} className="max-w-[20%] truncate text-center" title={s.label}>
-            {s.label}
+          <li key={s.label} className="min-w-0 flex-1 px-0.5 text-center" title={`${s.label}: ${s.kind === "delta" && s.displayValue >= 0 ? "+" : ""}${formatValue(s.displayValue, unit, decimals)}`}>
+            <span className="block truncate">{s.label}</span>
+            {/* The bars alone showed that something changed, never by how much. */}
+            <span className="block truncate tabular-nums text-ink">
+              {s.kind === "delta" && s.displayValue >= 0 ? "+" : ""}
+              {formatValue(s.displayValue, unit, decimals)}
+            </span>
           </li>
         ))}
       </ul>

@@ -3,7 +3,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { signIn, TEST_USER } from './fixtures'
+import { signIn, TEST_USER, waitForApp } from './fixtures'
 
 test.describe('authentication', () => {
   test('an unauthenticated visit is sent to login and returned to the exact page it asked for', async ({ page }) => {
@@ -23,7 +23,8 @@ test.describe('authentication', () => {
     await expect(page).toHaveURL(/device=ZYPP-DEL-0003/)
     await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
     await expect(page.getByRole('button', { name: '24h' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByLabel('Device', { exact: true })).toHaveValue('ZYPP-DEL-0003')
+    // The control shows the device's label, which adds its status when it is not live.
+    await expect(page.getByLabel('Device', { exact: true })).toHaveValue(/^ZYPP-DEL-0003/)
   })
 
   test('a malformed email never reaches the dashboard', async ({ page }) => {
@@ -41,6 +42,7 @@ test.describe('authentication', () => {
   test('a signed-in session survives a reload', async ({ page }) => {
     await signIn(page)
     await page.reload()
+    await waitForApp(page)
 
     await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
     await expect(page).not.toHaveURL(/\/login/)

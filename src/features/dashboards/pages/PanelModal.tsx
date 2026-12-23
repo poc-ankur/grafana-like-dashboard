@@ -21,7 +21,7 @@ import { VIZ_LABELS } from "../../../shared/charts/registry";
 import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
 import { LEVEL_FILL } from "../../../shared/charts/types/helpers";
 import { reportingLevel } from "../domain/orbitChrome";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { ago, formatValue } from "../../../shared/time";
 import type { Freshness, QueryResult } from "../../../shared/query/types";
 import { COHORT_LABELS, getFleet } from "../../../shared/catalog/fleet";
@@ -55,7 +55,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | null }) {
-  const scope = useScope();
+  // Selectors, not the whole store: the live ticker bumps `tick` every few
+  // seconds, and this dialog does not read it.
+  const fleetId = useScope((s) => s.fleetId);
+  const deviceId = useScope((s) => s.deviceId);
+  const region = useScope((s) => s.region);
+  const range = useScope((s) => s.range);
   const unit = unitFor(spec);
   const thresholds = effectiveThresholds(spec);
   const fresh = result?.freshness ?? null;
@@ -93,10 +98,10 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
       </Section>
 
       <Section title="Reading now">
-        <Row label="Project">{getFleet(scope.fleetId)?.name ?? scope.fleetId}</Row>
-        <Row label="Device">{scope.deviceId ?? "all (fleet scope)"}</Row>
-        <Row label="Region">{scope.region ?? "all"}</Row>
-        <Row label="Range">{scope.range}</Row>
+        <Row label="Project">{getFleet(fleetId)?.name ?? fleetId}</Row>
+        <Row label="Device">{deviceId ?? "all (fleet scope)"}</Row>
+        <Row label="Region">{region ?? "all"}</Row>
+        <Row label="Range">{range}</Row>
       </Section>
 
       <Section title="Freshness">

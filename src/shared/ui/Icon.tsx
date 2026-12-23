@@ -43,6 +43,26 @@ const ICONS = {
   sparkle: "wand-magic-sparkles",
   sun: "sun",
   topology: "diagram-project",
+  // One per visualization type, for the editor's chart picker.
+  vizBar: "bars-staggered",
+  vizBox: "arrows-left-right-to-line",
+  vizBubble: "braille",
+  vizCalendar: "calendar-days",
+  vizDonut: "chart-pie",
+  vizEnergy: "bolt",
+  vizFunnel: "filter",
+  vizGauge: "gauge-high",
+  vizGeo: "location-dot",
+  vizHeatmap: "table-cells",
+  vizHistogram: "chart-column",
+  vizLine: "chart-line",
+  vizRadar: "crosshairs",
+  vizRange: "arrows-up-down",
+  vizStat: "hashtag",
+  vizStates: "timeline",
+  vizTable: "table",
+  vizTreemap: "table-cells-large",
+  vizUptime: "grip-lines",
 } as const;
 
 export type IconName = keyof typeof ICONS;

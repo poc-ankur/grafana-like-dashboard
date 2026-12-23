@@ -35,4 +35,29 @@ describe('EnergyBridgeBody', () => {
     const { container } = render(<EnergyBridgeBody rows={[]} previousRows={[]} decimals={1} />)
     expect(container).toBeEmptyDOMElement()
   })
+
+  // Regression: bars with names but no numbers, in 10px text.
+  it('writes each bar\'s value under its name, with the sign on changes', () => {
+    const rows = [
+      makeSnapshotRow({ deviceId: 'a', region: 'Delhi', value: 30, stale: false }),
+      makeSnapshotRow({ deviceId: 'b', region: 'Pune', value: 5, stale: false }),
+    ]
+    const previousRows = [
+      makeSnapshotRow({ deviceId: 'a', region: 'Delhi', value: 20, stale: false }),
+      makeSnapshotRow({ deviceId: 'b', region: 'Pune', value: 12, stale: false }),
+    ]
+    render(<EnergyBridgeBody rows={rows} previousRows={previousRows} groupBy="region" unit="kWh" decimals={0} />)
+
+    expect(screen.getByText('32 kWh')).toBeVisible() // Previous: 20 + 12
+    expect(screen.getByText('+10 kWh')).toBeVisible() // Delhi rose
+    expect(screen.getByText('-7 kWh')).toBeVisible() // Pune fell
+    expect(screen.getByText('35 kWh')).toBeVisible() // Current: 30 + 5
+  })
+
+  it('keeps its labels at the 12px minimum the rest of the app uses', () => {
+    const rows = [makeSnapshotRow({ deviceId: 'a', region: 'Delhi', value: 30, stale: false })]
+    const previousRows = [makeSnapshotRow({ deviceId: 'a', region: 'Delhi', value: 20, stale: false })]
+    const { container } = render(<EnergyBridgeBody rows={rows} previousRows={previousRows} groupBy="region" decimals={0} />)
+    expect(container.querySelector('ul')!.className).not.toContain('text-[10px]')
+  })
 })

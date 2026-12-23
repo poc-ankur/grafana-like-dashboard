@@ -435,6 +435,9 @@ export function deviceSeries(
   return { points, lastAt };
 }
 
+/** The share of reporting devices a bucket needs behind it to be drawn. */
+export const MIN_CONTRIBUTING_SHARE = 0.5;
+
 /**
  * Bucketed aggregate across many devices.
  *
@@ -474,6 +477,16 @@ export function aggregateSeries(
   const effectiveAggregation = stream.derived ? "sum" : aggregation;
   const samplers = members.map((d) => makeSampler(d, streamName, field, now));
 
+  // A bucket is only drawn if at least this share of the reporting devices
+  // contributed to it. Without it, the final bucket is built from whichever few
+  // devices were heard from most recently (a live device is last heard from
+  // seconds before "now", and the window's end can sit a few seconds behind the
+  // worker's clock), and a line plunges at its right edge on an average over a
+  // sliver of the fleet. Dropping that bucket is the honest choice: no point is
+  // better than a misleading one.
+  const reporting = devices.length - staleCount;
+  const minContributors = Math.max(1, Math.ceil(reporting * MIN_CONTRIBUTING_SHARE));
+
   for (let t = from; t <= to; t += step) {
     let sum = 0;
     let count = 0;
@@ -498,7 +511,7 @@ export function aggregateSeries(
       if (effectiveAggregation === "p95") samples.push(v);
     }
 
-    if (count === 0) continue;
+    if (count < minContributors) continue;
 
     let value: number;
     if (enumCounts) {

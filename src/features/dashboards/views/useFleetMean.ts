@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
+import { useUi } from "../../../app/uiStore";
 import type { QueryRequest } from "../../../shared/query/types";
 
 export function useFleetMean(
@@ -20,7 +21,9 @@ export function useFleetMean(
     () => ({ mode: "timeseries", stream, fields: [field], aggregation: "avg", seriesLimit: 1, maxPoints: 60, ...request }),
     [stream, field, request],
   );
-  const { result } = useQuery(req, [req], HIGH_PRIORITY);
+  // A forced fault changes what comes back without changing the request.
+  const forcedFault = useUi((s) => s.forcedFault);
+  const { result } = useQuery(req, [req, forcedFault], HIGH_PRIORITY);
   if (result.status !== "ok") return null;
   const last = result.series[0]?.points.at(-1);
   return last ? last[1] : null;

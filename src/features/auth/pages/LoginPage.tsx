@@ -20,37 +20,10 @@ import { useAuth } from '../data/authStore'
 import { BytebeamLogo } from '../../../shared/brand/BytebeamLogo'
 import { Icon } from '../../../shared/ui/Icon'
 import { ShowcaseCarousel } from './ShowcaseCarousel'
-
-/** How long the sign-in hands off: the dark brand column and the form fade into
- *  the canvas — already the app's theme — before the app (and its boot screen)
- *  takes over, so the only change in brightness is the column that is leaving,
- *  and it eases rather than snaps. */
-export const HANDOFF_MS = 320
+import { DEMO_EMAIL, DEMO_PASSWORD, HANDOFF_MS, validateSignIn, type FieldErrors } from '../domain/signIn'
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
-}
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-/** The demo identity the one-tap button fills — the same one the e2e suite uses. */
-export const DEMO_EMAIL = 'operator@fleet.test'
-const DEMO_PASSWORD = 'demo'
-
-interface FieldErrors {
-  email?: string
-  password?: string
-}
-
-/** Per-field validation, so each message sits next to (and is announced with)
- *  the field it is about, rather than one line covering both. */
-export function validateSignIn(email: string, password: string): FieldErrors {
-  const errors: FieldErrors = {}
-  const trimmed = email.trim()
-  if (!trimmed) errors.email = 'Enter your email.'
-  else if (!EMAIL_RE.test(trimmed)) errors.email = 'Enter a valid email address.'
-  if (!password.trim()) errors.password = 'Enter your password.'
-  return errors
 }
 
 const inputClass =
@@ -124,26 +97,31 @@ export function LoginPage() {
           " px-12 py-10 text-shell-ink lg:sticky lg:top-0 lg:flex lg:h-svh xl:px-16"
         }
       >
-        {/* One column of content, sized so the screenshot frame (1208:900, the
-            app without its sidebar) is as large as the viewport height allows;
-            the logo, copy, frame and footnote all share its left edge. */}
-        <div className="flex h-full w-[min(100%,calc((100svh-462px)*1.342))] max-w-[880px] flex-col [@media(min-width:1920px)_and_(min-height:880px)]:max-w-none [@media(min-width:1920px)_and_(min-height:880px)]:[zoom:1.25] [@media(min-width:1920px)_and_(min-height:880px)]:w-[min(100%,calc((100svh/1.25-520px)*1.342))] [@media(min-width:2560px)_and_(min-height:1300px)]:[zoom:1.6] [@media(min-width:2560px)_and_(min-height:1300px)]:w-[min(100%,calc((100svh/1.6-520px)*1.342))] [@media(min-width:3200px)_and_(min-height:1700px)]:[zoom:2.1] [@media(min-width:3200px)_and_(min-height:1700px)]:w-[min(100%,calc((100svh/2.1-520px)*1.342))] justify-between gap-6">
+        {/* One column of content that uses the full column width (capped for
+            readability). The carousel's frame is the screen's own aspect, so the
+            screenshot is as large as the column allows rather than derived from
+            the window height. On 2K/4K the column is zoomed to keep proportion. */}
+        <div className="flex h-full w-full max-w-[880px] flex-col gap-6 [@media(min-width:1920px)_and_(min-height:880px)]:[zoom:1.25] [@media(min-width:2560px)_and_(min-height:1300px)]:[zoom:1.6] [@media(min-width:3200px)_and_(min-height:1700px)]:[zoom:2.1]">
           {/* The maker's mark leads: BytePrism is a Bytebeam product, and the
               page should say so before it says anything else. */}
           <BytebeamLogo height={44} />
 
-          <div>
-            <p className="text-[32px] leading-[1.15] font-semibold tracking-[-0.02em]">
-              BytePrism
-              <span className="ml-2.5 align-middle text-[14px] font-medium tracking-normal text-shell-muted">by Bytebeam</span>
-            </p>
-            <p className="mt-2 mb-7 text-[16px] leading-relaxed text-shell-muted">
-              Fleet telemetry that never misrepresents its own data.
-            </p>
+          {/* Heading and tour travel together, centred between the logo and the
+              footnote, so a tall window gets even air rather than orphaned rows. */}
+          <div className="my-auto flex min-h-0 shrink flex-col gap-6">
+            <div className="shrink-0">
+              <p className="text-[32px] leading-[1.15] font-semibold tracking-[-0.02em]">
+                BytePrism
+                <span className="ml-2.5 align-middle text-[14px] font-medium tracking-normal text-shell-muted">by Bytebeam</span>
+              </p>
+              <p className="mt-2 text-[16px] leading-relaxed text-shell-muted">
+                Fleet telemetry that never misrepresents its own data.
+              </p>
+            </div>
             <ShowcaseCarousel theme="dark" />
           </div>
 
-          <p className="text-[12px] text-shell-muted">Product screenshots over generated demo data · nothing leaves your browser</p>
+          <p className="shrink-0 text-[12px] text-shell-muted">Product screenshots over generated demo data · nothing leaves your browser</p>
         </div>
       </aside>
 

@@ -74,6 +74,27 @@ const waiting: Waiting[] = [];
 const sent = new Map<number, ReturnType<typeof setTimeout>>();
 const pending = new Map<number, (response: QueryResponse) => void>();
 
+/**
+ * Queries asked for and not yet answered or aborted, by when they were asked.
+ * The live ticker reads this: it moves every panel's query window, which aborts
+ * and re-queues whatever has not been answered, so ticking while the board is
+ * still loading cancels the queries at the back of the line before they get a
+ * turn, and on a slow machine they never load. See busyQueryCount.
+ */
+const active = new Map<number, number>();
+
+/** A query unanswered this long is treated as lost, so one lost reply cannot
+ *  stop the live updates for good. */
+export const BUSY_MAX_AGE_MS = 15_000;
+
+/** How many queries are still outstanding (and not lost). */
+export function busyQueryCount(): number {
+  const now = Date.now();
+  let count = 0;
+  for (const askedAt of active.values()) if (now - askedAt < BUSY_MAX_AGE_MS) count++;
+  return count;
+}
+
 function dispatch(): void {
   while (inFlight < MAX_IN_FLIGHT && waiting.length > 0) {
     let best = 0;
@@ -108,6 +129,7 @@ export function resetQueryClientForTests(): void {
   sent.clear();
   waiting.length = 0;
   pending.clear();
+  active.clear();
   inFlight = 0;
   worker = null;
 }
@@ -146,6 +168,7 @@ export function query(request: QueryRequest, signal?: AbortSignal, options: Quer
 
   const id = nextId++;
   const w = ensureWorker();
+  active.set(id, Date.now());
 
   return new Promise<QueryResponse>((resolve, reject) => {
     let settled = false;
@@ -153,6 +176,7 @@ export function query(request: QueryRequest, signal?: AbortSignal, options: Quer
     const onAbort = () => {
       if (settled) return;
       settled = true;
+      active.delete(id);
       pending.delete(id);
       clearTimeout(timer);
       // Not yet sent: drop it from the queue. Already sent: its reply (or the
@@ -166,6 +190,7 @@ export function query(request: QueryRequest, signal?: AbortSignal, options: Quer
     const finish = (response: QueryResponse) => {
       if (settled) return;
       settled = true;
+      active.delete(id);
       signal?.removeEventListener("abort", onAbort);
       resolve(response);
     };

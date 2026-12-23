@@ -10,7 +10,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useDashboard } from "../data/dashboardsStore";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 import { useUi } from "../../../app/uiStore";
 import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
@@ -228,14 +228,10 @@ export function LedgerChrome() {
   const deviceId = useScope((s) => s.deviceId);
   const region = useScope((s) => s.region);
   const range = useScope((s) => s.range);
-  const tick = useScope((s) => s.tick);
+  const now = useScope((s) => s.now);
   const forcedFault = useUi((s) => s.forcedFault);
 
-  const ctx = useMemo<ScopeContext>(
-    () => ({ fleetId, deviceId, region, range, now: Date.now() }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fleetId, deviceId, region, range, tick],
-  );
+  const ctx = useMemo<ScopeContext>(() => ({ fleetId, deviceId, region, range, now }), [fleetId, deviceId, region, range, now]);
 
   const heartbeatRequest = useMemo<QueryRequest>(() => {
     const { from, to } = resolveRange(range, ctx.now);
@@ -251,15 +247,13 @@ export function LedgerChrome() {
       aggregation: "last",
       seriesLimit: 1,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fleetId, deviceId, region, range, ctx.now, forcedFault]);
-  const { result: heartbeat } = useQuery(heartbeatRequest, [heartbeatRequest], HIGH_PRIORITY);
+  }, [fleetId, deviceId, region, range, ctx.now]);
+  const { result: heartbeat } = useQuery(heartbeatRequest, [heartbeatRequest, forcedFault], HIGH_PRIORITY);
 
   const scopeWindow = useMemo(() => {
     const { from, to } = resolveRange(range, ctx.now);
     return { fleetId, deviceId: deviceId ?? undefined, region: region ?? undefined, from, to };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fleetId, deviceId, region, range, ctx.now, forcedFault]);
+  }, [fleetId, deviceId, region, range, ctx.now]);
   const avgSoh = useFleetMean("battery", "soh_pct", scopeWindow);
   const avgSoc = useFleetMean("battery", "soc_pct", scopeWindow);
   const avgCellTemp = useFleetMean("battery", "cell_temp_max_c", scopeWindow);

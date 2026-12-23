@@ -13,7 +13,7 @@
 
 import { useUi } from "../../../app/uiStore";
 import { DASH_VIEWS } from "../domain/panelSpec";
-import { DASH_VIEW_LABELS } from "./index";
+import { DASH_VIEW_LABELS } from "./labels";
 import { Icon, type IconName } from "../../../shared/ui/Icon";
 
 const VIEW_ICONS: Record<(typeof DASH_VIEWS)[number], IconName> = {

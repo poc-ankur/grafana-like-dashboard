@@ -9,7 +9,7 @@
 
 import { getFleet } from "../../../shared/catalog/fleet";
 import { useDashboard } from "../data/dashboardsStore";
-import { useScope } from "../../scope/data/scopeStore";
+import { useScope } from "../../../shared/scope/scopeStore";
 
 export function openDashboard(id: string): void {
   const dashboard = useDashboard.getState().dashboards.find((d) => d.id === id);

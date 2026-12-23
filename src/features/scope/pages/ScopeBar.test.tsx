@@ -10,9 +10,16 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useScope } from '../data/scopeStore'
+import { useScope } from '../../../shared/scope/scopeStore'
 import { useUi } from '../../../app/uiStore'
 import { ScopeBar } from './ScopeBar'
+
+/** The device control is a type-to-search combobox: type part of an ID, pick the row. */
+async function pickDevice(id: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Device' }))
+  await userEvent.keyboard(id)
+  await userEvent.click(screen.getByRole('option', { name: new RegExp(`^${id}`) }))
+}
 
 describe('ScopeBar', () => {
   beforeEach(() => {
@@ -29,9 +36,8 @@ describe('ScopeBar', () => {
 
   it('switches the dashboard into device scope when a device is picked', async () => {
     render(<ScopeBar />)
-    const device = screen.getByLabelText('Device')
 
-    await userEvent.selectOptions(device, 'ZYPP-DEL-0001')
+    await pickDevice('ZYPP-DEL-0001')
 
     expect(useScope.getState().deviceId).toBe('ZYPP-DEL-0001')
     expect(useScope.getState().scope).toBe('device')
@@ -39,10 +45,10 @@ describe('ScopeBar', () => {
 
   it('returns to fleet scope when the device selection is cleared', async () => {
     render(<ScopeBar />)
-    const device = screen.getByLabelText('Device')
 
-    await userEvent.selectOptions(device, 'ZYPP-DEL-0001')
-    await userEvent.selectOptions(device, '')
+    await pickDevice('ZYPP-DEL-0001')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Device' }))
+    await userEvent.click(screen.getByRole('option', { name: 'All devices (fleet scope)' }))
 
     expect(useScope.getState().deviceId).toBeNull()
     expect(useScope.getState().scope).toBe('fleet')
@@ -75,29 +81,49 @@ describe('ScopeBar', () => {
     expect(group).toBeVisible()
   })
 
-  it('offers every region present in the selected fleet, plus an all-regions option', () => {
+  // A fleet with one region has nothing to narrow by; the control would be a
+  // dead choice. (The scooter projects have one region each; the truck and
+  // storage projects have several, and show it — see below.)
+  it('hides the region control for a fleet with a single region', () => {
     render(<ScopeBar />)
-    const region = screen.getByLabelText('Region')
-
-    expect(region).toHaveValue('')
-    expect(screen.getByRole('option', { name: 'All regions' })).toBeVisible()
-    // Metro Delivery 2W's own region, not some other fleet's — this is what the
-    // previous version of this test never actually checked for.
-    expect(screen.getByRole('option', { name: 'Delhi NCR' })).toBeVisible()
-    expect(screen.queryByRole('option', { name: 'Bengaluru' })).toBeNull()
+    expect(screen.queryByLabelText('Region')).not.toBeInTheDocument()
   })
 
-  it('shows the scoped device even when it falls outside the visible slice', () => {
-    // The dropdown only lists the fleet's first 40 devices; a device picked
-    // some other way (a table row, a shared link) can easily fall outside
-    // that window. The control must still show it, not silently fall back to
-    // "All devices (fleet scope)" while every panel reads one device.
+  it('still shows an active region filter, so it can be seen and cleared', async () => {
+    useScope.setState({ region: 'Delhi NCR' })
+    render(<ScopeBar />)
+
+    const region = screen.getByLabelText('Region')
+    expect(region).toHaveValue('Delhi NCR')
+
+    await userEvent.selectOptions(region, '')
+    expect(useScope.getState().region).toBeNull()
+  })
+
+  // The list used to stop at the first 40 of 1,200 devices, so most of them
+  // could not be reached at all.
+  it('reaches a device far past the old 40-device cut-off, by typing part of its ID', async () => {
+    render(<ScopeBar />)
+
+    await pickDevice('ZYPP-DEL-1199')
+
+    expect(useScope.getState().deviceId).toBe('ZYPP-DEL-1199')
+    expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('ZYPP-DEL-1199')
+  })
+
+  it('finds a device by the last digits alone', async () => {
+    render(<ScopeBar />)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Device' }))
+    await userEvent.keyboard('1199')
+
+    expect(screen.getByRole('option', { name: 'ZYPP-DEL-1199' })).toBeInTheDocument()
+  })
+
+  it('shows the scoped device in the control, never "All devices", while panels read one', () => {
     useScope.setState({ deviceId: 'ZYPP-DEL-0050', scope: 'device' })
     render(<ScopeBar />)
 
-    const device = screen.getByLabelText('Device', { exact: true }) as HTMLSelectElement
-    expect(device.value).toBe('ZYPP-DEL-0050')
-    expect(screen.getByRole('option', { name: /^ZYPP-DEL-0050/ })).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('ZYPP-DEL-0050')
   })
 
   it('is the page toolbar: the page hands its actions in on the right', () => {

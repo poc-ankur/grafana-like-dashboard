@@ -56,8 +56,10 @@ export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "s
           />
         ))}
       </div>
-      {/* Only worth the row where the band is wide enough to read a time against. */}
-      <div className="mt-1.5 hidden justify-between text-[12px] text-muted @min-[480px]:flex">
+      {/* Always shown: it was hidden below 480px, which left the ordinary 400px
+          panel with a strip of bands that said nothing about when. Two short
+          labels fit at any width a panel can be. */}
+      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
         <span>{clockHM(from)}</span>
         <span>{clockHM(to)}</span>
       </div>

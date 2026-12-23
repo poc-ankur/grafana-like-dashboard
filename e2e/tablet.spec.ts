@@ -5,7 +5,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { signIn } from './fixtures'
+import { DATA_READY, signIn } from './fixtures'
 
 test.use({ viewport: { width: 768, height: 1024 } })
 
@@ -38,7 +38,7 @@ test('Orbit stacks its text above the dial instead of overlapping it', async ({ 
   await page.getByRole('button', { name: 'Orbit' }).click()
   const headline = page.getByRole('region', { name: 'Fleet Overview' }).getByRole('heading', { level: 2 })
   const dial = page.getByRole('img', { name: /percent of devices reporting/ })
-  await expect(dial).toBeVisible()
+  await expect(dial).toBeVisible(DATA_READY)
   const h = (await headline.boundingBox())!
   const d = (await dial.boundingBox())!
   expect(d.y).toBeGreaterThanOrEqual(h.y + h.height)

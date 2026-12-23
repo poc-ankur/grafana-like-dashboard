@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { migrate, SCHEMA_VERSION } from "./dashboardsStore";
+import { migrate, SCHEMA_VERSION } from "./migrate";
 import { dashboardSchema } from "../domain/panelSpec";
 
 /**
@@ -179,8 +179,8 @@ describe("v4 → v5", () => {
 
 describe("mergeLegacy", () => {
   it("puts a legacy dashboard in the seed slot with its id, under the seed's name and project", async () => {
-    const { mergeLegacy } = await import("./dashboardsStore");
-    const { seedDashboards } = await import("./seeds");
+    const { mergeLegacy } = await import("./migrate");
+    const { seedDashboards } = await import("./seed");
     const legacy = dashboardSchema.parse(migrate(1, structuredClone(v1)));
     const merged = mergeLegacy(legacy, seedDashboards());
     expect(merged).toHaveLength(5);
@@ -190,8 +190,8 @@ describe("mergeLegacy", () => {
   });
 
   it("keeps a legacy dashboard with an unknown id alongside the seeds", async () => {
-    const { mergeLegacy } = await import("./dashboardsStore");
-    const { seedDashboards } = await import("./seeds");
+    const { mergeLegacy } = await import("./migrate");
+    const { seedDashboards } = await import("./seed");
     const legacy = { ...dashboardSchema.parse(migrate(1, structuredClone(v1))), id: "stress" };
     expect(mergeLegacy(legacy, seedDashboards()).map((d) => d.id)).toContain("stress");
   });
