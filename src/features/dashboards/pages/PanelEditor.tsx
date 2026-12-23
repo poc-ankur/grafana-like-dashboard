@@ -12,7 +12,7 @@ import { useDashboard } from "../data/dashboardsStore";
 import { STREAMS, getField, getStream, mqttTopic } from "../../../shared/catalog/streams";
 import { COHORT_LABELS, COHORTS } from "../../../shared/catalog/fleet";
 import { AGGREGATION_LABELS } from "../../../shared/query/labels";
-import type { PanelSpec } from "../domain/panelSpec";
+import { isCoordinate, mapOptions, type MapOptions, type PanelSpec } from "../domain/panelSpec";
 import { VizPicker } from "./VizPicker";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { Icon } from "../../../shared/ui/Icon";
@@ -99,6 +99,9 @@ export function PanelEditor() {
 
   const apply = () => setEditing(null);
 
+  const mapSettings = mapOptions(spec);
+  const patchMap = (next: Partial<MapOptions>) => patch({ options: { ...spec.options, map: { ...mapSettings, ...next } } });
+
   const stream = getStream(spec.query.stream);
   const fieldSpec = getField(spec.query.stream, spec.query.field);
 
@@ -168,6 +171,31 @@ export function PanelEditor() {
 
       <VizPicker key={spec.id} value={spec.viz} onChange={(viz) => patch({ viz })} />
 
+      {spec.viz === "map" && (
+        <div>
+          <label className={label} htmlFor="panel-map-colour">Colour markers by</label>
+          <select
+            id="panel-map-colour"
+            className={field}
+            value={mapSettings.colorBy}
+            onChange={(e) => {
+              const colorBy = e.target.value as "health" | "value";
+              const stuck = colorBy === "value" && isCoordinate(spec.query.stream, spec.query.field);
+              patch({
+                query: stuck ? { ...spec.query, field: "hdop" } : spec.query,
+                options: { ...spec.options, map: { ...mapSettings, colorBy } },
+              });
+            }}
+          >
+            <option value="health">Device health</option>
+            <option value="value">A reading</option>
+          </select>
+          <p className="mt-1 text-[12px] leading-snug text-muted">Positions always come from each device's GPS.</p>
+        </div>
+      )}
+
+      {!(spec.viz === "map" && mapSettings.colorBy === "health") && (
+      <>
       <div className="grid grid-cols-2 gap-2.5">
         <div>
           <label className={label} htmlFor="panel-stream">Stream</label>
@@ -181,7 +209,7 @@ export function PanelEditor() {
                 query: {
                   ...spec.query,
                   stream: e.target.value,
-                  field: next?.fields[0]?.key ?? spec.query.field,
+                  field: next?.fields.find((f) => spec.viz !== "map" || !isCoordinate(next.name, f.key))?.key ?? spec.query.field,
                   extraFields: [],
                   // A platform-computed stream is always a device count.
                   aggregation: next?.derived ? "sum" : spec.query.aggregation,
@@ -204,9 +232,11 @@ export function PanelEditor() {
             onChange={(e) => patch({ query: { ...spec.query, field: e.target.value } })}
             aria-describedby="panel-field-about"
           >
-            {(stream?.fields ?? []).map((f) => (
-              <option key={f.key} value={f.key}>{f.label}{f.unit ? ` (${f.unit})` : ""}</option>
-            ))}
+            {(stream?.fields ?? [])
+              .filter((f) => spec.viz !== "map" || !isCoordinate(spec.query.stream, f.key))
+              .map((f) => (
+                <option key={f.key} value={f.key}>{f.label}{f.unit ? ` (${f.unit})` : ""}</option>
+              ))}
           </select>
         </div>
       </div>
@@ -223,6 +253,39 @@ export function PanelEditor() {
           </details>
         )}
       </div>
+
+      </>
+      )}
+
+      {spec.viz === "map" && (
+        <>
+          <div>
+            <label className={label} htmlFor="panel-map-size">Marker size by</label>
+            <select
+              id="panel-map-size"
+              className={field}
+              value={mapSettings.size ? `${mapSettings.size.stream}.${mapSettings.size.field}` : ""}
+              onChange={(e) => {
+                const [s, f] = e.target.value.split(".");
+                patchMap({ size: s && f ? { stream: s, field: f } : null });
+              }}
+            >
+              <option value="">Same size for all</option>
+              {STREAMS.map((s) => (
+                <optgroup key={s.name} label={s.label}>
+                  {s.fields.filter((f) => f.kind === "numeric" && s.name !== "gps").map((f) => (
+                    <option key={f.key} value={`${s.name}.${f.key}`}>{f.label}{f.unit ? ` (${f.unit})` : ""}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          <label className="flex items-center gap-2 text-[13px] text-ink">
+            <input type="checkbox" checked={mapSettings.cluster} onChange={(e) => patchMap({ cluster: e.target.checked })} />
+            Group nearby devices
+          </label>
+        </>
+      )}
 
       {VIZ_REGISTRY[spec.viz].fieldArity !== 1 && (
         <div>
@@ -276,6 +339,8 @@ export function PanelEditor() {
         </div>
       )}
 
+      {/* A map draws each device where it is, so there is nothing to aggregate. */}
+      {spec.viz !== "map" && (
       <div className="grid grid-cols-2 gap-2.5">
         <div>
           <label className={label} htmlFor="panel-agg">Aggregation</label>
@@ -310,6 +375,8 @@ export function PanelEditor() {
           </select>
         </div>
       </div>
+
+      )}
 
       <div>
         <label className={label} htmlFor="panel-cohort">Cohort</label>

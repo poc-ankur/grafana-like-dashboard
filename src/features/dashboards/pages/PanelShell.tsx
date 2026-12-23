@@ -8,7 +8,7 @@
  */
 
 import type { ReactNode } from "react";
-import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow } from "../../../shared/query/types";
+import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow, TrackData } from "../../../shared/query/types";
 import { ago, clockHM } from "../../../shared/time";
 import { reportingLevel } from "../domain/orbitChrome";
 import { Icon } from "../../../shared/ui/Icon";
@@ -26,7 +26,9 @@ interface PanelShellProps {
   /** Stretch the body to the panel's height, for panels inside the grid. */
   fill?: boolean;
   /** Rendered only in the ok state, so children never handle undefined data. */
-  children: (data: { series: Series[]; rows: SnapshotRow[]; freshness: Freshness }) => ReactNode;
+  children: (data: { series: Series[]; rows: SnapshotRow[]; freshness: Freshness; track?: TrackData }) => ReactNode;
+  /** Words for an empty reason this kind of panel explains differently. */
+  emptyCopy?: Partial<Record<EmptyReason, { title: string; body: string }>>;
   onClearFilters?: () => void;
   onWidenRange?: () => void;
   onExplain?: () => void;
@@ -149,6 +151,7 @@ export function PanelShell({
   refreshing = false,
   fill = false,
   children,
+  emptyCopy,
   onClearFilters,
   onWidenRange,
   onExplain,
@@ -204,7 +207,7 @@ export function PanelShell({
         {result.status === "loading" && <Skeleton />}
 
         {result.status === "empty" && (
-          <StateMessage heading={EMPTY_COPY[result.reason].title} headingClassName="text-ink" explanation={EMPTY_COPY[result.reason].body}>
+          <StateMessage heading={emptyCopy?.[result.reason]?.title ?? EMPTY_COPY[result.reason].title} headingClassName="text-ink" explanation={emptyCopy?.[result.reason]?.body ?? EMPTY_COPY[result.reason].body}>
             {EMPTY_COPY[result.reason].action === "clear" && onClearFilters && (
               <button
                 type="button"
@@ -248,8 +251,9 @@ export function PanelShell({
           </StateMessage>
         )}
 
-        {result.status === "ok" && result.series.length === 0 && result.rows.length === 0 ? (
+        {result.status === "ok" && !result.track && result.series.length === 0 && result.rows.length === 0 ? (
           // The stale state with nothing to draw: every device in scope was
+          // A map is not such a case: it still shows each device where it was.
           // silent for the whole window. Said in words, so it cannot be read
           // as an empty chart or a quiet fleet.
           <StateMessage
@@ -262,7 +266,7 @@ export function PanelShell({
             explanation={`Last data ${clockHM(result.freshness.lastAt)} (${ago(result.freshness.lastAt)}). Nothing is drawn rather than a line they did not send.`}
           />
         ) : (
-          result.status === "ok" && children({ series: result.series, rows: result.rows, freshness: result.freshness })
+          result.status === "ok" && children({ series: result.series, rows: result.rows, freshness: result.freshness, track: result.track })
         )}
       </div>
 

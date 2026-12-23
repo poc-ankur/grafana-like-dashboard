@@ -56,6 +56,8 @@ const AGGREGATIONS = ["avg", "min", "max", "sum", "count", "last", "p95"] as con
 const GROUPINGS = ["fleet", "region", "model", "firmware", "cohort", "device"] as const;
 
 function asViz(value: string | undefined, fallback: VizType): VizType {
+  // The type Map replaced; a recorded or model answer may still name it.
+  if (value === "geoScatter") return "map";
   return (VIZ_TYPES as readonly string[]).includes(value ?? "") ? (value as VizType) : fallback;
 }
 
@@ -144,11 +146,15 @@ export function draftToResult(draft: PanelDraft, prompt: string, source: Provide
   const cohort = readCohort(draft.cohort);
   // A title that names a cohort the panel does not read would misdescribe it.
   const titleClaimsDroppedCohort = cohort.repair !== null && cohort.cohort === null && /cohort/i.test(draft.title ?? "");
+  // A map places devices itself, so a coordinate is never the thing to colour.
+  const coordinate = viz === "map" && outcome.stream === "gps" && (outcome.fieldKey === "lat" || outcome.fieldKey === "lon");
+  const fieldKey = coordinate ? "hdop" : outcome.fieldKey;
   const spec = makePanel({
-    title: (!titleClaimsDroppedCohort && draft.title?.slice(0, 80)) || defaultTitle(outcome.stream, outcome.fieldKey),
+    title: (!titleClaimsDroppedCohort && draft.title?.slice(0, 80)) || defaultTitle(outcome.stream, fieldKey),
     viz,
     stream: outcome.stream,
-    field: outcome.fieldKey,
+    field: fieldKey,
+    map: viz === "map" ? { colorBy: outcome.stream === "gps" ? "health" : "value" } : undefined,
     aggregation: asAggregation(draft.aggregation, viz === "stat" || viz === "gauge" ? "last" : "avg"),
     groupBy: asGroupBy(draft.groupBy),
     cohort: cohort.cohort,
@@ -224,6 +230,10 @@ export const localProvider: NlPanelProvider = {
   parse: async (prompt, context) => {
     const text = prompt.toLowerCase();
     const entries = entriesForProject(context.fleetId);
+
+    // Asking where something is means a map, whatever else the words match.
+    const map = mapDraft(text, entries);
+    if (map) return draftToResult({ ...map, range: detectRange(text) }, prompt, "local");
 
     // Bytebeam's own vocabulary first: "OTA success for cohort B" names no
     // catalog field, so word overlap alone would guess wrong.
@@ -324,6 +334,24 @@ export function entriesForProject(fleetId: string): CatalogEntry[] {
 }
 
 /** Words that describe the request rather than the data, removed before matching. */
+/** Readings a map can be coloured by, in the words people use. Each keyword
+ *  lists candidates; the first this project actually sends wins. */
+const MAP_READINGS: ReadonlyArray<{ match: RegExp; fields: ReadonlyArray<readonly [string, string]> }> = [
+  { match: /\bspeed\b|\bfast\b/, fields: [["haul_trip", "speed_kmph"], ["vehicle", "speed_kmph"]] },
+  { match: /\bbattery\b|\bcharge\b|\bsoc\b/, fields: [["battery", "soc_pct"], ["ev_powertrain", "pack_soc_pct"]] },
+  { match: /\bfuel\b/, fields: [["j1939_engine", "fuel_level_pct"]] },
+];
+
+/** "map of trucks", "where are my scooters", "battery charge on a map". */
+function mapDraft(text: string, entries: CatalogEntry[]): PanelDraft | null {
+  if (!/\bmap\b|\bwhere (are|is)\b|\b(locations?|positions?) of\b/.test(text)) return null;
+  const wanted = MAP_READINGS.find((r) => r.match.test(text));
+  const found = wanted?.fields.find(([stream, field]) => entries.some((e) => e.stream === stream && e.field === field));
+  const [stream, field] = found ?? ["gps", "hdop"];
+  const label = entries.find((e) => e.stream === stream && e.field === field)?.label;
+  return { viz: "map", stream, field, title: found && label ? `${label} map` : "Vehicle map" };
+}
+
 function stripIntent(text: string): string {
   return text
     .replace(/\b(show|me|the|a|an|of|for|over|in|on|last|past|chart|graph|panel|please|add|create|plot)\b/g, " ")

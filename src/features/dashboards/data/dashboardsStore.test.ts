@@ -388,7 +388,7 @@ describe("seed layouts per view", () => {
   it("board carries every chart type of the Prism Board mock", () => {
     useDashboard.getState().resetToSeed();
     const vizOnBoard = new Set(freshDashboard().panels.filter((p) => p.layouts.board).map((p) => p.viz));
-    for (const viz of ["stat", "gauge", "timeseries", "bar", "donut", "heatmap", "geoScatter", "treemap", "funnel", "stateTimeline", "histogram", "boxPlot", "bubbleScatter", "radar", "energyBridge", "table", "rangeBars", "calendar", "uptimeStrip"]) {
+    for (const viz of ["stat", "gauge", "timeseries", "bar", "donut", "heatmap", "map", "treemap", "funnel", "stateTimeline", "histogram", "boxPlot", "bubbleScatter", "radar", "energyBridge", "table", "rangeBars", "calendar", "uptimeStrip"]) {
       expect(vizOnBoard.has(viz as never), viz).toBe(true);
     }
   });
@@ -399,9 +399,9 @@ describe("several dashboards (v5)", () => {
     useDashboard.setState({ dashboards: seedDashboards(), activeId: "default", dashboard: seedDashboards()[0]! });
   });
 
-  it("seeds the five Bytebeam views, each opening on a real project", () => {
+  it("seeds the six Bytebeam views, each opening on a real project", () => {
     const seeds = seedDashboards();
-    expect(seeds.map((d) => d.name)).toEqual(["Fleet Overview", "Battery Health", "Truck Operations", "OTA Rollout", "Platform Health & Ingest"]);
+    expect(seeds.map((d) => d.name)).toEqual(["Fleet Overview", "Battery Health", "Truck Operations", "National Freight", "OTA Rollout", "Platform Health & Ingest"]);
     for (const d of seeds) {
       expect(dashboardSchema.safeParse(d).success, d.name).toBe(true);
       expect(getFleet(d.projectId!), d.name).toBeDefined();
@@ -499,7 +499,7 @@ describe("several dashboards (v5)", () => {
     expect(state.dashboard.projectId).toBe("zypp-del");
     expect(state.dashboard.panels).toHaveLength(2);
     expect(state.dashboard.panels[0]!.query.cohort).toBeNull();
-    expect((store["byteprism.dashboard"] as { version: number; dashboards: unknown[] }).dashboards).toHaveLength(5);
+    expect((store["byteprism.dashboard"] as { version: number; dashboards: unknown[] }).dashboards).toHaveLength(6);
   });
 
   it("keeps the good dashboards when one stored v5 dashboard fails validation", async () => {

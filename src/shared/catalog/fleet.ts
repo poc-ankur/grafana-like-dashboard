@@ -20,6 +20,7 @@
  */
 
 import { hashString, mulberry32 } from "../query/worker/prng";
+import { FREIGHT_FLEET_ID, FREIGHT_ROUTE_NAMES } from "./routes";
 
 export type HealthClass = "live" | "degraded" | "stale" | "dead";
 
@@ -172,6 +173,15 @@ export const FLEETS: readonly Fleet[] = [
     kind: "truck",
     mix: [0.9, 0.06, 0.03, 0.01],
     assumed: true,
+  },
+  {
+    id: FREIGHT_FLEET_ID,
+    name: "National Freight Trucks",
+    region: "Delhi–Mumbai",
+    operator: "Fictional national freight carrier",
+    size: 300,
+    kind: "truck",
+    mix: [0.9, 0.05, 0.035, 0.015],
   },
   {
     id: "bess-grid",
@@ -412,10 +422,11 @@ function buildDevices(): Device[] {
         };
       } else if (fleet.kind === "truck") {
         const electric = extra() < 0.31; // ~100 of 320
+        const lanes: readonly string[] = fleet.id === FREIGHT_FLEET_ID ? FREIGHT_ROUTE_NAMES : TRUCK_CORRIDORS;
         device = {
           id,
           fleetId: fleet.id,
-          region: TRUCK_CORRIDORS[Math.floor(extra() * TRUCK_CORRIDORS.length)]!,
+          region: lanes[Math.floor(extra() * lanes.length)]!,
           model: electric ? "TRK-E-55T" : modelR < 0.5 ? "TRK-D-49T" : "TRK-D-37T",
           firmware: TRUCK_FIRMWARES[Math.floor(firmwareR * TRUCK_FIRMWARES.length)]!,
           health,

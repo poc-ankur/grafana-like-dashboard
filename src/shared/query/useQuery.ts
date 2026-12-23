@@ -66,6 +66,7 @@ export function useQuery(request: QueryRequest | null, deps: unknown[], options?
             status: "ok",
             series: response.series,
             rows: response.rows,
+            track: response.track,
             freshness: response.freshness,
             tookMs: response.tookMs,
           });

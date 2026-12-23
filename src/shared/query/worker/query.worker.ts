@@ -13,7 +13,8 @@ import { getField, getStream, sends } from "../../catalog/streams";
 import { AGGREGATION_LABELS } from "../labels";
 import { selectDevices, type Device } from "../../catalog/fleet";
 import { aggregateSeries, deviceSeries, lastSeenAt, sampleValue } from "./generator";
-import { dataGapStart } from "./reporting";
+import { lastReadingBy } from "./reporting";
+import { handleTrack } from "./track";
 import { lttb } from "./lttb";
 import type {
   Freshness,
@@ -44,17 +45,6 @@ function groupKey(device: Device, groupBy: QueryRequest["groupBy"]): string {
   }
 }
 
-/**
- * When this device last had a row at or before `to`. Usually its last reading
- * or `to` itself — but a window that ends inside a gap (a commuter scooter
- * parked overnight) ends at the gap's start: the device sent nothing after
- * that, so a snapshot must not invent a reading at `to`.
- */
-function lastReadingBy(device: Device, to: number, now: number): number {
-  const at = Math.min(lastSeenAt(device, now), to);
-  return dataGapStart(device, at, now) ?? at;
-}
-
 /** Exported so tests can call the Worker's request handling directly, with no
  *  `postMessage` round trip and no webworker environment required. */
 export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault"]): QueryResponse {
@@ -67,6 +57,8 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
   if (fault === "empty") {
     return { status: "empty", reason: "no-data-in-range", tookMs: took() };
   }
+
+  if (request.mode === "track") return handleTrack(request, took);
 
   const stream = getStream(request.stream);
   if (!stream) {
@@ -93,7 +85,7 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
     };
   }
 
-  // bubbleScatter, radar and geoScatter ask for more than one field (ADR
+  // bubbleScatter and radar ask for more than one field (ADR
   // 0002) — validated the same way as the primary field, so an unknown or
   // text extra field is refused rather than silently sampled as zero.
   const extraFieldKeys = request.fields.slice(1);

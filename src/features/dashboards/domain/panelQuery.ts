@@ -9,7 +9,7 @@
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { resolveRange, type RangeKey } from "../../../shared/time";
 import type { QueryRequest } from "../../../shared/query/types";
-import type { PanelSpec } from "./panelSpec";
+import { mapOptions, type PanelSpec } from "./panelSpec";
 
 export interface ScopeContext {
   fleetId: string;
@@ -35,6 +35,23 @@ export function buildPanelRequest(spec: PanelSpec, ctx: ScopeContext): QueryRequ
   // same rule Panel.tsx applies, kept in one place so the two cannot drift.
   const effectiveDevice = spec.query.scope === "fleet" ? undefined : (ctx.deviceId ?? undefined);
   const { from, to } = resolveRange(ctx.range, ctx.now);
+  // A map draws every device where it is, so it takes no aggregation or
+  // grouping; one step is "now" (playback asks for more, see useMapQueries).
+  if (spec.viz === "map") {
+    return {
+      mode: "track",
+      stream: spec.query.stream,
+      fields: [spec.query.field],
+      size: mapOptions(spec).size ?? undefined,
+      fleetId: ctx.fleetId,
+      deviceId: effectiveDevice,
+      region: ctx.region ?? undefined,
+      cohort: spec.query.cohort ?? undefined,
+      from,
+      to,
+      maxPoints: 1,
+    };
+  }
   return {
     mode: snapshot ? "snapshot" : "timeseries",
     stream: spec.query.stream,

@@ -7,7 +7,7 @@
  */
 
 import type { ReactElement } from "react";
-import type { Freshness, Series, SnapshotRow } from "../../query/types";
+import type { Freshness, Series, SnapshotRow, TrackData } from "../../query/types";
 import type { Threshold } from "../../analytics/types";
 import type { Outlier } from "../../analytics/stats";
 
@@ -50,10 +50,32 @@ export interface ChartProps {
    *  energyBridge falls back to showing only the current total; radar falls
    *  back to one polygon instead of two. */
   previousRows?: SnapshotRow[];
-  /** bubbleScatter, radar, geoScatter only — field keys past the first
+  /** map only — positions at the latest step, and everything else the map
+   *  is told (see MapView). */
+  track?: TrackData;
+  map?: MapView;
+  /** bubbleScatter and radar only — field keys past the first
    *  (ADR 0002's additive `query.extraFields`), in the same order as
    *  `row.extraValues`. Empty for every other type. */
   extraFields: string[];
+}
+
+/** What a Map panel is told by the page that owns its queries. */
+export interface MapView {
+  colorBy: "health" | "value";
+  cluster: boolean;
+  valueLabel: string;
+  sizeLabel: string | null;
+  /** Set under device scope: that device is selected and cannot be cleared. */
+  scopedDeviceId: string | null;
+  selectedId: string | null;
+  onSelect: (deviceId: string | null) => void;
+  /** Asks for the window's history; `history` arrives later. */
+  onStartPlayback: () => void;
+  onStopPlayback: () => void;
+  playbackRequested: boolean;
+  history: TrackData | null;
+  trail: TrackData | null;
 }
 
 export type ChartComponent = (props: ChartProps) => ReactElement | null;

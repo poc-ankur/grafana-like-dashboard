@@ -7,10 +7,11 @@
 
 import { describe, expect, it } from "vitest";
 import { COHORTS, DEVICES, devicesIn, FLEETS, getFleet, otaPlanFor, PLATFORM_NODES, ROLLOUTS, selectDevices } from "./fleet";
+import { FREIGHT_ROUTE_NAMES } from "./routes";
 
 describe("projects", () => {
   it("models several tenants under one platform, plus Bytebeam's own", () => {
-    expect(FLEETS.map((f) => f.kind)).toEqual(["two_wheeler", "two_wheeler", "two_wheeler", "truck", "bess", "platform"]);
+    expect(FLEETS.map((f) => f.kind)).toEqual(["two_wheeler", "two_wheeler", "two_wheeler", "truck", "truck", "bess", "platform"]);
     expect(DEVICES.length).toBeGreaterThan(2000);
   });
 
@@ -56,6 +57,13 @@ describe("device metadata", () => {
     for (const d of ev) expect(d.deviceClass).toBe("truck_ev");
     expect(trucks.filter((d) => d.reefer).length).toBeGreaterThan(60);
     expect(new Set(trucks.map((d) => d.region))).toEqual(new Set(["Mumbai–Pune", "Delhi–Jaipur", "Bengaluru–Chennai"]));
+  });
+
+  it("spreads the national freight trucks over every route", () => {
+    const trucks = devicesIn("freight-ind");
+    expect(trucks).toHaveLength(300);
+    expect(new Set(trucks.map((d) => d.region))).toEqual(new Set(FREIGHT_ROUTE_NAMES));
+    expect(trucks.some((d) => d.health !== "live")).toBe(true);
   });
 
   it("filters by cohort", () => {

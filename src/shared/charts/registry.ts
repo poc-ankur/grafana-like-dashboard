@@ -21,9 +21,9 @@ import { DonutBody } from "./types/DonutBody";
 import { EnergyBridgeBody } from "./types/EnergyBridgeBody";
 import { FunnelBody } from "./types/FunnelBody";
 import { GaugeBody } from "./types/GaugeBody";
-import { GeoScatterBody } from "./types/GeoScatterBody";
 import { HeatmapBody } from "./types/HeatmapBody";
 import { HistogramBody } from "./types/HistogramBody";
+import { MapBody } from "./types/MapBody";
 import { RadarBody } from "./types/RadarBody";
 import { RangeBarsBody } from "./types/RangeBarsBody";
 import { StateTimelineBody } from "./types/StateTimelineBody";
@@ -58,7 +58,7 @@ export const VIZ_ICONS: Record<VizId, IconName> = {
   energyBridge: "vizEnergy",
   bubbleScatter: "vizBubble",
   radar: "vizRadar",
-  geoScatter: "vizGeo",
+  map: "vizGeo",
 };
 
 /**
@@ -74,16 +74,16 @@ export const VIZ_GROUPS: readonly { id: string; label: string; types: readonly V
   { id: "compare", label: "Compare", types: ["bar", "radar", "energyBridge"] },
   { id: "spread", label: "Spread and share", types: ["histogram", "boxPlot", "donut", "treemap"] },
   { id: "health", label: "Status and health", types: ["stateTimeline", "uptimeStrip", "funnel"] },
-  { id: "where", label: "Location and relationships", types: ["geoScatter", "bubbleScatter"] },
+  { id: "where", label: "Location and relationships", types: ["map", "bubbleScatter"] },
   { id: "list", label: "Lists", types: ["table"] },
 ];
 
 export interface VizDefinition {
   label: string;
   /** Which shape of query result this type reads (shared/query/types.ts). */
-  mode: "timeseries" | "snapshot";
+  mode: "timeseries" | "snapshot" | "track";
   /** How many fields this type's query needs (ADR 0002). Every other type is
-   *  1; bubbleScatter and geoScatter are 2; radar is "n" (3 or more axes —
+   *  1; bubbleScatter is 2; radar is "n" (3 or more axes —
    *  field plus at least 2 of `query.extraFields`, or the body says so
    *  rather than draw a 2-point "polygon"). */
   fieldArity: 1 | 2 | "n";
@@ -109,5 +109,5 @@ export const VIZ_REGISTRY: Record<VizId, VizDefinition> = {
   energyBridge: { label: VIZ_LABELS.energyBridge, mode: "snapshot", fieldArity: 1, Body: EnergyBridgeBody },
   bubbleScatter: { label: VIZ_LABELS.bubbleScatter, mode: "snapshot", fieldArity: 2, Body: BubbleScatterBody },
   radar: { label: VIZ_LABELS.radar, mode: "snapshot", fieldArity: "n", Body: RadarBody },
-  geoScatter: { label: VIZ_LABELS.geoScatter, mode: "snapshot", fieldArity: 2, Body: GeoScatterBody },
+  map: { label: VIZ_LABELS.map, mode: "track", fieldArity: 1, Body: MapBody },
 };

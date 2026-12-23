@@ -14,13 +14,21 @@ import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import type { QueryRequest, QueryResult } from "../../../shared/query/types";
 import { getField, getStream } from "../../../shared/catalog/streams";
 import { AGGREGATION_LABELS } from "../../../shared/query/labels";
-import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
+import { effectiveThresholds, mapOptions, unitFor, type PanelSpec } from "../domain/panelSpec";
+import { useMapQueries } from "./useMapQueries";
 import { buildPanelRequest } from "../domain/panelQuery";
 import { RANGES } from "../../../shared/time";
 import { useScope } from "../../../shared/scope/scopeStore";
 import { useUi } from "../../../app/uiStore";
 import { computeStats } from "../../../shared/analytics/stats";
 import { narrate, narrateLocally } from "../../../shared/analytics/narrate";
+
+const MAP_EMPTY = {
+  "never-reported": {
+    title: "No GPS from this project",
+    body: "None of the devices in scope has a location to show. Switch to a project with vehicles.",
+  },
+};
 
 interface PanelProps {
   spec: PanelSpec;
@@ -106,6 +114,9 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
   }, [spec.viz, request]);
   const { result: previousResult } = useQuery(previousRequest, [previousRequest, forcedFault], queryOptions);
 
+  const mapQueries = useMapQueries(request, forcedFault, queryOptions);
+  const isMap = spec.viz === "map";
+
   const widen = () => {
     const i = RANGES.findIndex((r) => r.key === range);
     const next = RANGES[Math.min(i + 1, RANGES.length - 1)];
@@ -130,9 +141,15 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
   // A platform-computed stream is a device count; the Worker sums it whatever
   // the spec says, so the label names what is drawn.
   const aggregationShown = getStream(spec.query.stream)?.derived ? "sum" : spec.query.aggregation;
+  const mapSettings = mapOptions(spec);
+  const colourName = mapSettings.colorBy === "health" ? "Device health" : fieldName;
+  const sizeField = mapSettings.size ? getField(mapSettings.size.stream, mapSettings.size.field) : undefined;
+  // A map draws each device where it is: no aggregation or grouping to name.
   const subtitle = effectiveDevice
-    ? `${fieldName} · ${effectiveDevice}`
-    : `${fieldName} · ${AGGREGATION_LABELS[aggregationShown]}${spec.query.groupBy ? ` by ${spec.query.groupBy}` : ""}${cohortNote}`;
+    ? `${isMap ? colourName : fieldName} · ${effectiveDevice}`
+    : isMap
+      ? `${colourName}${cohortNote}`
+      : `${fieldName} · ${AGGREGATION_LABELS[aggregationShown]}${spec.query.groupBy ? ` by ${spec.query.groupBy}` : ""}${cohortNote}`;
   const subtitleDetail = `${spec.query.stream}.${spec.query.field}${fieldSpec?.description ? ` — ${fieldSpec.description}` : ""}`;
 
   return (
@@ -149,12 +166,14 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
       // Only when the scope bar has a region to clear: a panel narrowed by its
       // own cohort would otherwise offer a button that changes nothing.
       onClearFilters={region ? () => setRegion(null) : undefined}
-      onExplain={explain}
+      // Nothing to narrate from: a map has no series and no rows.
+      onExplain={isMap ? undefined : explain}
+      emptyCopy={isMap ? MAP_EMPTY : undefined}
       explaining={summarising}
       summary={summary}
       onDismissSummary={() => setSummary(null)}
     >
-      {({ series, rows, freshness }) => {
+      {({ series, rows, freshness, track }) => {
         // Every registered type renders through the same path — this is what
         // makes "every chart type handles the stale state" mechanically
         // checkable (shared/charts/registry.test.ts) rather than re-proven
@@ -182,6 +201,19 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
             bandMax={bandMaxResult.status === "ok" ? bandMaxResult.series : undefined}
             previousRows={previousResult.status === "ok" ? previousResult.rows : undefined}
             extraFields={spec.query.extraFields}
+            track={track}
+            map={
+              isMap
+                ? {
+                    ...mapQueries,
+                    colorBy: mapSettings.colorBy,
+                    cluster: mapSettings.cluster,
+                    valueLabel: colourName,
+                    sizeLabel: sizeField?.label ?? null,
+                    scopedDeviceId: effectiveDevice ?? null,
+                  }
+                : undefined
+            }
           />
         );
       }}

@@ -213,7 +213,7 @@ describe("mergeLegacy", () => {
     const { seedDashboards } = await import("./seed");
     const legacy = dashboardSchema.parse(migrate(1, structuredClone(v1)));
     const merged = mergeLegacy(legacy, seedDashboards());
-    expect(merged).toHaveLength(5);
+    expect(merged).toHaveLength(6);
     expect(merged[0]!.panels).toEqual(legacy.panels);
     expect(merged[0]!.name).toBe("Fleet Overview");
     expect(merged[0]!.projectId).toBe("zypp-del");
@@ -224,5 +224,38 @@ describe("mergeLegacy", () => {
     const { seedDashboards } = await import("./seed");
     const legacy = { ...dashboardSchema.parse(migrate(1, structuredClone(v1))), id: "stress" };
     expect(mergeLegacy(legacy, seedDashboards()).map((d) => d.id)).toContain("stress");
+  });
+});
+
+describe("v6 Geo scatter becomes Map", () => {
+  const v6 = () => ({
+    id: "mine",
+    name: "Mine",
+    panels: [
+      {
+        id: "p7",
+        title: "Truck positions",
+        viz: "geoScatter",
+        query: { stream: "gps", field: "lat", extraFields: ["lon"], scope: "inherit", aggregation: "last", groupBy: null, cohort: null },
+        options: { thresholds: [], decimals: 1, useCatalogThresholds: true },
+        layouts: { orbit: { x: 0, y: 0, w: 6, h: 8 }, ledger: null, topology: null, board: { x: 6, y: 5, w: 6, h: 8 } },
+        meta: { createdBy: "user", prompt: null, createdAt: 1 },
+      },
+    ],
+  });
+
+  it("converts the panel, keeping title and layouts, and still validates", () => {
+    const parsed = dashboardSchema.parse(migrate(6, v6()));
+    const panel = parsed.panels[0]!;
+    expect(panel.viz).toBe("map");
+    expect(panel.title).toBe("Truck positions");
+    expect(panel.layouts.board).toEqual({ x: 6, y: 5, w: 6, h: 8 });
+    expect(panel.query.field).toBe("hdop");
+    expect(panel.query.extraFields).toEqual([]);
+    expect(panel.options.map).toEqual({ colorBy: "health", size: null, cluster: true });
+  });
+
+  it("is the current version", () => {
+    expect(SCHEMA_VERSION).toBe(7);
   });
 });
