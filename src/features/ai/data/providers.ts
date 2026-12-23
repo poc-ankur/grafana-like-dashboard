@@ -11,11 +11,13 @@
  * single clever path.
  */
 
-import { fieldExists, makePanel, VIZ_TYPES, type PanelSpec, type VizType } from "../../dashboards/domain/panelSpec";
+import { catalogEntries, fieldExists, makePanel, VIZ_TYPES, type PanelSpec, type VizType } from "../../dashboards/domain/panelSpec";
 import { RANGES, type RangeKey } from "../../../shared/time";
-import { getField } from "../../../shared/catalog/streams";
 import { ambiguousMatches, rankFields, repairField, type Repair } from "./repair";
 import { FIXTURES } from "./fixtures";
+import { matchBytebeamPhrase } from "./bytebeamPhrases";
+import { COHORTS, devicesIn, getFleet, type Cohort } from "../../../shared/catalog/fleet";
+import { getField, getStream, sends } from "../../../shared/catalog/streams";
 import type { CatalogEntry } from "../../dashboards/domain/panelSpec";
 
 export interface ClarifyOption {
@@ -44,12 +46,14 @@ export interface PanelDraft {
   field?: string;
   aggregation?: string;
   groupBy?: string | null;
+  /** Pin to one rollout cohort (A–D). Anything else is dropped. */
+  cohort?: string | null;
   range?: string;
   clarify?: { question: string; options: Array<{ label: string; stream: string; field: string }> };
 }
 
 const AGGREGATIONS = ["avg", "min", "max", "sum", "count", "last", "p95"] as const;
-const GROUPINGS = ["fleet", "region", "model", "firmware", "device"] as const;
+const GROUPINGS = ["fleet", "region", "model", "firmware", "cohort", "device"] as const;
 
 function asViz(value: string | undefined, fallback: VizType): VizType {
   return (VIZ_TYPES as readonly string[]).includes(value ?? "") ? (value as VizType) : fallback;
@@ -63,6 +67,25 @@ function asAggregation(value: string | undefined, fallback: PanelSpec["query"]["
 
 function asGroupBy(value: string | null | undefined): PanelSpec["query"]["groupBy"] {
   return (GROUPINGS as readonly string[]).includes(value ?? "") ? (value as PanelSpec["query"]["groupBy"]) : null;
+}
+
+/**
+ * A model's cohort, snapped onto A–D — never trusted, never silently dropped.
+ * "cohort b" is read as B and said so; "Z" is ignored and said so, because a
+ * panel titled for cohort Z that quietly reads every cohort would be a lie.
+ */
+function readCohort(value: string | null | undefined): { cohort: Cohort | null; repair: Repair | null } {
+  if (value === null || value === undefined || value.trim() === "") return { cohort: null, repair: null };
+  if ((COHORTS as readonly string[]).includes(value)) return { cohort: value as Cohort, repair: null };
+  const loose = /^(?:cohort\s*)?([a-d])$/i.exec(value.trim());
+  if (loose) {
+    const cohort = loose[1]!.toUpperCase() as Cohort;
+    return { cohort, repair: { what: "cohort", from: value, to: cohort, note: `Read cohort “${value}” as cohort ${cohort}` } };
+  }
+  return {
+    cohort: null,
+    repair: { what: "cohort", from: value, to: "", note: `Ignored cohort “${value}”: rollout cohorts are A–D, so this panel reads every cohort` },
+  };
 }
 
 function asRange(value: string | undefined): RangeKey | undefined {
@@ -101,7 +124,7 @@ export function draftToResult(draft: PanelDraft, prompt: string, source: Provide
         source,
       };
     }
-    return { kind: "refuse", reason: `Nothing in the catalog matches “${prompt}”.`, source };
+    return { kind: "refuse", reason: `No available reading matches “${prompt}”.`, source };
   }
 
   const matchedField = getField(outcome.stream, outcome.fieldKey);
@@ -112,25 +135,30 @@ export function draftToResult(draft: PanelDraft, prompt: string, source: Provide
     // ever come back "Query failed".
     return {
       kind: "refuse",
-      reason: `"${matchedField.label}" is a text field and has no numeric value to chart.`,
+      reason: `"${matchedField.label}" is text, not a number, so it can't be charted.`,
       source,
     };
   }
 
   const viz = asViz(draft.viz, "timeseries");
+  const cohort = readCohort(draft.cohort);
+  // A title that names a cohort the panel does not read would misdescribe it.
+  const titleClaimsDroppedCohort = cohort.repair !== null && cohort.cohort === null && /cohort/i.test(draft.title ?? "");
   const spec = makePanel({
-    title: draft.title?.slice(0, 80) || defaultTitle(outcome.stream, outcome.fieldKey),
+    title: (!titleClaimsDroppedCohort && draft.title?.slice(0, 80)) || defaultTitle(outcome.stream, outcome.fieldKey),
     viz,
     stream: outcome.stream,
     field: outcome.fieldKey,
     aggregation: asAggregation(draft.aggregation, viz === "stat" || viz === "gauge" ? "last" : "avg"),
     groupBy: asGroupBy(draft.groupBy),
+    cohort: cohort.cohort,
     layout: { w: viz === "stat" || viz === "gauge" ? 3 : 6, h: viz === "stat" || viz === "gauge" ? 6 : 7 },
     createdBy: "ai",
     prompt,
   });
 
-  return { kind: "panel", spec, repairs: outcome.repairs, source, range: asRange(draft.range) };
+  const repairs = cohort.repair ? [...outcome.repairs, cohort.repair] : outcome.repairs;
+  return { kind: "panel", spec, repairs, source, range: asRange(draft.range) };
 }
 
 function toOption(entry: CatalogEntry): ClarifyOption {
@@ -177,6 +205,9 @@ export const recordedProvider: NlPanelProvider = {
   available: () => true,
   parse: async (prompt) => {
     const needle = prompt.toLowerCase().trim();
+    // A broad fixture ("temperature") must not swallow a specific Bytebeam
+    // phrase ("reefer cargo temperature") — the local grammar knows those.
+    if (matchBytebeamPhrase(needle)) return null;
     const hit = FIXTURES.find((f) => f.match.every((token) => needle.includes(token)));
     return hit ? draftToResult(hit.draft, prompt, "recorded") : null;
   },
@@ -190,10 +221,16 @@ export const recordedProvider: NlPanelProvider = {
 export const localProvider: NlPanelProvider = {
   name: "local",
   available: () => true,
-  parse: async (prompt) => {
+  parse: async (prompt, context) => {
     const text = prompt.toLowerCase();
+    const entries = entriesForProject(context.fleetId);
 
-    const ambiguous = ambiguousMatches(stripIntent(text));
+    // Bytebeam's own vocabulary first: "OTA success for cohort B" names no
+    // catalog field, so word overlap alone would guess wrong.
+    const phrase = matchBytebeamPhrase(text);
+    if (phrase) return draftToResult({ ...phrase, range: phrase.range ?? detectRange(text) }, prompt, "local");
+
+    const ambiguous = ambiguousMatches(stripIntent(text), 12, entries);
     if (ambiguous.length > 1) {
       return {
         kind: "clarify",
@@ -203,8 +240,8 @@ export const localProvider: NlPanelProvider = {
       };
     }
 
-    const best = rankFields(stripIntent(text), 1)[0];
-    if (!best) return { kind: "refuse", reason: `Nothing in the catalog matches “${prompt}”.`, source: "local" };
+    const best = rankFields(stripIntent(text), 1, entries)[0];
+    if (!best) return { kind: "refuse", reason: `No available reading matches “${prompt}”.`, source: "local" };
 
     const viz: VizType = /\btable\b|\blist\b/.test(text)
       ? "table"
@@ -228,7 +265,9 @@ export const localProvider: NlPanelProvider = {
           ? "firmware"
           : /\bby fleet\b/.test(text)
             ? "fleet"
-            : null;
+            : /\bby cohort\b/.test(text)
+              ? "cohort"
+              : null;
 
     const aggregation = /\bmax(imum)?\b|\bhottest\b|\bpeak\b/.test(text)
       ? "max"
@@ -256,6 +295,34 @@ export const localProvider: NlPanelProvider = {
   },
 };
 
+const PROJECT_ENTRIES = new Map<string, CatalogEntry[]>();
+
+/**
+ * The catalog as one project sees it: only fields some device in the project
+ * actually sends. "Pack voltage" on a scooter project means the scooter BMS,
+ * not the electric trucks' traction pack or a storage rack — offering those
+ * would be a clarifying question nobody on that project needs to answer. An
+ * unknown project falls back to the whole catalog.
+ */
+export function entriesForProject(fleetId: string): CatalogEntry[] {
+  const cached = PROJECT_ENTRIES.get(fleetId);
+  if (cached) return cached;
+  const devices = devicesIn(fleetId);
+  const all = catalogEntries();
+  const entries =
+    devices.length === 0
+      ? all
+      : all.filter((e) => {
+          const stream = getStream(e.stream);
+          const field = getField(e.stream, e.field);
+          return stream !== undefined && devices.some((d) => sends(d, stream, field));
+        });
+  // Only known projects are cached: the id can come from a URL, and an
+  // unknown one would otherwise add a full-catalog entry per typo.
+  if (getFleet(fleetId)) PROJECT_ENTRIES.set(fleetId, entries);
+  return entries;
+}
+
 /** Words that describe the request rather than the data, removed before matching. */
 function stripIntent(text: string): string {
   return text
@@ -267,7 +334,7 @@ function stripIntent(text: string): string {
 
 function detectRange(text: string): RangeKey | undefined {
   if (/\b(15|fifteen)\s*(m|min)/.test(text)) return "15m";
-  if (/\b(1|one)\s*(h|hour)/.test(text)) return "1h";
+  if (/\b(1|one)\s*(h|hour)|\b(last|past) hour\b/.test(text)) return "1h";
   if (/\b(6|six)\s*(h|hour)/.test(text)) return "6h";
   if (/\b(24|twenty.?four)\s*(h|hour)|\bday\b|\btoday\b/.test(text)) return "24h";
   if (/\b(7|seven)\s*(d|day)|\bweek\b/.test(text)) return "7d";
@@ -285,5 +352,5 @@ export async function parsePrompt(
     const result = await provider.parse(prompt, context, signal);
     if (result) return result;
   }
-  return { kind: "refuse", reason: "No provider could read that request.", source: "local" };
+  return { kind: "refuse", reason: "Sorry, I couldn't understand that request.", source: "local" };
 }

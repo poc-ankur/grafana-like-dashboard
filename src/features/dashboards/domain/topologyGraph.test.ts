@@ -3,7 +3,7 @@ import type { Device } from "../../../shared/catalog/fleet";
 import { buildTopology, layoutTopology, nodeHealthLevel } from "./topologyGraph";
 
 function device(partial: Partial<Device> & { id: string }): Device {
-  return { fleetId: "f1", region: "Delhi NCR", model: "EV-2W-A1", firmware: "2.4.1", health: "live", silentForSec: 5, ...partial };
+  return { fleetId: "f1", region: "Delhi NCR", model: "EV-2W-A1", firmware: "2.4.1", health: "live", silentForSec: 5, deviceClass: "two_wheeler", cohort: "A", ...partial };
 }
 
 describe("buildTopology", () => {

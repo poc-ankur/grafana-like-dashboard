@@ -29,13 +29,15 @@ export interface QueryRequest {
   region?: string;
   model?: string;
   firmware?: string;
+  /** Rollout cohort — a device metadata tag (A–D). */
+  cohort?: string;
   /** Absolute window in epoch ms, already resolved from the relative picker. */
   from: number;
   to: number;
   /** Fleet scope requires one; device scope ignores it. */
   aggregation?: Aggregation;
   /** Split a fleet query into one series per group. */
-  groupBy?: "fleet" | "region" | "model" | "firmware" | "device";
+  groupBy?: "fleet" | "region" | "model" | "firmware" | "cohort" | "device";
   /** Downsample target. The Worker never sends more points than the panel has pixels. */
   maxPoints?: number;
   /** Cap on returned series (timeseries) or rows (snapshot). */
@@ -59,6 +61,7 @@ export interface SnapshotRow {
   model: string;
   firmware: string;
   region: string;
+  cohort: string;
 }
 
 export type Point = readonly [t: number, v: number];
@@ -87,6 +90,8 @@ export interface Freshness {
   totalCount: number;
 }
 
+/** "never-reported": the devices in scope exist but none of them sends this
+ *  stream at all (a truck stream on a scooter project). */
 export type EmptyReason = "no-devices" | "no-data-in-range" | "never-reported";
 
 export interface QueryError {

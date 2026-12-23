@@ -14,7 +14,7 @@
 import { catalogEntries, fieldExists, type CatalogEntry } from "../../dashboards/domain/panelSpec";
 
 export interface Repair {
-  what: "stream" | "field";
+  what: "stream" | "field" | "cohort";
   from: string;
   to: string;
   note: string;
@@ -61,8 +61,8 @@ export function scoreEntry(entry: CatalogEntry, text: string): number {
   return best;
 }
 
-export function rankFields(text: string, limit = 4): CatalogEntry[] {
-  return catalogEntries()
+export function rankFields(text: string, limit = 4, entries: CatalogEntry[] = catalogEntries()): CatalogEntry[] {
+  return entries
     .map((entry) => ({ entry, score: scoreEntry(entry, text) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
@@ -125,8 +125,8 @@ export function repairField(stream: string, fieldKey: string): RepairOutcome {
  * catalog entries scoring nearly the same means the user said something like
  * "temperature" and there are three of them.
  */
-export function ambiguousMatches(text: string, within = 12): CatalogEntry[] {
-  const scored = catalogEntries()
+export function ambiguousMatches(text: string, within = 12, entries: CatalogEntry[] = catalogEntries()): CatalogEntry[] {
+  const scored = entries
     .map((entry) => ({ entry, score: scoreEntry(entry, text) }))
     .sort((a, b) => b.score - a.score);
 

@@ -20,6 +20,7 @@ import {
   isSameOrigin,
   parseBody,
   sanitizeDraft,
+  COHORTS,
 } from './nlPanel'
 
 describe('what the model is told', () => {
@@ -206,5 +207,23 @@ describe('sanitizeDraft', () => {
 
   it.each(['', 'sorry, I cannot', '[]', '[{"viz":"stat"}]', 'null', '7', '{}', '{"unknown":1}'])('returns null for %j', (text) => {
     expect(sanitizeDraft(text)).toBeNull()
+  })
+})
+
+describe('cohort in the draft', () => {
+  it('tells the model the rollout cohorts it may name, generated from one list', () => {
+    expect(buildSystemPrompt()).toContain(`cohort      one of: ${COHORTS.join(', ')}`)
+  })
+
+  it('keeps the cohort list in step with the panel schema', () => {
+    expect([...COHORTS]).toEqual(panelSpecSchema.shape.query.shape.cohort.unwrap().unwrap().options)
+  })
+
+  it('passes the model\'s cohort through, untouched and short, for the client to validate', () => {
+    // Regression: the sanitizer kept only a fixed set of keys, so a cohort the
+    // model returned never reached the client at all.
+    expect(sanitizeDraft('{"stream":"action_status","field":"failed","cohort":"cohort b"}')).toMatchObject({ cohort: 'cohort b' })
+    expect(sanitizeDraft('{"stream":"action_status","field":"failed","cohort":null}')).toMatchObject({ cohort: null })
+    expect((sanitizeDraft(`{"stream":"s","cohort":"${'x'.repeat(500)}"}`)!.cohort as string).length).toBe(20)
   })
 })

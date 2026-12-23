@@ -85,9 +85,9 @@ describe("PanelModal", () => {
     useScope.setState({ range: "24h", region: "Delhi NCR" });
     render(<PanelModal spec={spec} opener={null} onClose={() => {}} />);
     const details = screen.getByRole("complementary", { name: "Panel details" });
-    expect(within(details).getByText("battery")).toBeInTheDocument();
-    expect(within(details).getByText("cell_temp_max_c")).toBeInTheDocument();
-    expect(within(details).getByText("max")).toBeInTheDocument();
+    expect(within(details).getByText("Battery")).toBeInTheDocument();
+    expect(within(details).getByText("Max cell temperature")).toBeInTheDocument();
+    expect(within(details).getByText("maximum")).toBeInTheDocument();
     // Catalog limits for max cell temperature: warn 55, crit 62.
     expect(within(details).getByText("Warning above")).toBeInTheDocument();
     expect(within(details).getByText("Critical above")).toBeInTheDocument();
@@ -119,5 +119,23 @@ describe("PanelModal", () => {
     const details = screen.getByRole("complementary", { name: "Panel details" });
     const silent = within(details).getByText("59 of 1200");
     expect(silent.style.color).toBe("var(--color-warn-ink)");
+  });
+});
+
+describe("PanelModal — what the panel is filtered to", () => {
+  it("says a cohort-pinned panel reads only that cohort", () => {
+    const pinned = makePanel({ title: "B failed", viz: "stat", stream: "action_status", field: "failed", aggregation: "sum", cohort: "B" });
+    render(<PanelModal spec={pinned} opener={null} onClose={() => {}} />);
+    expect(screen.getByText("Cohort B · phase 1")).toBeInTheDocument();
+  });
+
+  it("says an unpinned panel reads every cohort", () => {
+    render(<PanelModal spec={spec} opener={null} onClose={() => {}} />);
+    expect(screen.getByText("all cohorts")).toBeInTheDocument();
+  });
+
+  it("names the project, not its id", () => {
+    render(<PanelModal spec={spec} opener={null} onClose={() => {}} />);
+    expect(screen.getByText("Metro Delivery 2W")).toBeInTheDocument();
   });
 });

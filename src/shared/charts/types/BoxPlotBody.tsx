@@ -76,7 +76,7 @@ export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
                 vectorEffect="non-scaling-stroke"
               >
                 <title>
-                  {b.key}: median {formatValue(b.median, unit, decimals)}, IQR {formatValue(b.q1, unit, decimals)}–
+                  {b.key}: median {formatValue(b.median, unit, decimals)}, middle half {formatValue(b.q1, unit, decimals)}–
                   {formatValue(b.q3, unit, decimals)}, {b.count} devices
                 </title>
               </rect>

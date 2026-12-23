@@ -51,3 +51,27 @@ describe("buildPanelRequest", () => {
     expect(req.deviceId).toBeUndefined();
   });
 });
+
+describe("buildPanelRequest — cohort", () => {
+  it("sends a panel's cohort filter to the Worker", () => {
+    const spec = makePanel({ title: "B failed", viz: "stat", stream: "action_status", field: "failed", aggregation: "sum", cohort: "B" });
+    expect(buildPanelRequest(spec, ctx).cohort).toBe("B");
+  });
+
+  it("sends no cohort for an unfiltered panel", () => {
+    const spec = makePanel({ title: "All failed", viz: "stat", stream: "action_status", field: "failed", aggregation: "sum" });
+    expect(buildPanelRequest(spec, ctx).cohort).toBeUndefined();
+  });
+});
+
+describe("buildPanelRequest — snapshot rows", () => {
+  it("keeps a table to a readable slice", () => {
+    const spec = makePanel({ title: "T", viz: "table", stream: "battery", field: "soc_pct" });
+    expect(buildPanelRequest(spec, ctx).seriesLimit).toBe(200);
+  });
+
+  it.each(["donut", "histogram", "treemap", "funnel", "boxPlot"] as const)("asks for every device for a %s, which is a distribution", (viz) => {
+    const spec = makePanel({ title: "D", viz, stream: "device_shadow", field: "status" });
+    expect(buildPanelRequest(spec, ctx).seriesLimit).toBeGreaterThanOrEqual(1200);
+  });
+});

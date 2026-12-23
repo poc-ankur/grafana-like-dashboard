@@ -46,7 +46,7 @@ export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
  */
 export async function waitForApp(page: Page): Promise<void> {
   await expect(page.getByRole('status', { name: 'Loading BytePrism' })).toBeHidden({ timeout: 15_000 })
-  await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
   await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
 }
 

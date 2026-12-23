@@ -82,15 +82,15 @@ describe("TopologyChrome", () => {
   });
 
   it("builds just the fleet node, with an honest zero breakdown, when scope narrows to no devices", () => {
-    useScope.setState({ fleetId: "zypp-del", region: "Bangalore" });
+    useScope.setState({ fleetId: "zypp-del", region: "Bengaluru" });
     render(<TopologyChrome />);
-    expect(screen.getByRole("heading", { name: "Zypp Delhi" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Metro Delivery 2W" })).toBeInTheDocument();
     expect(railCounts().reduce((sum, c) => sum + c.count, 0)).toBe(0);
   });
 
   it("shows four KPI tiles with their latest value and change from the first reading", () => {
     render(<TopologyChrome />);
-    for (const label of ["Fleet SOC", "Pack voltage", "Peak cell temperature", "Average speed"]) {
+    for (const label of ["Average charge", "Pack voltage", "Peak cell temperature", "Average speed"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     // 50 -> 60 is +20%, on every tile since the mock returns the same series.
@@ -133,7 +133,7 @@ describe("TopologyChrome", () => {
     render(<TopologyChrome />);
     const value = (label: string) => screen.getByText(label).parentElement!.querySelector("p.font-mono") as HTMLElement;
     expect(value("Peak cell temperature").style.color).toBe("var(--color-warn-ink)");
-    expect(value("Fleet SOC").style.color).toBe("var(--color-ink)");
+    expect(value("Average charge").style.color).toBe("var(--color-ink)");
     expect(value("Average speed").style.color).toBe("var(--color-ink)");
   });
 });

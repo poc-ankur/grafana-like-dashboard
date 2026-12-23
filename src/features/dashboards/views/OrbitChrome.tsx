@@ -21,6 +21,7 @@ import { breachLevel, hasPendingSignals, reportingBudget, reportingLevel, signal
 import type { ScopeContext } from "../domain/panelQuery";
 import { LEVEL_COLOR, LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
 import { getStream } from "../../../shared/catalog/streams";
+import { getFleet } from "../../../shared/catalog/fleet";
 import { OrbitSignalProbe } from "./OrbitSignalProbe";
 import { useFleetMean } from "./useFleetMean";
 import { Icon } from "../../../shared/ui/Icon";
@@ -342,7 +343,7 @@ export function OrbitChrome() {
         <div className="relative z-10 order-1 flex flex-col @5xl:absolute @5xl:inset-y-0 @5xl:left-0 @5xl:w-[300px] @5xl:justify-between">
           <div>
             <p className="text-[12px] text-muted">
-              {fleetId} / {deviceId ?? "all devices"} / {region ?? "all regions"}
+              {getFleet(fleetId)?.name ?? fleetId} / {deviceId ?? "all devices"} / {region ?? "all regions"}
             </p>
             <h2 className="mt-3 max-w-[22ch] text-[30px] leading-[1.1] font-semibold tracking-tight text-balance text-ink @5xl:text-[32px]">
               {pending ? `Reading ${trackedPanels.length} panel${trackedPanels.length === 1 ? "" : "s"}…` : summary.headline}
@@ -388,8 +389,8 @@ export function OrbitChrome() {
             <Stat label="Silent devices" value={budget ? String(budget.staleCount) : "—"} level={budget ? reportingLevel(budget.reportingPct) : undefined} />
           </div>
           <div className="flex justify-between gap-4">
-            <Stat label="Avg SOC" value={pctText(avgSoc)} />
-            <Stat label="Avg SOH" value={pctText(avgSoh)} />
+            <Stat label="Average charge" value={pctText(avgSoc)} />
+            <Stat label="Average battery health" value={pctText(avgSoh)} />
             <Stat label="Charging now" value={charging === null ? "—" : String(charging)} />
           </div>
         </div>

@@ -9,13 +9,15 @@
 
 import type { ReactNode } from "react";
 import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow } from "../../../shared/query/types";
-import { ago } from "../../../shared/time";
+import { ago, clockHM } from "../../../shared/time";
 import { reportingLevel } from "../domain/orbitChrome";
 import { Icon } from "../../../shared/ui/Icon";
 
 interface PanelShellProps {
   title: string;
   subtitle?: string;
+  /** The raw stream.field and its catalog description, for the tooltip. */
+  subtitleDetail?: string;
   result: QueryResult;
   /** A later fetch is in flight for the data already on screen (live tick,
    *  filter change) — shows a quiet dot, never tears the panel down to a
@@ -57,7 +59,7 @@ function AiBadge({ prompt }: { prompt: string | null }) {
 const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "clear" | "widen" }> = {
   "no-devices": {
     title: "No devices match these filters",
-    body: "Nothing in scope reports this stream. Loosen a filter to bring devices back.",
+    body: "No device in this project matches the current filters. Loosen one to bring devices back.",
     action: "clear",
   },
   "no-data-in-range": {
@@ -66,10 +68,45 @@ const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "c
     action: "widen",
   },
   "never-reported": {
-    title: "This stream has never reported",
-    body: "The devices in scope have not sent this stream at all. Check the device, or pick another stream.",
+    title: "This project doesn't send this stream",
+    body: "None of the devices in scope has ever reported it (a truck stream on a scooter project, say). Switch project or pick another stream.",
   },
 };
+
+/**
+ * The words-only states: empty, error, and all-silent stale. A stat tile is
+ * ~136px wide and ~145px tall, too small for a heading plus a sentence of
+ * explanation, which used to overflow it. Centred, the overflow ran off both
+ * ends and cut the heading too. So below 260px the explanation is visually
+ * hidden but still read out, and the heading carries it as a tooltip.
+ * `justify-center-safe` keeps the heading on screen if anything still
+ * overflows.
+ */
+function StateMessage({
+  heading,
+  headingClassName,
+  explanation,
+  mono = false,
+  children,
+}: {
+  heading: ReactNode;
+  headingClassName: string;
+  explanation: string;
+  mono?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex h-full min-w-0 flex-col items-start justify-center-safe gap-1.5 py-2">
+      <p className={"text-[13px] font-medium " + headingClassName} title={explanation}>
+        {heading}
+      </p>
+      <p className={"max-w-[46ch] text-[12px] leading-relaxed text-muted @max-[260px]:sr-only" + (mono ? " font-mono" : "")}>
+        {explanation}
+      </p>
+      {children}
+    </div>
+  );
+}
 
 function Skeleton() {
   return (
@@ -92,7 +129,7 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 text-[12px] text-warn-ink">
         <Icon name="clock" className="text-[10px]" />
-        stale · {label}
+        stale · last data {label}
       </span>
     );
   }
@@ -107,6 +144,7 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 export function PanelShell({
   title,
   subtitle,
+  subtitleDetail,
   result,
   refreshing = false,
   fill = false,
@@ -144,7 +182,7 @@ export function PanelShell({
               truncated lines is worse than one, and the full string is
               still one hover away. */}
           {subtitle && (
-            <p className="@max-[200px]:hidden mt-0.5 truncate font-mono text-[12px] text-muted" title={subtitle}>
+            <p className="@max-[200px]:hidden mt-0.5 truncate text-[12px] text-muted" title={subtitleDetail ? `${subtitle}\n${subtitleDetail}` : subtitle}>
               {subtitle}
             </p>
           )}
@@ -166,9 +204,7 @@ export function PanelShell({
         {result.status === "loading" && <Skeleton />}
 
         {result.status === "empty" && (
-          <div className="flex h-full min-w-0 flex-col items-start justify-center gap-1.5 py-2">
-            <p className="text-[13px] font-medium text-ink">{EMPTY_COPY[result.reason].title}</p>
-            <p className="max-w-[46ch] text-[12px] leading-relaxed text-muted">{EMPTY_COPY[result.reason].body}</p>
+          <StateMessage heading={EMPTY_COPY[result.reason].title} headingClassName="text-ink" explanation={EMPTY_COPY[result.reason].body}>
             {EMPTY_COPY[result.reason].action === "clear" && onClearFilters && (
               <button
                 type="button"
@@ -187,16 +223,21 @@ export function PanelShell({
                 Widen to the next range
               </button>
             )}
-          </div>
+          </StateMessage>
         )}
 
         {result.status === "error" && (
-          <div className="flex h-full flex-col items-start justify-center gap-1.5 py-2">
-            <p className="flex items-center gap-1.5 text-[13px] font-medium text-crit-ink">
-              <Icon name="error" className="text-[14px]" />
-              Query failed
-            </p>
-            <p className="max-w-[46ch] font-mono text-[12px] leading-relaxed text-muted">{result.error.message}</p>
+          <StateMessage
+            heading={
+              <>
+                <Icon name="error" className="text-[14px]" />
+                Query failed
+              </>
+            }
+            headingClassName="flex items-center gap-1.5 text-crit-ink"
+            explanation={result.error.message}
+            mono
+          >
             <button
               type="button"
               onClick={result.retry}
@@ -204,10 +245,25 @@ export function PanelShell({
             >
               Retry
             </button>
-          </div>
+          </StateMessage>
         )}
 
-        {result.status === "ok" && children({ series: result.series, rows: result.rows, freshness: result.freshness })}
+        {result.status === "ok" && result.series.length === 0 && result.rows.length === 0 ? (
+          // The stale state with nothing to draw: every device in scope was
+          // silent for the whole window. Said in words, so it cannot be read
+          // as an empty chart or a quiet fleet.
+          <StateMessage
+            heading={
+              result.freshness.totalCount === 1
+                ? "This device has been silent for the whole window"
+                : `All ${result.freshness.totalCount} devices in scope have been silent for the whole window`
+            }
+            headingClassName="text-warn-ink"
+            explanation={`Last data ${clockHM(result.freshness.lastAt)} (${ago(result.freshness.lastAt)}). Nothing is drawn rather than a line they did not send.`}
+          />
+        ) : (
+          result.status === "ok" && children({ series: result.series, rows: result.rows, freshness: result.freshness })
+        )}
       </div>
 
       {result.status === "ok" && (
@@ -226,7 +282,7 @@ export function PanelShell({
             }
             title={
               result.freshness.staleCount > 0
-                ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices are not reporting and are excluded from this panel`
+                ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices have sent nothing for over three reporting intervals. They are excluded from this panel, not drawn as zero.`
                 : undefined
             }
           >

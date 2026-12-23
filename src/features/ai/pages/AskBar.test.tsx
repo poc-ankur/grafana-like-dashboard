@@ -27,10 +27,10 @@ describe('AskBar', () => {
 
   it('shows suggestion chips only once the bar is focused', async () => {
     render(<AskBar onAddPanel={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: /show battery temperature/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /show firmware update success for cohort B/ })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByLabelText('Describe a panel to add'))
-    expect(screen.getByRole('button', { name: /show battery temperature/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /show firmware update success for cohort B/ })).toBeInTheDocument()
   })
 
   // The ask bar hands the panel to its page instead of writing to the dashboard

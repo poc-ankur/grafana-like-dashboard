@@ -95,7 +95,7 @@ describe("OrbitChrome", () => {
     render(<OrbitChrome />);
 
     await waitFor(() => expect(screen.getByText("Steady, with one warm spot: Pack temperature.")).toBeInTheDocument());
-    expect(screen.getByText(/Pack temperature crossed the crit line of 60\.0/)).toBeInTheDocument();
+    expect(screen.getByText(/Pack temperature crossed the critical limit of 60\.0/)).toBeInTheDocument();
   });
 
   it("a panel removed from the Orbit layout stops being tracked", () => {
@@ -131,6 +131,7 @@ describe("OrbitChrome", () => {
       model: "m",
       firmware: "f",
       region: "r",
+      cohort: "A",
     });
     // "charge" is index 1 of the vehicle mode values; a stale charger must not count.
     setResponder(
@@ -238,7 +239,7 @@ describe("OrbitChrome", () => {
     const { unmount } = render(<OrbitChrome />);
     const value = (label: string) => screen.getByText(label).parentElement!.querySelector("span.font-mono") as HTMLElement;
     await waitFor(() => expect(value("Breaches").style.color).toBe("var(--color-crit-ink)"));
-    expect(value("Avg SOC").style.color).toBe("var(--color-ink)");
+    expect(value("Average charge").style.color).toBe("var(--color-ink)");
     unmount();
 
     setResponder({ device_shadow: okOutcome({}), battery: okOutcome({ series: [at(40)] }) }, okOutcome({}));

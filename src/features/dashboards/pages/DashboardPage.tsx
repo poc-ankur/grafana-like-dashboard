@@ -17,6 +17,8 @@ import { useDashViewUrlSync } from '../../../app/useDashViewUrlSync'
 import { AskBar } from '../../ai/pages/AskBar'
 import { PanelEditor } from './PanelEditor'
 import { DashboardNotice } from './DashboardNotice'
+import { DashboardSwitcher } from './DashboardSwitcher'
+import { useOpenDashboardProject } from './useOpenDashboardProject'
 import { useDashboard } from '../data/dashboardsStore'
 import { useScope } from '../../../shared/scope/scopeStore'
 import { useUi } from '../../../app/uiStore'
@@ -72,9 +74,9 @@ function PerfReadout() {
 
   return (
     <p className="font-mono text-[12px] text-muted">
-      {panelCount} panels · frame p50 {perf.frameP50}ms · p95{' '}
-      <span className={budget ? 'text-ok-ink' : 'text-warn-ink'}>{perf.frameP95}ms</span> · query p95 {perf.queryP95}ms ·{' '}
-      {perf.longTasks} long tasks
+      {panelCount} panels · typical screen update {perf.frameP50}ms · slowest 5%{' '}
+      <span className={budget ? 'text-ok-ink' : 'text-warn-ink'}>{perf.frameP95}ms</span> · slowest 5% of data loads {perf.queryP95}ms ·{' '}
+      {perf.longTasks} freezes
     </p>
   )
 }
@@ -118,11 +120,13 @@ function HeaderActions() {
 export function DashboardPage() {
   const hydrated = useDashboard((s) => s.hydrated)
   const dashboardName = useDashboard((s) => s.dashboard.name)
+  const dashboardDescription = useDashboard((s) => s.dashboard.description)
   const dashView = useUi((s) => s.dashView)
   const editing = useDashboard((s) => s.editingPanelId !== null)
   const addPanel = useDashboard((s) => s.addPanel)
   useUrlSync()
   useDashViewUrlSync()
+  useOpenDashboardProject()
 
 
   const ActiveView = DASH_VIEW_PAGES[dashView]
@@ -150,7 +154,9 @@ export function DashboardPage() {
         <div className="min-w-0">
           <p className="text-[12px] font-medium text-muted">Dashboards</p>
           <h1 className="mt-0.5 text-[24px] leading-tight font-semibold tracking-[-0.01em]">{dashboardName}</h1>
+          {dashboardDescription && <p className="mt-1 max-w-[80ch] text-[13px] text-muted">{dashboardDescription}</p>}
         </div>
+        <DashboardSwitcher />
         <span className="flex-1" />
         <p className="hidden text-[12px] text-muted lg:block">
           <kbd className="rounded border border-line px-1 py-0.5 font-mono">Ctrl</kbd>
@@ -179,9 +185,8 @@ export function DashboardPage() {
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4 text-[12px] text-muted">
         <p className="max-w-[70ch] leading-relaxed">
-          Telemetry is generated deterministically in a Worker — the same window always returns the same numbers, and
-          nothing is persisted. Devices that stop reporting are excluded from aggregates and labelled, never drawn as
-          live.
+          This is demo data, made in your browser. The same time window always shows the same numbers, and no
+          readings are saved. Devices that stop reporting are labelled and left out of totals, never shown as live.
         </p>
         <PerfReadout />
       </footer>

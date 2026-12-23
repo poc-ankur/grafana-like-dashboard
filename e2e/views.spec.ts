@@ -57,7 +57,7 @@ test.describe('dashboard view switcher', () => {
     await expect(page.getByRole('img', { name: /percent of devices reporting/ })).toBeVisible(DATA_READY)
     await expect(page.getByText('Root cause')).toBeVisible()
     // Still the same editable grid every other view reads.
-    await expect(page.getByRole('button', { name: 'Edit Fleet SOC' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Edit Average charge' })).toBeVisible()
   })
 
   test("Ledger's chrome shows a headline, a hero chart and the editable panels below it", async ({ page }) => {
@@ -75,10 +75,10 @@ test.describe('dashboard view switcher', () => {
     await page.getByRole('button', { name: 'Topology' }).click()
     await expect(page.getByRole('heading', { name: 'Fleet topology' })).toBeVisible()
     // The fleet's own root node is selected by default.
-    await expect(page.getByRole('button', { name: /Zypp Delhi/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: /Metro Delivery 2W/ })).toHaveAttribute('aria-pressed', 'true')
     // Clicking a model node moves the details rail and breadcrumb onto it.
     await page.getByRole('button', { name: /^EV-2W-/ }).first().click()
-    await expect(page.getByText(/Zypp Delhi \/ Delhi NCR \/ EV-2W-/)).toBeVisible()
+    await expect(page.getByText(/Metro Delivery 2W \/ Delhi NCR \/ EV-2W-/)).toBeVisible()
     // Still the same editable grid every other view reads.
     await expect(page.getByRole('button', { name: 'Edit Devices by last reading' })).toBeVisible()
   })
@@ -87,43 +87,43 @@ test.describe('dashboard view switcher', () => {
     await signIn(page)
 
     await page.getByRole('button', { name: 'Orbit' }).click()
-    await page.getByRole('button', { name: 'Edit Fleet SOC' }).click()
-    await page.getByLabel('Title').fill('Fleet SOC (edited in Orbit)')
+    await page.getByRole('button', { name: 'Edit Average charge' }).click()
+    await page.getByLabel('Title').fill('Average charge (edited in Orbit)')
     await page.getByRole('button', { name: 'Done' }).click()
-    await expect(page.getByRole('heading', { name: 'Fleet SOC (edited in Orbit)' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Average charge (edited in Orbit)' })).toBeVisible()
 
     await page.reload()
     await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
-    await expect(page.getByRole('heading', { name: 'Fleet SOC (edited in Orbit)' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Average charge (edited in Orbit)' })).toBeVisible()
 
     // The query/options a panel holds are shared across every view — only its
     // position within one view's grid is local to it (ADR 0002).
     await page.getByRole('button', { name: 'Board', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Fleet SOC (edited in Orbit)' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Average charge (edited in Orbit)' })).toBeVisible()
   })
 
   test('"remove from this view" and "delete" are distinct and both reversible (P9)', async ({ page }) => {
     await signIn(page)
 
     // Removing from Board does not touch the panel in Orbit.
-    await page.getByRole('button', { name: 'Remove Fleet SOC from this view' }).click()
-    await expect(page.getByRole('heading', { name: 'Fleet SOC' })).not.toBeVisible()
+    await page.getByRole('button', { name: 'Remove Average charge from this view' }).click()
+    await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()
     await expect(page.getByText(/\d+ panels? hidden from this view/)).toBeVisible()
 
     await page.getByRole('button', { name: 'Orbit' }).click()
-    await expect(page.getByRole('heading', { name: 'Fleet SOC' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Average charge' })).toBeVisible()
 
     // Reversible: showing it again in Board brings back the same panel.
     await page.getByRole('button', { name: 'Board', exact: true }).click()
     await page.getByText(/\d+ panels? hidden from this view/).click()
-    await page.getByRole('button', { name: 'Show Fleet SOC here' }).click()
-    await expect(page.getByRole('heading', { name: 'Fleet SOC' })).toBeVisible()
+    await page.getByRole('button', { name: 'Show Average charge here' }).click()
+    await expect(page.getByRole('heading', { name: 'Average charge' })).toBeVisible()
 
     // Delete, by contrast, really does remove it everywhere.
-    await page.getByRole('button', { name: 'Delete Fleet SOC' }).click()
-    await expect(page.getByRole('heading', { name: 'Fleet SOC' })).not.toBeVisible()
+    await page.getByRole('button', { name: 'Delete Average charge' }).click()
+    await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()
     await page.getByRole('button', { name: 'Orbit' }).click()
-    await expect(page.getByRole('heading', { name: 'Fleet SOC' })).not.toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()
   })
 
   // Share is hidden for now (SHOW_SHARE in src/app/featureFlags.ts) — assert that,

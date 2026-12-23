@@ -12,9 +12,11 @@ import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import type { QueryRequest, QueryResult } from "../../../shared/query/types";
-import { getField } from "../../../shared/catalog/streams";
+import { getField, getStream } from "../../../shared/catalog/streams";
+import { AGGREGATION_LABELS } from "../../../shared/query/labels";
 import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
-import { RANGES, resolveRange } from "../../../shared/time";
+import { buildPanelRequest } from "../domain/panelQuery";
+import { RANGES } from "../../../shared/time";
 import { useScope } from "../../../shared/scope/scopeStore";
 import { useUi } from "../../../app/uiStore";
 import { computeStats } from "../../../shared/analytics/stats";
@@ -54,42 +56,18 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
   const unit = unitFor(spec);
   const thresholds = useMemo(() => effectiveThresholds(spec), [spec]);
   const vizDef = VIZ_REGISTRY[spec.viz];
-  const snapshot = vizDef.mode === "snapshot";
 
   // A panel pinned to a scope ignores the bar; "inherit" follows it. This is
   // what lets one dashboard definition be read at two levels.
   const effectiveDevice = spec.query.scope === "fleet" ? undefined : (deviceId ?? undefined);
 
-  const request = useMemo<QueryRequest>(() => {
-    const { from, to } = resolveRange(range, now);
-    return {
-      mode: snapshot ? "snapshot" : "timeseries",
-      stream: spec.query.stream,
-      fields: [spec.query.field, ...spec.query.extraFields],
-      fleetId,
-      deviceId: effectiveDevice,
-      region: region ?? undefined,
-      from,
-      to,
-      aggregation: effectiveDevice ? undefined : spec.query.aggregation,
-      groupBy: effectiveDevice ? undefined : (spec.query.groupBy ?? undefined),
-      maxPoints: spec.viz === "stat" || spec.viz === "gauge" ? 90 : 360,
-      seriesLimit: snapshot ? 200 : 6,
-    };
-  }, [
-    snapshot,
-    spec.query.stream,
-    spec.query.field,
-    spec.query.extraFields,
-    spec.query.aggregation,
-    spec.query.groupBy,
-    fleetId,
-    effectiveDevice,
-    region,
-    range,
-    spec.viz,
-    now,
-  ]);
+  // One request builder for the whole app (domain/panelQuery.ts), so the
+  // panel and Orbit's chrome can never ask different questions of one spec.
+  // `now` comes from the scope store's live ticker, so each tick re-asks.
+  const request = useMemo<QueryRequest>(
+    () => buildPanelRequest(spec, { fleetId, deviceId, region, range, now }),
+    [spec, fleetId, deviceId, region, range, now],
+  );
 
   const { result, refreshing } = useQuery(request, [request, forcedFault], queryOptions);
   useEffect(() => {
@@ -144,21 +122,33 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
     setSummarising(false);
   };
 
+  // Read as the domain names it ("Max cell temperature (°C) · max by model"),
+  // with the raw stream.field and its description one hover away, for the
+  // firmware engineer who thinks in topics.
+  const fieldName = fieldSpec ? `${fieldSpec.label}${unit ? ` (${unit})` : ""}` : `${spec.query.stream}.${spec.query.field}`;
+  const cohortNote = spec.query.cohort ? ` · cohort ${spec.query.cohort}` : "";
+  // A platform-computed stream is a device count; the Worker sums it whatever
+  // the spec says, so the label names what is drawn.
+  const aggregationShown = getStream(spec.query.stream)?.derived ? "sum" : spec.query.aggregation;
   const subtitle = effectiveDevice
-    ? `${spec.query.stream}.${spec.query.field} · ${effectiveDevice}`
-    : `${spec.query.stream}.${spec.query.field} · ${spec.query.aggregation}${spec.query.groupBy ? ` by ${spec.query.groupBy}` : ""}`;
+    ? `${fieldName} · ${effectiveDevice}`
+    : `${fieldName} · ${AGGREGATION_LABELS[aggregationShown]}${spec.query.groupBy ? ` by ${spec.query.groupBy}` : ""}${cohortNote}`;
+  const subtitleDetail = `${spec.query.stream}.${spec.query.field}${fieldSpec?.description ? ` — ${fieldSpec.description}` : ""}`;
 
   return (
     <PanelShell
       title={spec.title}
       subtitle={subtitle}
+      subtitleDetail={subtitleDetail}
       result={result}
       refreshing={refreshing}
       fill={fill}
       actions={actions}
       ai={spec.meta.createdBy === "ai" ? { prompt: spec.meta.prompt ?? null } : undefined}
       onWidenRange={widen}
-      onClearFilters={() => setRegion(null)}
+      // Only when the scope bar has a region to clear: a panel narrowed by its
+      // own cohort would otherwise offer a button that changes nothing.
+      onClearFilters={region ? () => setRegion(null) : undefined}
       onExplain={explain}
       explaining={summarising}
       summary={summary}

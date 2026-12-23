@@ -12,14 +12,14 @@ import { expect, test } from '@playwright/test'
 import { panel, signIn } from './fixtures'
 
 test.describe('dashboard', () => {
-  test('the seeded dashboard renders all twenty-five Board panels, none of them broken', async ({ page }) => {
+  test('the seeded dashboard renders all twenty-eight Board panels, none of them broken', async ({ page }) => {
     await signIn(page)
 
     const panels = page.getByRole('group', { name: /, row \d+, column \d+/ })
     await expect(panels.first()).toBeVisible()
-    // The exact count from seedDashboard() — "more than zero" would still
+    // The exact count from Fleet Overview's seed — "more than zero" would still
     // pass with panels silently missing.
-    await expect(panels).toHaveCount(25)
+    await expect(panels).toHaveCount(28)
     await expect(page.getByText('Query failed')).toHaveCount(0)
   })
 
@@ -38,7 +38,7 @@ test.describe('dashboard', () => {
 
     // Whatever keys this machine has, the test must not have used a real model:
     // it would make the result vary and spend a free quota on every run.
-    await expect(page.getByText(/interpreted by (the local grammar|a recorded response)/)).toBeVisible()
+    await expect(page.getByText(/interpreted by (the built-in phrase matcher|a saved example answer)/)).toBeVisible()
     await expect(page.getByText('interpreted by the model')).toHaveCount(0)
 
     // Persistence is the claim worth proving: the layout is written to

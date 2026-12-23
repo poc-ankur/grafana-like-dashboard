@@ -80,7 +80,7 @@ export function useQuery(request: QueryRequest | null, deps: unknown[], options?
         setRefreshing(false);
         setResult({
           status: "error",
-          error: { code: "worker-fault", message: error instanceof Error ? error.message : "Unknown failure" },
+          error: { code: "worker-fault", message: error instanceof Error ? error.message : "Something went wrong" },
           retry,
         });
       });

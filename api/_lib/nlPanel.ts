@@ -39,7 +39,9 @@ export const MAX_OUTPUT_TOKENS = 500;
 // These mirror panelSpec's enums. They are repeated here (not imported) because
 // panelSpec pulls in the chart bodies; nlPanel.test.ts fails if they drift.
 export const AGGREGATIONS = ["avg", "min", "max", "sum", "count", "last", "p95"] as const;
-export const GROUPINGS = ["fleet", "region", "model", "firmware", "device"] as const;
+export const GROUPINGS = ["fleet", "region", "model", "firmware", "cohort", "device"] as const;
+/** Rollout cohorts, a device metadata tag (src/shared/catalog/fleet.ts). */
+export const COHORTS = ["A", "B", "C", "D"] as const;
 
 /** The catalog the model is shown, built here from the real one. */
 export function buildCatalog() {
@@ -53,7 +55,7 @@ export function buildCatalog() {
 /** Every list the model may choose from is generated from the product's own
  *  definitions, so it cannot offer a chart type or range the product lacks. */
 export function buildSystemPrompt(): string {
-  return `You convert a request about EV fleet telemetry into a panel definition.
+  return `You convert a request about Bytebeam device telemetry (EV, truck, battery-storage and platform projects) into a panel definition.
 
 Return ONLY a JSON object, no prose and no code fences, with these optional keys:
   title       short panel title, under 60 characters
@@ -62,6 +64,7 @@ Return ONLY a JSON object, no prose and no code fences, with these optional keys
   field       a field key from that stream
   aggregation one of: ${AGGREGATIONS.join(", ")}
   groupBy     one of: ${GROUPINGS.join(", ")} — or null
+  cohort      one of: ${COHORTS.join(", ")} — only when the request names a rollout cohort, else null
   range       one of: ${RANGES.map((r) => r.key).join(", ")}
 
 If the request could reasonably mean more than one field in the catalog, do NOT
@@ -206,6 +209,13 @@ export function sanitizeDraft(text: string): Record<string, unknown> | null {
   else {
     const groupBy = clip(raw.groupBy, 30);
     if (groupBy) out.groupBy = groupBy;
+  }
+  // Passed through short and as-is: the client normalises "cohort b" to B and
+  // reports what it repaired, which it can only do if it sees the original.
+  if (raw.cohort === null) out.cohort = null;
+  else {
+    const cohort = clip(raw.cohort, 20);
+    if (cohort) out.cohort = cohort;
   }
 
   const clarify = raw.clarify as { question?: unknown; options?: unknown } | undefined;

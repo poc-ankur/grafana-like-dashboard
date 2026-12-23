@@ -97,7 +97,7 @@ describe("LedgerChrome", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Fleet held 98.3% reporting this window.");
     expect(screen.getByText("Pack temperature")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Pack temperature over the window" })).toBeInTheDocument();
-    expect(screen.getByText(/crit · 60\.0 °C · first/)).toBeInTheDocument();
+    expect(screen.getByText(/critical · 60\.0 °C · first/)).toBeInTheDocument();
   });
 
   it("a panel removed from the Ledger layout stops being tracked", () => {

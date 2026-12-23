@@ -17,7 +17,7 @@ const CIRCUMFERENCE = 2 * Math.PI * R;
 const MAX_SLICES = 8;
 
 export function DonutBody({ rows, groupBy, freshness }: Pick<ChartProps, "rows" | "groupBy" | "freshness">) {
-  const byHealth = groupBy !== "region" && groupBy !== "model" && groupBy !== "firmware";
+  const byHealth = groupBy !== "region" && groupBy !== "model" && groupBy !== "firmware" && groupBy !== "cohort";
   const grouped = groupRows(rows, groupBy)
     .map((g) => ({ key: g.key, count: g.rows.length }))
     .sort((a, b) => b.count - a.count);

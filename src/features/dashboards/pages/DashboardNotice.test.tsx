@@ -95,3 +95,18 @@ describe('DashboardNotice', () => {
     expect(useDashboard.getState().notice).toBeNull()
   })
 })
+
+describe('DashboardNotice — some saved dashboards could not be read', () => {
+  it('says how many, that the rest loaded, and where the original is', () => {
+    useDashboard.setState({ notice: { kind: 'dashboards-lost', count: 2, dropped: 0, backedUp: true } })
+    render(<DashboardNotice />)
+    expect(screen.getByText(/2 saved dashboards could not be read and are not shown\. Your other dashboards loaded\. Your original is saved as a backup\./)).toBeVisible()
+  })
+
+  it('never claims a fresh start when only one dashboard of several was lost', () => {
+    useDashboard.setState({ notice: { kind: 'dashboards-lost', count: 1, dropped: 0, backedUp: false } })
+    render(<DashboardNotice />)
+    expect(screen.queryByText(/started a fresh one/)).toBeNull()
+    expect(screen.getByText(/1 saved dashboard could not be read and is not shown/)).toBeVisible()
+  })
+})

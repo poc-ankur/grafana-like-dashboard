@@ -19,9 +19,9 @@ export interface Fixture {
 export const FIXTURES: Fixture[] = [
   {
     match: ["cpu"],
-    // Deliberately kept: the brief's own example prompt names a field this
-    // domain does not have. The repair layer turns it into a clarification
-    // rather than a wrong panel.
+    // Deliberately kept: the model names the wrong stream for a real field.
+    // The repair layer moves it to uplink_system_stats.cpu_pct and says so,
+    // rather than quietly building a motor panel.
     draft: { stream: "motor", field: "cpu usage" },
   },
   {
@@ -39,11 +39,13 @@ export const FIXTURES: Fixture[] = [
     match: ["temperature"],
     draft: {
       clarify: {
-        question: "There are three temperatures in this fleet. Which one?",
+        question: "Several streams report a temperature. Which one?",
         options: [
           { label: "Max cell temperature (battery)", stream: "battery", field: "cell_temp_max_c" },
           { label: "Motor temperature (motor)", stream: "motor", field: "motor_temp_c" },
           { label: "Controller temperature (motor)", stream: "motor", field: "controller_temp_c" },
+          { label: "Coolant temperature (diesel engine)", stream: "j1939_engine", field: "coolant_temp_c" },
+          { label: "Max cell temperature (battery storage)", stream: "bess", field: "cell_temp_max_c" },
         ],
       },
     },
@@ -55,7 +57,7 @@ export const FIXTURES: Fixture[] = [
   {
     match: ["soc", "model"],
     draft: {
-      title: "SOC by model",
+      title: "Battery charge by model",
       viz: "bar",
       stream: "battery",
       field: "soc_pct",
