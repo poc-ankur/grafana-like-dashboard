@@ -54,7 +54,7 @@ export function lastValue(series: Series[]): { value: number; stale: boolean } |
   return { value: point[1], stale: first.stale };
 }
 
-/** Which row field a group-by resolves to. "region"/"model"/"firmware" are
+/** Which row field a group-by resolves to. "region"/"model"/"firmware"/"cohort" are
  *  real per-row fields; anything else (ungrouped, "fleet", "device") falls
  *  back to health — always present, always a meaningful share to show. */
 export function rowGroupKey(row: SnapshotRow, groupBy?: string | null): string {
@@ -65,6 +65,8 @@ export function rowGroupKey(row: SnapshotRow, groupBy?: string | null): string {
       return row.model;
     case "firmware":
       return row.firmware;
+    case "cohort":
+      return row.cohort;
     default:
       return row.health;
   }

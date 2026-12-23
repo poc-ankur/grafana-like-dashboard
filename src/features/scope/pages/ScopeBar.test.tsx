@@ -52,7 +52,7 @@ describe('ScopeBar', () => {
     useScope.setState({ deviceId: 'ZYPP-DEL-0001', scope: 'device' })
     render(<ScopeBar />)
 
-    await userEvent.selectOptions(screen.getByLabelText('Fleet'), 'lectrix-blr')
+    await userEvent.selectOptions(screen.getByLabelText('Project'), 'lectrix-blr')
 
     expect(useScope.getState().fleetId).toBe('lectrix-blr')
     // A device from the old fleet must not survive the switch — it would query
@@ -81,10 +81,10 @@ describe('ScopeBar', () => {
 
     expect(region).toHaveValue('')
     expect(screen.getByRole('option', { name: 'All regions' })).toBeVisible()
-    // Zypp Delhi's own region, not some other fleet's — this is what the
+    // Metro Delivery 2W's own region, not some other fleet's — this is what the
     // previous version of this test never actually checked for.
     expect(screen.getByRole('option', { name: 'Delhi NCR' })).toBeVisible()
-    expect(screen.queryByRole('option', { name: 'Bangalore' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'Bengaluru' })).toBeNull()
   })
 
   it('shows the scoped device even when it falls outside the visible slice', () => {
@@ -129,5 +129,40 @@ describe('ScopeBar', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Forced: error/ }))
     expect(useUi.getState().forcedFault).toBeNull()
+  })
+})
+
+describe('ScopeBar — Bytebeam projects', () => {
+  beforeEach(() => {
+    useScope.setState({ scope: 'fleet', fleetId: 'zypp-del', deviceId: null, region: null, range: '6h', live: true, tick: 0 })
+  })
+
+  it('calls the tenant selector "Project" and gives each its device count', () => {
+    render(<ScopeBar />)
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveDisplayValue('Metro Delivery 2W · 1200 devices')
+    expect(screen.getByRole('option', { name: 'Long-haul Trucks · 320 devices' })).toBeInTheDocument()
+  })
+
+  it('labels the truck project as an assumed tenant, never a customer', () => {
+    useScope.setState({ fleetId: 'haul-trk' })
+    render(<ScopeBar />)
+    expect(screen.getByText('Assumed tenant · not a Bytebeam customer')).toBeVisible()
+  })
+
+  it('shows no assumed-tenant label on a project the research backs', () => {
+    render(<ScopeBar />)
+    expect(screen.queryByText(/Assumed tenant/)).toBeNull()
+  })
+
+  it("marks Bytebeam's own platform project as internal", () => {
+    useScope.setState({ fleetId: 'platform' })
+    render(<ScopeBar />)
+    expect(screen.getByText('Internal · Bytebeam platform')).toBeVisible()
+  })
+
+  it('lists the truck corridors as regions', () => {
+    useScope.setState({ fleetId: 'haul-trk' })
+    render(<ScopeBar />)
+    expect(screen.getByRole('option', { name: 'Mumbai–Pune' })).toBeInTheDocument()
   })
 })

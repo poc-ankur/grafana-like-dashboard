@@ -9,13 +9,15 @@
 
 import type { ReactNode } from "react";
 import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow } from "../../../shared/query/types";
-import { ago } from "../../../shared/time";
+import { ago, clockHM } from "../../../shared/time";
 import { reportingLevel } from "../domain/orbitChrome";
 import { Icon } from "../../../shared/ui/Icon";
 
 interface PanelShellProps {
   title: string;
   subtitle?: string;
+  /** The raw stream.field and its catalog description, for the tooltip. */
+  subtitleDetail?: string;
   result: QueryResult;
   /** A later fetch is in flight for the data already on screen (live tick,
    *  filter change) — shows a quiet dot, never tears the panel down to a
@@ -57,7 +59,7 @@ function AiBadge({ prompt }: { prompt: string | null }) {
 const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "clear" | "widen" }> = {
   "no-devices": {
     title: "No devices match these filters",
-    body: "Nothing in scope reports this stream. Loosen a filter to bring devices back.",
+    body: "No device in this project matches the current filters. Loosen one to bring devices back.",
     action: "clear",
   },
   "no-data-in-range": {
@@ -66,8 +68,8 @@ const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "c
     action: "widen",
   },
   "never-reported": {
-    title: "This stream has never reported",
-    body: "The devices in scope have not sent this stream at all. Check the device, or pick another stream.",
+    title: "This project doesn't send this stream",
+    body: "None of the devices in scope has ever reported it (a truck stream on a scooter project, say). Switch project or pick another stream.",
   },
 };
 
@@ -92,7 +94,7 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 text-[12px] text-warn-ink">
         <Icon name="clock" className="text-[10px]" />
-        stale · {label}
+        stale · last data {label}
       </span>
     );
   }
@@ -107,6 +109,7 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 export function PanelShell({
   title,
   subtitle,
+  subtitleDetail,
   result,
   refreshing = false,
   fill = false,
@@ -144,7 +147,7 @@ export function PanelShell({
               truncated lines is worse than one, and the full string is
               still one hover away. */}
           {subtitle && (
-            <p className="@max-[200px]:hidden mt-0.5 truncate font-mono text-[12px] text-muted" title={subtitle}>
+            <p className="@max-[200px]:hidden mt-0.5 truncate text-[12px] text-muted" title={subtitleDetail ? `${subtitle}\n${subtitleDetail}` : subtitle}>
               {subtitle}
             </p>
           )}
@@ -207,7 +210,23 @@ export function PanelShell({
           </div>
         )}
 
-        {result.status === "ok" && children({ series: result.series, rows: result.rows, freshness: result.freshness })}
+        {result.status === "ok" && result.series.length === 0 && result.rows.length === 0 ? (
+          // The stale state with nothing to draw: every device in scope was
+          // silent for the whole window. Said in words, so it cannot be read
+          // as an empty chart or a quiet fleet.
+          <div className="flex h-full min-w-0 flex-col items-start justify-center gap-1.5 py-2">
+            <p className="text-[13px] font-medium text-warn-ink">
+              {result.freshness.totalCount === 1
+                ? "This device has been silent for the whole window"
+                : `All ${result.freshness.totalCount} devices in scope have been silent for the whole window`}
+            </p>
+            <p className="max-w-[46ch] text-[12px] leading-relaxed text-muted">
+              Last data {clockHM(result.freshness.lastAt)} ({ago(result.freshness.lastAt)}). Nothing is drawn rather than a line they did not send.
+            </p>
+          </div>
+        ) : (
+          result.status === "ok" && children({ series: result.series, rows: result.rows, freshness: result.freshness })
+        )}
       </div>
 
       {result.status === "ok" && (
@@ -226,7 +245,7 @@ export function PanelShell({
             }
             title={
               result.freshness.staleCount > 0
-                ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices are not reporting and are excluded from this panel`
+                ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices have sent nothing for over three reporting intervals. They are excluded from this panel, not drawn as zero.`
                 : undefined
             }
           >

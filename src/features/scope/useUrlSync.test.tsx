@@ -30,13 +30,13 @@ beforeEach(() => {
 
 describe('useUrlSync — reading an untrusted URL', () => {
   it('restores a full, valid scope from the URL', () => {
-    withUrl('?fleet=lectrix-blr&device=LECTRIX-BLR-0003&region=Bangalore&range=1h')
+    withUrl('?fleet=lectrix-blr&device=LECTRIX-BLR-0003&region=Bengaluru&range=1h')
     renderHook(() => useUrlSync())
 
     const state = useScope.getState()
     expect(state.fleetId).toBe('lectrix-blr')
     expect(state.deviceId).toBe('LECTRIX-BLR-0003')
-    expect(state.region).toBe('Bangalore')
+    expect(state.region).toBe('Bengaluru')
     expect(state.range).toBe('1h')
   })
 
@@ -72,5 +72,13 @@ describe('useUrlSync — reading an untrusted URL', () => {
     withUrl('?device=')
     renderHook(() => useUrlSync())
     expect(useScope.getState().deviceId).toBeNull()
+  })
+})
+
+describe('useUrlSync — links shared before a region was renamed', () => {
+  it('opens an old Bangalore link on the Bengaluru devices', () => {
+    withUrl('?fleet=lectrix-blr&region=Bangalore')
+    renderHook(() => useUrlSync())
+    expect(useScope.getState().region).toBe('Bengaluru')
   })
 })

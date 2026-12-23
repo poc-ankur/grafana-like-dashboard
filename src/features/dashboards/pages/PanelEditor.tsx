@@ -9,13 +9,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useDashboard } from "../data/dashboardsStore";
-import { STREAMS, getStream } from "../../../shared/catalog/streams";
+import { STREAMS, getField, getStream, mqttTopic } from "../../../shared/catalog/streams";
+import { COHORT_LABELS, COHORTS } from "../../../shared/catalog/fleet";
 import { VIZ_LABELS, VIZ_TYPES, type PanelSpec, type VizType } from "../domain/panelSpec";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { Icon } from "../../../shared/ui/Icon";
 
 const AGGREGATIONS = ["avg", "min", "max", "sum", "count", "last", "p95"] as const;
-const GROUPINGS = ["", "fleet", "region", "model", "firmware", "device"] as const;
+const GROUPINGS = ["", "fleet", "region", "model", "firmware", "cohort", "device"] as const;
 
 const field =
   "w-full min-h-[40px] rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 text-[13px] text-ink";
@@ -62,6 +63,7 @@ export function PanelEditor() {
   const apply = () => setEditing(null);
 
   const stream = getStream(spec.query.stream);
+  const fieldSpec = getField(spec.query.stream, spec.query.field);
 
   return (
     <div
@@ -127,12 +129,21 @@ export function PanelEditor() {
             onChange={(e) => {
               const next = getStream(e.target.value);
               patch({
-                query: { ...spec.query, stream: e.target.value, field: next?.fields[0]?.key ?? spec.query.field, extraFields: [] },
+                query: {
+                  ...spec.query,
+                  stream: e.target.value,
+                  field: next?.fields[0]?.key ?? spec.query.field,
+                  extraFields: [],
+                  // A platform-computed stream is always a device count.
+                  aggregation: next?.derived ? "sum" : spec.query.aggregation,
+                },
               });
             }}
           >
+            {/* Label first for the fleet operator, the stream name after it
+                for the firmware engineer who knows it by its MQTT topic. */}
             {STREAMS.map((s) => (
-              <option key={s.name} value={s.name}>{s.label}</option>
+              <option key={s.name} value={s.name}>{s.label} · {s.name}</option>
             ))}
           </select>
         </div>
@@ -143,12 +154,22 @@ export function PanelEditor() {
             className={field}
             value={spec.query.field}
             onChange={(e) => patch({ query: { ...spec.query, field: e.target.value } })}
+            aria-describedby="panel-field-about"
           >
             {(stream?.fields ?? []).map((f) => (
-              <option key={f.key} value={f.key}>{f.label}</option>
+              <option key={f.key} value={f.key}>{f.label}{f.unit ? ` (${f.unit})` : ""}</option>
             ))}
           </select>
         </div>
+      </div>
+      <div id="panel-field-about" className="-mt-1 text-[12px] leading-snug text-muted">
+        {fieldSpec?.description && <p>{fieldSpec.description}</p>}
+        {stream && (
+          <p className="mt-0.5">
+            {stream.description}{" "}
+            <span className="font-mono">{stream.derived ? "Computed by the platform." : mqttTopic(stream.name)}</span>
+          </p>
+        )}
       </div>
 
       {VIZ_REGISTRY[spec.viz].fieldArity !== 1 && (
@@ -209,14 +230,17 @@ export function PanelEditor() {
           <select
             id="panel-agg"
             className={field}
-            value={spec.query.aggregation}
+            value={stream?.derived ? "sum" : spec.query.aggregation}
+            disabled={stream?.derived === true}
             onChange={(e) => patch({ query: { ...spec.query, aggregation: e.target.value as PanelSpec["query"]["aggregation"] } })}
           >
             {AGGREGATIONS.map((a) => (
               <option key={a} value={a}>{a}</option>
             ))}
           </select>
-          <p className="mt-1 text-[12px] leading-snug text-muted">Used in fleet scope; ignored for a single device.</p>
+          <p className="mt-1 text-[12px] leading-snug text-muted">
+            {stream?.derived ? "Always a device count for this stream." : "Used in fleet scope; ignored for a single device."}
+          </p>
         </div>
         <div>
           <label className={label} htmlFor="panel-group">Group by</label>
@@ -233,6 +257,22 @@ export function PanelEditor() {
             ))}
           </select>
         </div>
+      </div>
+
+      <div>
+        <label className={label} htmlFor="panel-cohort">Cohort</label>
+        <select
+          id="panel-cohort"
+          className={field}
+          value={spec.query.cohort ?? ""}
+          onChange={(e) => patch({ query: { ...spec.query, cohort: (e.target.value || null) as PanelSpec["query"]["cohort"] } })}
+        >
+          <option value="">All cohorts</option>
+          {COHORTS.map((c) => (
+            <option key={c} value={c}>{COHORT_LABELS[c]}</option>
+          ))}
+        </select>
+        <p className="mt-1 text-[12px] leading-snug text-muted">Rollout cohort, a device metadata tag. Pins this panel to one cohort whatever the scope bar says.</p>
       </div>
 
       <div>

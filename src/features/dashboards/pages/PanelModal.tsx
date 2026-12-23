@@ -24,6 +24,8 @@ import { reportingLevel } from "../domain/orbitChrome";
 import { useScope } from "../../scope/data/scopeStore";
 import { ago, formatValue } from "../../../shared/time";
 import type { Freshness, QueryResult } from "../../../shared/query/types";
+import { COHORT_LABELS, getFleet } from "../../../shared/catalog/fleet";
+import { getStream } from "../../../shared/catalog/streams";
 
 /** All the details column needs from the panel's result — kept this small so
  *  that reporting it upward can be change-guarded (see `onResult` below). */
@@ -65,8 +67,11 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
         <Row label="Chart">{VIZ_LABELS[spec.viz]}</Row>
         <Row label="Stream">{spec.query.stream}</Row>
         <Row label="Field">{[spec.query.field, ...spec.query.extraFields].join(", ")}</Row>
-        <Row label="Aggregation">{spec.query.aggregation}</Row>
+        {/* The aggregation actually applied: a platform-computed stream is always summed. */}
+        <Row label="Aggregation">{getStream(spec.query.stream)?.derived ? "sum" : spec.query.aggregation}</Row>
         {spec.query.groupBy && <Row label="Grouped by">{spec.query.groupBy}</Row>}
+        {/* A panel pinned to a cohort reads only that cohort, whatever the scope bar says — say so. */}
+        <Row label="Cohort">{spec.query.cohort ? COHORT_LABELS[spec.query.cohort] : "all cohorts"}</Row>
       </Section>
 
       <Section title="Limits">
@@ -88,7 +93,7 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
       </Section>
 
       <Section title="Reading now">
-        <Row label="Fleet">{scope.fleetId}</Row>
+        <Row label="Project">{getFleet(scope.fleetId)?.name ?? scope.fleetId}</Row>
         <Row label="Device">{scope.deviceId ?? "all (fleet scope)"}</Row>
         <Row label="Region">{scope.region ?? "all"}</Row>
         <Row label="Range">{scope.range}</Row>

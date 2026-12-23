@@ -24,7 +24,7 @@ export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
 
   // The boot screen covers the app for a beat after sign-in; the app is ready once it is gone.
   await expect(page.getByRole('status', { name: 'Loading BytePrism' })).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
   await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
 }
 

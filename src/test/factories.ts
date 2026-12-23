@@ -60,6 +60,7 @@ export function makeSnapshotRow(overrides: Partial<SnapshotRow> = {}): SnapshotR
     model: 'zypp-v2',
     firmware: '2.4.1',
     region: 'Delhi',
+    cohort: 'A',
     ...overrides,
   }
 }

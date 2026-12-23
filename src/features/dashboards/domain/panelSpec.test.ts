@@ -97,3 +97,22 @@ describe("panelSpecSchema bounds", () => {
     expect(panelSpecSchema.safeParse(withBadThreshold).success).toBe(false);
   });
 });
+
+describe("makePanel decimals", () => {
+  it("shows a summed count of devices as a whole number", () => {
+    expect(makePanel({ title: "Offline", viz: "stat", stream: "connectivity", field: "devices_offline", aggregation: "sum" }).options.decimals).toBe(0);
+  });
+
+  it("keeps a decimal for an average of a count, which is a rate", () => {
+    expect(makePanel({ title: "Faults", viz: "stat", stream: "motor", field: "mcu_fault_count", aggregation: "avg" }).options.decimals).toBe(1);
+  });
+
+  it("keeps a decimal for continuous signals", () => {
+    expect(makePanel({ title: "Temp", viz: "stat", stream: "battery", field: "cell_temp_max_c", aggregation: "sum" }).options.decimals).toBe(1);
+  });
+
+  it("carries a cohort filter, defaulting to none", () => {
+    expect(makePanel({ title: "x", viz: "stat", stream: "action_status", field: "failed" }).query.cohort).toBeNull();
+    expect(makePanel({ title: "x", viz: "stat", stream: "action_status", field: "failed", cohort: "B" }).query.cohort).toBe("B");
+  });
+});

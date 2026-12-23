@@ -9,7 +9,7 @@
 
 import { useEffect, useRef } from "react";
 import { useScope } from "./data/scopeStore";
-import { FLEETS, getDevice } from "../../shared/catalog/fleet";
+import { canonicalRegion, FLEETS, getDevice } from "../../shared/catalog/fleet";
 import { RANGES, type RangeKey } from "../../shared/time";
 
 export function readScopeFromUrl(): Partial<{
@@ -31,7 +31,12 @@ export function readScopeFromUrl(): Partial<{
     const device = params.get("device");
     out.deviceId = device && getDevice(device) ? device : null;
   }
-  if (params.has("region")) out.region = params.get("region") || null;
+  // canonicalRegion: a link shared before "Bangalore" became "Bengaluru"
+  // still opens on those devices instead of "no devices match".
+  if (params.has("region")) {
+    const region = params.get("region");
+    out.region = region ? canonicalRegion(region) : null;
+  }
 
   const range = params.get("range");
   if (range && RANGES.some((r) => r.key === range)) out.range = range as RangeKey;

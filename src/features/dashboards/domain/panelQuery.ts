@@ -19,6 +19,16 @@ export interface ScopeContext {
   now: number;
 }
 
+/**
+ * Rows a snapshot asks for. A table shows a readable slice; every other
+ * snapshot chart (donut, histogram, treemap, funnel, box plot, scatter) is a
+ * distribution, and a distribution over the first 200 devices of a 1,200-device
+ * project would present a sample as the fleet. One row per device is cheap —
+ * a single sample each — so those ask for every device.
+ */
+export const TABLE_ROW_LIMIT = 200;
+export const DISTRIBUTION_ROW_LIMIT = 5000;
+
 export function buildPanelRequest(spec: PanelSpec, ctx: ScopeContext): QueryRequest {
   const snapshot = VIZ_REGISTRY[spec.viz].mode === "snapshot";
   // A panel pinned to a scope ignores the bar; "inherit" follows it — the
@@ -32,11 +42,12 @@ export function buildPanelRequest(spec: PanelSpec, ctx: ScopeContext): QueryRequ
     fleetId: ctx.fleetId,
     deviceId: effectiveDevice,
     region: ctx.region ?? undefined,
+    cohort: spec.query.cohort ?? undefined,
     from,
     to,
     aggregation: effectiveDevice ? undefined : spec.query.aggregation,
     groupBy: effectiveDevice ? undefined : (spec.query.groupBy ?? undefined),
     maxPoints: spec.viz === "stat" || spec.viz === "gauge" ? 90 : 360,
-    seriesLimit: snapshot ? 200 : 6,
+    seriesLimit: snapshot ? (spec.viz === "table" ? TABLE_ROW_LIMIT : DISTRIBUTION_ROW_LIMIT) : 6,
   };
 }

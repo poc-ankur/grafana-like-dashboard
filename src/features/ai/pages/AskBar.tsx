@@ -17,11 +17,14 @@ import { useDashboard } from "../../dashboards/data/dashboardsStore";
 import { useScope } from "../../scope/data/scopeStore";
 import { makePanel } from "../../dashboards/domain/panelSpec";
 
+// Bytebeam's own phrasing: rollouts by cohort, connectivity as Device
+// Pulse sees it, platform ingest, and a battery signal by hardware model.
 const SUGGESTIONS = [
-  "show battery temperature for the last 6 hours",
-  "soc by model as a bar chart",
-  "which devices stopped reporting",
-  "motor temperature, hottest first",
+  "show OTA rollout success for cohort B",
+  "devices offline in the last hour",
+  "update_firmware failures by cohort",
+  "max cell temperature by model",
+  "ingest rate by stream",
 ];
 
 export function AskBar() {
@@ -108,7 +111,7 @@ export function AskBar() {
           ref={inputRef}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Describe a panel — “pack temperature for the last 6 hours”"
+          placeholder="Describe a panel — “update_firmware failures by cohort”"
           className="min-h-[44px] flex-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted"
         />
         <button

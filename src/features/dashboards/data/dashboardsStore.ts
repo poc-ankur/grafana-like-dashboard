@@ -7,6 +7,11 @@
  * saved layouts break on the next release is worse than one that never saved.
  *
  * Telemetry is never persisted; only the panel definitions are.
+ *
+ * Since v5 the store holds several dashboards (the Bytebeam-style seeds plus
+ * whatever the user builds), one of them active. `dashboard` is always the
+ * active one, so every component that reads `s.dashboard` keeps working and
+ * every mutator still edits exactly one dashboard.
  */
 
 import { create } from "zustand";
@@ -22,13 +27,18 @@ import {
   type PanelSpec,
 } from "../domain/panelSpec";
 import { compact, findSlot, type Box } from "../domain/gridEngine";
+import { seedById, seedDashboards } from "./seeds";
 
 const STORE_KEY = "byteprism.dashboard";
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
+/** v5: every dashboard, plus which one is open. */
 interface Persisted {
   version: number;
-  dashboard: unknown;
+  dashboards?: unknown[];
+  activeId?: string;
+  /** v1–v4 stored exactly one dashboard under this key. */
+  dashboard?: unknown;
 }
 
 /**
@@ -91,391 +101,50 @@ export function migrate(from: number, data: unknown): unknown {
     }
   }
 
-  return current;
-}
-
-function seedDashboard(): Dashboard {
-  const panels: PanelSpec[] = [
-    makePanel({
-      title: "Pack temperature · max cell",
-      viz: "timeseries",
-      stream: "battery",
-      field: "cell_temp_max_c",
-      aggregation: "max",
-      layout: { x: 0, y: 0, w: 6, h: 7 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Fleet SOC",
-      viz: "stat",
-      stream: "battery",
-      field: "soc_pct",
-      aggregation: "avg",
-      layout: { x: 6, y: 0, w: 3, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Cell temperature",
-      viz: "gauge",
-      stream: "battery",
-      field: "cell_temp_max_c",
-      aggregation: "max",
-      layout: { x: 9, y: 0, w: 3, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Motor temperature by model",
-      viz: "bar",
-      stream: "motor",
-      field: "motor_temp_c",
-      aggregation: "avg",
-      groupBy: "model",
-      layout: { x: 6, y: 6, w: 6, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Vehicle mode",
-      viz: "stateTimeline",
-      stream: "vehicle",
-      field: "mode",
-      aggregation: "last",
-      layout: { x: 0, y: 7, w: 6, h: 5 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Devices by last reading",
-      viz: "table",
-      stream: "battery",
-      field: "soc_pct",
-      aggregation: "last",
-      layout: { x: 0, y: 12, w: 7, h: 8 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "SOC distribution",
-      viz: "histogram",
-      stream: "battery",
-      field: "soc_pct",
-      aggregation: "last",
-      layout: { x: 7, y: 12, w: 5, h: 8 },
-      createdBy: "seed",
-    }),
-    // The next seven exist to give Orbit's own layout (docs/ui-revamp-plan.md
-    // §10) the chart variety its reference mock has — every one reuses an
-    // existing, already-tested chart type, never a new component, and every
-    // field is a real stream the catalog already carries.
-    makePanel({
-      title: "Charging activity",
-      viz: "bar",
-      stream: "charging",
-      field: "energy_kwh",
-      aggregation: "count",
-      layout: { x: 0, y: 20, w: 6, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Log severity",
-      viz: "stateTimeline",
-      stream: "logs",
-      field: "level",
-      aggregation: "last",
-      layout: { x: 6, y: 20, w: 6, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Fleet GPS",
-      viz: "geoScatter",
-      stream: "gps",
-      field: "lat",
-      extraFields: ["lon"],
-      aggregation: "last",
-      layout: { x: 0, y: 26, w: 4, h: 7 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "State of health",
-      viz: "gauge",
-      stream: "battery",
-      field: "soh_pct",
-      aggregation: "avg",
-      layout: { x: 4, y: 26, w: 4, h: 7 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Motor temperature spread",
-      viz: "heatmap",
-      stream: "motor",
-      field: "motor_temp_c",
-      aggregation: "avg",
-      layout: { x: 8, y: 26, w: 4, h: 7 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Fleet health mix",
-      viz: "donut",
-      stream: "battery",
-      field: "soc_pct",
-      aggregation: "last",
-      layout: { x: 0, y: 33, w: 6, h: 7 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Energy delivered by model",
-      viz: "treemap",
-      stream: "charging",
-      field: "energy_kwh",
-      aggregation: "last",
-      groupBy: "model",
-      layout: { x: 6, y: 33, w: 6, h: 7 },
-      createdBy: "seed",
-    }),
-    // Added for the Board/Ledger/Topology mock-fidelity pass: every chart type
-    // the Prism Board mock shows, on real fleet fields. Positions come from
-    // VIEW_LAYOUTS below; the `layout` here is only a fallback.
-    makePanel({
-      title: "Pack temperature by model",
-      viz: "timeseries",
-      stream: "battery",
-      field: "cell_temp_max_c",
-      aggregation: "max",
-      groupBy: "model",
-      layout: { x: 0, y: 40, w: 8, h: 8 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Charging energy per bucket",
-      viz: "rangeBars",
-      stream: "charging",
-      field: "energy_kwh",
-      aggregation: "avg",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Pack voltage",
-      viz: "stat",
-      stream: "battery",
-      field: "pack_voltage_v",
-      aggregation: "avg",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Peak cell temperature",
-      viz: "stat",
-      stream: "battery",
-      field: "cell_temp_max_c",
-      aggregation: "max",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Average speed",
-      viz: "stat",
-      stream: "vehicle",
-      field: "speed_kmph",
-      aggregation: "avg",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Motor temperature",
-      viz: "stat",
-      stream: "motor",
-      field: "motor_temp_c",
-      aggregation: "avg",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Controller temperature",
-      viz: "stat",
-      stream: "motor",
-      field: "controller_temp_c",
-      aggregation: "max",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Device health funnel",
-      viz: "funnel",
-      stream: "battery",
-      field: "soc_pct",
-      aggregation: "last",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Motor temperature spread by model",
-      viz: "boxPlot",
-      stream: "motor",
-      field: "motor_temp_c",
-      aggregation: "last",
-      groupBy: "model",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Speed vs regen",
-      viz: "bubbleScatter",
-      stream: "vehicle",
-      field: "speed_kmph",
-      extraFields: ["regen_power_w"],
-      aggregation: "last",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Fleet signals",
-      viz: "radar",
-      stream: "motor",
-      field: "rpm",
-      extraFields: ["torque_nm","motor_temp_c","controller_temp_c"],
-      aggregation: "last",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Energy bridge",
-      viz: "energyBridge",
-      stream: "charging",
-      field: "energy_kwh",
-      aggregation: "last",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Motor temperature range",
-      viz: "rangeBars",
-      stream: "motor",
-      field: "motor_temp_c",
-      aggregation: "avg",
-      groupBy: "model",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Fault calendar",
-      viz: "calendar",
-      stream: "battery",
-      field: "cell_temp_max_c",
-      aggregation: "max",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Reporting uptime",
-      viz: "uptimeStrip",
-      stream: "device_shadow",
-      field: "online",
-      aggregation: "avg",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Controller temperature by model",
-      viz: "bar",
-      stream: "motor",
-      field: "controller_temp_c",
-      aggregation: "avg",
-      groupBy: "model",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-    makePanel({
-      title: "Pack temperature by hour",
-      viz: "heatmap",
-      stream: "battery",
-      field: "cell_temp_max_c",
-      aggregation: "avg",
-      layout: { x: 0, y: 40, w: 4, h: 6 },
-      createdBy: "seed",
-    }),
-  ];
-
-  // Orbit's own arrangement (docs/ui-revamp-plan.md §10, Ember Orbit): a
-  // denser, more varied rhythm than Board's column-major grid, matching the
-  // reference mock's row structure — hero-adjacent duo, a wide table beside
-  // a timeline, a trio of compact panels, a wide-plus-narrow pair, then a
-  // closing pair. Every other view keeps the single `layout` each panel was
-  // given above; only Orbit's own slot differs (ADR 0002 — one box per view).
-  // One arrangement per view (ADR 0002 — one box per view). A view listed
-  // here shows exactly its titled panels; any panel it omits has no slot in
-  // that view (null), which is what lets four mocks with four different
-  // panel sets share one dashboard of panels.
-  const VIEW_LAYOUTS: Record<DashView, Record<string, PanelLayout>> = {
-    orbit: {
-      "Charging activity": { x: 0, y: 0, w: 6, h: 6 },
-      "Pack temperature · max cell": { x: 6, y: 0, w: 6, h: 6 },
-      "Devices by last reading": { x: 0, y: 6, w: 7, h: 7 },
-      "Log severity": { x: 7, y: 6, w: 5, h: 7 },
-      "Fleet GPS": { x: 0, y: 13, w: 4, h: 7 },
-      "Cell temperature": { x: 4, y: 13, w: 4, h: 7 },
-      "State of health": { x: 8, y: 13, w: 4, h: 7 },
-      "Motor temperature spread": { x: 0, y: 20, w: 8, h: 6 },
-      "Fleet health mix": { x: 8, y: 20, w: 4, h: 6 },
-      "Motor temperature by model": { x: 0, y: 26, w: 4, h: 7 },
-      "Energy delivered by model": { x: 4, y: 26, w: 4, h: 7 },
-      "Fleet SOC": { x: 8, y: 26, w: 4, h: 7 },
-      "Vehicle mode": { x: 0, y: 33, w: 6, h: 5 },
-      "SOC distribution": { x: 6, y: 33, w: 6, h: 5 },
-    },
-    // Volt Ledger: the hero chart is chrome (it reads the tracked timeseries,
-    // so one is placed below as its editable twin); a calm trio, then a wide table.
-    ledger: {
-      "Pack temperature by hour": { x: 0, y: 0, w: 6, h: 7 },
-      "Controller temperature by model": { x: 6, y: 0, w: 6, h: 7 },
-      "Pack temperature · max cell": { x: 0, y: 7, w: 6, h: 8 },
-      "SOC distribution": { x: 6, y: 7, w: 6, h: 8 },
-      "Devices by last reading": { x: 0, y: 15, w: 12, h: 8 },
-    },
-    // Paper Topology: the KPI strip and service map are chrome; below them logs
-    // beside a distribution heatmap, then the device table.
-    topology: {
-      "Log severity": { x: 0, y: 0, w: 7, h: 7 },
-      "Motor temperature spread": { x: 7, y: 0, w: 5, h: 7 },
-      "Devices by last reading": { x: 0, y: 7, w: 12, h: 8 },
-    },
-    // Prism Board: the whole chart gallery on one page.
-    board: {
-      "Fleet SOC": { x: 0, y: 0, w: 2, h: 5 },
-      "Pack voltage": { x: 2, y: 0, w: 2, h: 5 },
-      "Peak cell temperature": { x: 4, y: 0, w: 2, h: 5 },
-      "Average speed": { x: 6, y: 0, w: 2, h: 5 },
-      "Motor temperature": { x: 8, y: 0, w: 2, h: 5 },
-      "Controller temperature": { x: 10, y: 0, w: 2, h: 5 },
-      "Pack temperature by model": { x: 0, y: 5, w: 8, h: 8 },
-      "State of health": { x: 8, y: 5, w: 4, h: 8 },
-      "Charging energy per bucket": { x: 0, y: 13, w: 4, h: 7 },
-      "Fleet health mix": { x: 4, y: 13, w: 4, h: 7 },
-      "Motor temperature spread": { x: 8, y: 13, w: 4, h: 7 },
-      "Fleet GPS": { x: 0, y: 20, w: 5, h: 8 },
-      "Energy delivered by model": { x: 5, y: 20, w: 4, h: 8 },
-      "Device health funnel": { x: 9, y: 20, w: 3, h: 8 },
-      "Vehicle mode": { x: 0, y: 28, w: 4, h: 7 },
-      "SOC distribution": { x: 4, y: 28, w: 4, h: 7 },
-      "Motor temperature spread by model": { x: 8, y: 28, w: 4, h: 7 },
-      "Speed vs regen": { x: 0, y: 35, w: 4, h: 7 },
-      "Fleet signals": { x: 4, y: 35, w: 4, h: 7 },
-      "Energy bridge": { x: 8, y: 35, w: 4, h: 7 },
-      "Devices by last reading": { x: 0, y: 42, w: 7, h: 8 },
-      "Motor temperature range": { x: 7, y: 42, w: 5, h: 8 },
-      "Fault calendar": { x: 0, y: 50, w: 5, h: 6 },
-      "Controller temperature by model": { x: 5, y: 50, w: 4, h: 6 },
-      "Reporting uptime": { x: 9, y: 50, w: 3, h: 6 },
-    },
-  };
-  for (const panel of panels) {
-    for (const view of DASH_VIEWS) {
-      panel.layouts[view] = VIEW_LAYOUTS[view][panel.title] ?? null;
+  if (from < 5) {
+    // v5 adds query.cohort (a per-panel rollout-cohort filter) and "cohort" as
+    // a groupBy value. Every existing panel is explicitly unfiltered, so it
+    // reads exactly what it read before. The groupBy enum only widened, so no
+    // stored value needs rewriting.
+    const d = current as { panels?: Array<Record<string, unknown>> };
+    for (const panel of d.panels ?? []) {
+      const query = panel.query as Record<string, unknown> | undefined;
+      if (query && query.cohort === undefined) query.cohort = null;
     }
   }
 
-  return { id: "default", name: "Fleet overview", panels };
+  return current;
 }
 
+/**
+ * Fold a v1–v4 single dashboard into the v5 list. It takes the slot of the
+ * seed with the same id (every pre-v5 dashboard is "default", Fleet
+ * Overview's id) so the user's customised overview replaces the stock one
+ * rather than appearing twice; anything else is kept alongside the seeds.
+ */
+export function mergeLegacy(legacy: Dashboard, seeds: Dashboard[]): Dashboard[] {
+  const slot = seeds.findIndex((d) => d.id === legacy.id);
+  if (slot < 0) return [...seeds, legacy];
+  const seed = seeds[slot]!;
+  // The seed's name too: names are not user-editable, so a legacy name is
+  // only ever the old stock one ("Fleet overview").
+  const merged: Dashboard = { ...legacy, name: seed.name, projectId: legacy.projectId ?? seed.projectId, description: legacy.description ?? seed.description };
+  return seeds.map((d, i) => (i === slot ? merged : d));
+}
+
+
 interface DashboardState {
+  /** The active dashboard. */
   dashboard: Dashboard;
+  dashboards: Dashboard[];
+  activeId: string;
+  /**
+   * Stored dashboards that failed validation on load. They are not shown — a
+   * dashboard that does not parse cannot be rendered safely — but they are
+   * written back with every save, so the next save does not quietly delete
+   * them: a later release, or a person, may still be able to recover them.
+   */
+  unreadable: unknown[];
   hydrated: boolean;
   editingPanelId: string | null;
 
@@ -488,16 +157,24 @@ interface DashboardState {
   hideFromView: (id: string, view: DashView) => void;
   showInView: (id: string, view: DashView) => void;
   setEditing: (id: string | null) => void;
+  /** Open another dashboard. Unknown ids are ignored. */
+  selectDashboard: (id: string) => void;
   resetToSeed: () => void;
   loadStressDashboard: () => void;
 }
 
-function persist(dashboard: Dashboard): void {
-  const payload: Persisted = { version: SCHEMA_VERSION, dashboard };
-  void idbSet(STORE_KEY, payload).catch(() => {
-    // Persistence is best-effort. A private window with IndexedDB disabled
-    // should still be able to use the dashboard for the session.
-  });
+function persist(dashboards: Dashboard[], activeId: string, unreadable: unknown[]): void {
+  const payload: Persisted = { version: SCHEMA_VERSION, dashboards: [...dashboards, ...unreadable], activeId };
+  // Persistence is best-effort. A private window with IndexedDB disabled
+  // should still be able to use the dashboard for the session — and where
+  // IndexedDB is missing outright, idb-keyval throws synchronously rather than
+  // rejecting, so both paths are caught. Uncaught, that throw aborted the
+  // caller midway: switching dashboards never reached the project switch.
+  try {
+    void idbSet(STORE_KEY, payload).catch(() => {});
+  } catch {
+    // As above.
+  }
 }
 
 export const useDashboard = create<DashboardState>((set, get) => {
@@ -517,34 +194,68 @@ export const useDashboard = create<DashboardState>((set, get) => {
       console.warn("Rejected a dashboard edit that would not validate; nothing was changed or saved.", parsed.error.issues);
       return;
     }
-    set({ dashboard: parsed.data, ...extra });
-    persist(parsed.data);
+    const { dashboards } = get();
+    const exists = dashboards.some((d) => d.id === parsed.data.id);
+    const nextList = exists ? dashboards.map((d) => (d.id === parsed.data.id ? parsed.data : d)) : [...dashboards, parsed.data];
+    set({ dashboard: parsed.data, dashboards: nextList, activeId: parsed.data.id, ...extra });
+    persist(nextList, parsed.data.id, get().unreadable);
   }
 
+  const initial = seedDashboards();
   return {
-    dashboard: seedDashboard(),
+    dashboard: initial[0]!,
+    dashboards: initial,
+    activeId: initial[0]!.id,
+    unreadable: [],
     hydrated: false,
     editingPanelId: null,
 
     hydrate: async () => {
+      const unreadable: unknown[] = [];
       try {
         const stored = (await idbGet(STORE_KEY)) as Persisted | undefined;
-        if (stored) {
-          const migrated = stored.version < SCHEMA_VERSION ? migrate(stored.version, stored.dashboard) : stored.dashboard;
+        if (stored && Array.isArray(stored.dashboards)) {
+          // One bad dashboard must not take the others with it: each is
+          // parsed on its own, and one that fails is skipped (its seed, if it
+          // has one, takes its place below).
+          const parsed: Dashboard[] = [];
+          for (const raw of stored.dashboards) {
+            const migrated = stored.version < SCHEMA_VERSION ? migrate(stored.version, raw) : raw;
+            const one = dashboardSchema.safeParse(migrated);
+            if (one.success) parsed.push(one.data);
+            else {
+              // Kept in its migrated form, so it is not migrated twice next time.
+              unreadable.push(migrated);
+              console.warn("A stored dashboard failed validation; it is hidden but kept in storage.", one.error.issues);
+            }
+          }
+          // Seeds the user has never had (added in a later release) appear too.
+          for (const seed of seedDashboards()) if (!parsed.some((d) => d.id === seed.id)) parsed.push(seed);
+          const active = parsed.find((d) => d.id === stored.activeId) ?? parsed[0]!;
+          set({ dashboards: parsed, dashboard: active, activeId: active.id, unreadable, hydrated: true });
+          if (stored.version < SCHEMA_VERSION) persist(parsed, active.id, unreadable);
+          return;
+        }
+        if (stored && stored.dashboard !== undefined) {
+          const migrated = migrate(stored.version, stored.dashboard);
           const parsed = dashboardSchema.safeParse(migrated);
           if (parsed.success) {
-            set({ dashboard: parsed.data, hydrated: true });
-            if (stored.version < SCHEMA_VERSION) persist(parsed.data);
+            const list = mergeLegacy(parsed.data, seedDashboards());
+            const active = list.find((d) => d.id === parsed.data.id)!;
+            set({ dashboards: list, dashboard: active, activeId: active.id, unreadable, hydrated: true });
+            persist(list, active.id, unreadable);
             return;
           }
           // A stored dashboard that no longer validates is not silently dropped
-          // on the floor — it is replaced by the seed and the user is told.
-          console.warn("Stored dashboard failed validation; falling back to the seed.", parsed.error.issues);
+          // on the floor — the seeds are shown, it is kept in storage, and the
+          // user is told.
+          unreadable.push(migrated);
+          console.warn("Stored dashboard failed validation; showing the seeds and keeping it in storage.", parsed.error.issues);
         }
       } catch {
         // Ignore and fall through to the seed.
       }
-      set({ hydrated: true });
+      set({ hydrated: true, unreadable });
     },
 
     addPanel: (spec) => {
@@ -677,8 +388,30 @@ export const useDashboard = create<DashboardState>((set, get) => {
 
     setEditing: (id) => set({ editingPanelId: id }),
 
+    selectDashboard: (id) => {
+      const next = get().dashboards.find((d) => d.id === id);
+      if (!next) return;
+      set({ dashboard: next, activeId: id, editingPanelId: null });
+      persist(get().dashboards, id, get().unreadable);
+    },
+
+    // Restores the active dashboard to its seed. A dashboard with no seed (the
+    // stress test is the only one today) has nothing to restore, so reset
+    // takes it away and opens Fleet Overview as the user left it. Falling back
+    // to the Fleet Overview *seed* instead would overwrite the user's
+    // customised overview, because the two share the id "default".
     resetToSeed: () => {
-      commit(seedDashboard(), { editingPanelId: null });
+      const { activeId, dashboards } = get();
+      const seed = seedById(activeId);
+      if (seed) {
+        commit(seed, { editingPanelId: null });
+        return;
+      }
+      const remaining = dashboards.filter((d) => d.id !== activeId);
+      const next = remaining.find((d) => d.id === "default") ?? remaining[0] ?? seedDashboards()[0]!;
+      const list = remaining.length > 0 ? remaining : [next];
+      set({ dashboards: list, dashboard: next, activeId: next.id, editingPanelId: null });
+      persist(list, next.id, get().unreadable);
     },
 
     /** 24 panels, for measuring the performance budget rather than asserting it. */

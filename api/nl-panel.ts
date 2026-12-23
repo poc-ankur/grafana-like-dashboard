@@ -17,7 +17,7 @@ const MODEL = "claude-sonnet-4-5";
 const PER_IP_PER_MINUTE = 10;
 const GLOBAL_PER_DAY = 400;
 
-const SYSTEM = `You convert a request about EV fleet telemetry into a panel definition.
+const SYSTEM = `You convert a request about Bytebeam device telemetry (EV, truck, battery-storage and platform projects) into a panel definition.
 
 Return ONLY a JSON object, no prose and no code fences, with these optional keys:
   title       short panel title, under 60 characters
@@ -25,7 +25,8 @@ Return ONLY a JSON object, no prose and no code fences, with these optional keys
   stream      a stream name from the catalog
   field       a field key from that stream
   aggregation one of: avg, min, max, sum, count, last, p95
-  groupBy     one of: fleet, region, model, firmware, device — or null
+  groupBy     one of: fleet, region, model, firmware, cohort, device — or null
+  cohort      one of: A, B, C, D — only when the request names a rollout cohort, else null
   range       one of: 15m, 1h, 6h, 24h, 7d
 
 If the request could reasonably mean more than one field in the catalog, do NOT

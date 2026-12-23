@@ -75,10 +75,10 @@ test.describe('dashboard view switcher', () => {
     await page.getByRole('button', { name: 'Topology' }).click()
     await expect(page.getByRole('heading', { name: 'Fleet topology' })).toBeVisible()
     // The fleet's own root node is selected by default.
-    await expect(page.getByRole('button', { name: /Zypp Delhi/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: /Metro Delivery 2W/ })).toHaveAttribute('aria-pressed', 'true')
     // Clicking a model node moves the details rail and breadcrumb onto it.
     await page.getByRole('button', { name: /^EV-2W-/ }).first().click()
-    await expect(page.getByText(/Zypp Delhi \/ Delhi NCR \/ EV-2W-/)).toBeVisible()
+    await expect(page.getByText(/Metro Delivery 2W \/ Delhi NCR \/ EV-2W-/)).toBeVisible()
     // Still the same editable grid every other view reads.
     await expect(page.getByRole('button', { name: 'Edit Devices by last reading' })).toBeVisible()
   })

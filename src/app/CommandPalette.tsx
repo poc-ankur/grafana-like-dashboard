@@ -13,6 +13,7 @@ import { useDashboard } from "../features/dashboards/data/dashboardsStore";
 import { useScope } from "../features/scope/data/scopeStore";
 import { DASH_VIEWS } from "../features/dashboards/domain/panelSpec";
 import { DASH_VIEW_LABELS } from "../features/dashboards/views";
+import { openDashboard } from "../features/dashboards/pages/openDashboard";
 import { useUi } from "./uiStore";
 import { SHOW_AUTO_FIT } from "./featureFlags";
 
@@ -41,11 +42,22 @@ export function CommandPalette() {
   const setDashView = useUi((s) => s.setDashView);
   const resetToSeed = useDashboard((s) => s.resetToSeed);
   const loadStress = useDashboard((s) => s.loadStressDashboard);
+  const dashboards = useDashboard((s) => s.dashboards);
 
   const commands = useMemo<Command[]>(
     () => [
       { id: "ask", label: "Add a panel by description", hint: "focus the ask bar", run: () => document.getElementById("ask")?.focus() },
-      ...FLEETS.map((f) => ({ id: `fleet-${f.id}`, label: `Switch to ${f.name}`, hint: `${f.size} devices`, run: () => setFleet(f.id) })),
+      ...dashboards.map((d) => ({
+        id: `dash-${d.id}`,
+        label: `Open dashboard: ${d.name}`,
+        run: () => openDashboard(d.id),
+      })),
+      ...FLEETS.map((f) => ({
+        id: `fleet-${f.id}`,
+        label: `Switch to project ${f.name}`,
+        hint: f.assumed ? `${f.size} devices · assumed tenant` : `${f.size} devices`,
+        run: () => setFleet(f.id),
+      })),
       ...RANGES.map((r) => ({ id: `range-${r.key}`, label: `Time range: ${r.label}`, run: () => setRange(r.key) })),
       ...DASH_VIEWS.map((v) => ({ id: `view-${v}`, label: `Dashboard view: ${DASH_VIEW_LABELS[v]}`, run: () => setDashView(v) })),
       { id: "fleet-scope", label: "Back to fleet scope", run: () => setDevice(null) },
@@ -57,13 +69,13 @@ export function CommandPalette() {
         ? [{ id: "autofit", label: "Auto-fit panels to the page", hint: "no scrolling, stays readable", run: requestAutoFit }]
         : []),
       { id: "stress", label: "Load the 24-panel stress dashboard", hint: "for measuring", run: loadStress },
-      { id: "seed", label: "Reset to the default dashboard", run: resetToSeed },
+      { id: "seed", label: "Reset this dashboard to its seed", run: resetToSeed },
       { id: "fault-slow", label: "Force every panel slow", run: () => setForcedFault("slow") },
       { id: "fault-empty", label: "Force every panel empty", run: () => setForcedFault("empty") },
       { id: "fault-error", label: "Force every panel to error", run: () => setForcedFault("error") },
       { id: "fault-none", label: "Clear the forced panel state", run: () => setForcedFault(null) },
     ],
-    [setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView],
+    [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView],
   );
 
   const matches = useMemo(() => {

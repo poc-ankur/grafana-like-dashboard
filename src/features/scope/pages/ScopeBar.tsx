@@ -1,7 +1,7 @@
 /**
  * Scope bar.
  *
- * One row that every panel obeys: fleet, device, region, time range. Grafana
+ * One row that every panel obeys: project, device, region, time range. Grafana
  * splits this across a time picker, a template-variable config screen and
  * per-panel overrides; here the controls are visible chips and there is nowhere
  * else to look.
@@ -14,7 +14,7 @@
  */
 
 import type { ReactNode } from "react";
-import { devicesIn, FLEETS, getDevice } from "../../../shared/catalog/fleet";
+import { devicesIn, FLEETS, getDevice, getFleet } from "../../../shared/catalog/fleet";
 import { RANGES } from "../../../shared/time";
 import { Select } from "../../../shared/ui/Select";
 import { Icon } from "../../../shared/ui/Icon";
@@ -38,6 +38,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
   // A short, readable slice — the full picker with search arrives in Phase 2.
   const devices = devicesIn(fleetId).slice(0, 40);
   const regions = [...new Set(devicesIn(fleetId).map((d) => d.region))];
+  const project = getFleet(fleetId);
 
   // The currently-scoped device can come from outside that slice — picked
   // from a table row, say. The <select> must still show it, or the control
@@ -51,16 +52,32 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
     // The "force a panel state" demo control is not here any more: it lives in
     // the command palette, and shows below only while it is actually in force.
     <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-canvas/95 px-5 py-2.5 backdrop-blur">
+      {/* Bytebeam's word for a tenant's device group is "project"; the id
+          stays fleetId in the store and URL so links keep working. */}
       <label className="sr-only" htmlFor="fleet">
-        Fleet
+        Project
       </label>
       <Select id="fleet" value={fleetId} onChange={(e) => setFleet(e.target.value)}>
         {FLEETS.map((f) => (
           <option key={f.id} value={f.id}>
-            {f.name} · {f.size}
+            {f.name} · {f.size} devices
           </option>
         ))}
       </Select>
+      {project?.assumed && (
+        // Never let an invented tenant read as a real customer.
+        <span
+          className="inline-flex min-h-[28px] items-center rounded-full border border-warn/40 bg-warn/10 px-2.5 text-[12px] text-warn-ink"
+          title="No public source shows Bytebeam serving truck fleets. This project is a plausible tenant invented for the demo."
+        >
+          Assumed tenant · not a Bytebeam customer
+        </span>
+      )}
+      {project?.internal && (
+        <span className="inline-flex min-h-[28px] items-center rounded-full border border-line-strong px-2.5 text-[12px] text-muted">
+          Internal · Bytebeam platform
+        </span>
+      )}
 
       <label className="sr-only" htmlFor="device">
         Device

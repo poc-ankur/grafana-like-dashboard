@@ -130,3 +130,69 @@ describe("migrate", () => {
     expect(staged).toEqual(direct);
   });
 });
+
+describe("v4 → v5", () => {
+  const v4 = {
+    id: "default",
+    name: "Fleet overview",
+    panels: [
+      {
+        id: "p4",
+        title: "Pack temperature",
+        viz: "timeseries",
+        query: { stream: "battery", field: "cell_temp_max_c", extraFields: [], scope: "inherit", aggregation: "max", groupBy: "model" },
+        options: { thresholds: [], decimals: 1, useCatalogThresholds: true },
+        layouts: {
+          board: { x: 0, y: 0, w: 6, h: 7 },
+          orbit: { x: 0, y: 0, w: 6, h: 7 },
+          ledger: null,
+          topology: null,
+        },
+        meta: { createdBy: "user", prompt: null, createdAt: 4 },
+      },
+    ],
+  };
+
+  it("adds an explicit, empty cohort filter so every existing panel reads what it read before", () => {
+    const out = migrate(4, structuredClone(v4)) as { panels: Array<{ query: Record<string, unknown> }> };
+    expect(out.panels[0]!.query.cohort).toBeNull();
+    expect(out.panels[0]!.query.groupBy).toBe("model");
+  });
+
+  it("produces something the v5 schema accepts", () => {
+    expect(dashboardSchema.safeParse(migrate(4, structuredClone(v4))).success).toBe(true);
+  });
+
+  it("is what migrating from v1 all the way through ends with too", () => {
+    const out = migrate(1, structuredClone(v1)) as { panels: Array<{ query: Record<string, unknown> }> };
+    expect(out.panels[0]!.query.cohort).toBeNull();
+  });
+
+  it("accepts the new cohort grouping and filter", () => {
+    const panel = structuredClone(v4.panels[0]!) as Record<string, unknown>;
+    panel.query = { ...v4.panels[0]!.query, groupBy: "cohort", cohort: "B" };
+    expect(dashboardSchema.safeParse({ ...v4, panels: [panel] }).success).toBe(true);
+    panel.query = { ...v4.panels[0]!.query, cohort: "Z" };
+    expect(dashboardSchema.safeParse({ ...v4, panels: [panel] }).success).toBe(false);
+  });
+});
+
+describe("mergeLegacy", () => {
+  it("puts a legacy dashboard in the seed slot with its id, under the seed's name and project", async () => {
+    const { mergeLegacy } = await import("./dashboardsStore");
+    const { seedDashboards } = await import("./seeds");
+    const legacy = dashboardSchema.parse(migrate(1, structuredClone(v1)));
+    const merged = mergeLegacy(legacy, seedDashboards());
+    expect(merged).toHaveLength(5);
+    expect(merged[0]!.panels).toEqual(legacy.panels);
+    expect(merged[0]!.name).toBe("Fleet Overview");
+    expect(merged[0]!.projectId).toBe("zypp-del");
+  });
+
+  it("keeps a legacy dashboard with an unknown id alongside the seeds", async () => {
+    const { mergeLegacy } = await import("./dashboardsStore");
+    const { seedDashboards } = await import("./seeds");
+    const legacy = { ...dashboardSchema.parse(migrate(1, structuredClone(v1))), id: "stress" };
+    expect(mergeLegacy(legacy, seedDashboards()).map((d) => d.id)).toContain("stress");
+  });
+});

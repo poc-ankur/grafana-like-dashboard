@@ -27,9 +27,9 @@ describe('AskBar', () => {
 
   it('shows suggestion chips only once the bar is focused', async () => {
     render(<AskBar />)
-    expect(screen.queryByRole('button', { name: /show battery temperature/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /show OTA rollout success for cohort B/ })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByLabelText('Describe a panel to add'))
-    expect(screen.getByRole('button', { name: /show battery temperature/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /show OTA rollout success for cohort B/ })).toBeInTheDocument()
   })
 })

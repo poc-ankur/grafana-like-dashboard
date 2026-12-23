@@ -16,6 +16,8 @@ import { useUrlSync } from '../../scope/useUrlSync'
 import { useDashViewUrlSync } from '../../../app/useDashViewUrlSync'
 import { AskBar } from '../../ai/pages/AskBar'
 import { PanelEditor } from './PanelEditor'
+import { DashboardSwitcher } from './DashboardSwitcher'
+import { useOpenDashboardProject } from './useOpenDashboardProject'
 import { useDashboard } from '../data/dashboardsStore'
 import { useScope } from '../../scope/data/scopeStore'
 import { useUi } from '../../../app/uiStore'
@@ -102,9 +104,11 @@ function HeaderActions() {
 export function DashboardPage() {
   const hydrated = useDashboard((s) => s.hydrated)
   const dashboardName = useDashboard((s) => s.dashboard.name)
+  const dashboardDescription = useDashboard((s) => s.dashboard.description)
   const dashView = useUi((s) => s.dashView)
   useUrlSync()
   useDashViewUrlSync()
+  useOpenDashboardProject()
 
 
   const ActiveView = DASH_VIEW_PAGES[dashView]
@@ -127,7 +131,9 @@ export function DashboardPage() {
         <div className="min-w-0">
           <p className="text-[12px] font-medium text-muted">Dashboards</p>
           <h1 className="mt-0.5 text-[24px] leading-tight font-semibold tracking-[-0.01em]">{dashboardName}</h1>
+          {dashboardDescription && <p className="mt-1 max-w-[80ch] text-[13px] text-muted">{dashboardDescription}</p>}
         </div>
+        <DashboardSwitcher />
         <span className="flex-1" />
         <p className="hidden text-[12px] text-muted lg:block">
           <kbd className="rounded border border-line px-1 py-0.5 font-mono">Ctrl</kbd>

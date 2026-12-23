@@ -82,9 +82,9 @@ describe("TopologyChrome", () => {
   });
 
   it("builds just the fleet node, with an honest zero breakdown, when scope narrows to no devices", () => {
-    useScope.setState({ fleetId: "zypp-del", region: "Bangalore" });
+    useScope.setState({ fleetId: "zypp-del", region: "Bengaluru" });
     render(<TopologyChrome />);
-    expect(screen.getByRole("heading", { name: "Zypp Delhi" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Metro Delivery 2W" })).toBeInTheDocument();
     expect(railCounts().reduce((sum, c) => sum + c.count, 0)).toBe(0);
   });
 

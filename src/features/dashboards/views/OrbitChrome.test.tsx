@@ -130,6 +130,7 @@ describe("OrbitChrome", () => {
       model: "m",
       firmware: "f",
       region: "r",
+      cohort: "A",
     });
     // "charge" is index 1 of the vehicle mode values; a stale charger must not count.
     setResponder(

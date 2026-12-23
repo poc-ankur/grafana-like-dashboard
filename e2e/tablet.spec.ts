@@ -13,7 +13,7 @@ for (const view of ['Orbit', 'Ledger', 'Topology', 'Board']) {
   test(`${view} does not scroll sideways at tablet width`, async ({ page }) => {
     await signIn(page)
     await page.getByRole('button', { name: view }).click()
-    await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
 
     const overflow = await page.evaluate(() => {
       const main = document.querySelector('main#main-content')!
@@ -36,7 +36,7 @@ test('the sidebar is a 64px icon rail but every nav item keeps its accessible na
 test('Orbit stacks its text above the dial instead of overlapping it', async ({ page }) => {
   await signIn(page)
   await page.getByRole('button', { name: 'Orbit' }).click()
-  const headline = page.getByRole('region', { name: 'Fleet overview' }).getByRole('heading', { level: 2 })
+  const headline = page.getByRole('region', { name: 'Fleet Overview' }).getByRole('heading', { level: 2 })
   const dial = page.getByRole('img', { name: /percent of devices reporting/ })
   await expect(dial).toBeVisible()
   const h = (await headline.boundingBox())!
