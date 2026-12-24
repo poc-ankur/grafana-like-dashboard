@@ -126,3 +126,20 @@ describe("Orbit gauge load sweep", () => {
     expect(rule).toMatch(/animation-play-state:\s*paused/);
   });
 });
+
+// Regression: the window scrolled as well as the app's own area (two scrollbars).
+// An absolutely positioned screen-reader live region at the bottom of the content
+// had no positioned ancestor, so the area's overflow could not clip it and it
+// stretched the document. The behaviour is checked in a real browser by
+// e2e/views.spec.ts; this keeps the rule that prevents it from being dropped.
+describe("app scroll area", () => {
+  const rule = () => ruleFor(".main-column > .main-content {");
+
+  it("is the containing block for absolutely positioned content, so it clips all of it", () => {
+    expect(rule()).toMatch(/position:\s*relative/);
+  });
+
+  it("is the one place the page scrolls", () => {
+    expect(rule()).toMatch(/overflow-y:\s*auto/);
+  });
+});
