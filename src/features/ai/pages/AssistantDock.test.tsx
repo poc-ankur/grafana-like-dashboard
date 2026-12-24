@@ -431,6 +431,24 @@ describe('AssistantDock — full view and history', () => {
     await waitFor(() => expect(within(list()).getByRole('button', { name: 'Speed checks' })).toHaveFocus())
   })
 
+  // Regression: focus went back to the row a frame late. Renaming again within
+  // that frame sent it to "New conversation" instead, and the typing with it.
+  it('keeps what is typed when renaming again straight after cancelling', async () => {
+    open()
+    await talk()
+    await userEvent.click(button('Expand assistant'))
+    const late: FrameRequestCallback[] = []
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => late.push(run))
+    await userEvent.click(button('Rename average speed'))
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(button('Rename average speed'))
+    act(() => late.splice(0).forEach((run) => run(0)))
+    frame.mockRestore()
+    expect(screen.getByRole('textbox', { name: 'Conversation name' })).toHaveFocus()
+    await userEvent.keyboard('Speed checks{Enter}')
+    expect(within(list()).getByRole('button', { name: 'Speed checks' })).toHaveFocus()
+  })
+
   it('asks before deleting, starting on Keep', async () => {
     open()
     await talk()

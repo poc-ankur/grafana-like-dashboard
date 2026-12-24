@@ -1,7 +1,7 @@
 /** The saved conversations: open, rename and delete. Beside the conversation in
  *  the full view, and a screen of its own where there is no room for both. */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../shared/ui/Icon";
 import { useAssistant } from "../data/assistantStore";
 import { MAX_CONVERSATIONS, type Conversation } from "../domain/conversation";
@@ -22,14 +22,20 @@ export function ConversationList({ onOpened, onNew }: { onOpened: () => void; on
   const groups = groupHistory(all);
   const nav = useRef<HTMLElement | null>(null);
   // The button that was pressed is gone once its row changes, so focus is put
-  // back on the row, or on New when the row itself went.
+  // back on the row, or on New when the row itself went. As part of the same
+  // change, not a frame later: by then another rename may be open, and this
+  // would take the focus from it.
+  const settled = useRef<string | null>(null);
   const settle = (id: string) => {
+    settled.current = id;
     setActing(null);
-    requestAnimationFrame(() => {
-      const row = nav.current?.querySelector<HTMLElement>(`[data-conversation="${CSS.escape(id)}"]`);
-      (row ?? nav.current?.querySelector<HTMLElement>("button"))?.focus();
-    });
   };
+  useLayoutEffect(() => {
+    if (acting || settled.current === null) return;
+    const row = nav.current?.querySelector<HTMLElement>(`[data-conversation="${CSS.escape(settled.current)}"]`);
+    settled.current = null;
+    (row ?? nav.current?.querySelector<HTMLElement>("button"))?.focus();
+  }, [acting]);
 
   return (
     <nav ref={nav} aria-label="Conversations" className="flex h-full min-h-0 flex-col">
