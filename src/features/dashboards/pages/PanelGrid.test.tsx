@@ -292,6 +292,17 @@ describe("PanelGrid — resize handle placement", () => {
   });
 });
 
+describe("PanelGrid — the resize tooltip", () => {
+  // Regression: it said "press Shift with the arrow keys", which does nothing
+  // until the panel has been picked up with Space.
+  it("gives the whole keyboard sequence, Space first", () => {
+    render(<PanelGrid view="board" />);
+    for (const grip of screen.getAllByTitle(/^Drag to resize/)) {
+      expect(grip.title).toMatch(/focus the panel, press Space, then Shift with the arrow keys/);
+    }
+  });
+});
+
 describe("PanelGrid — expand a panel (every view)", () => {
   it.each(["orbit", "ledger", "topology", "board"] as const)("%s: Expand opens that panel in a dialog, Minimize closes it and returns focus", async (view) => {
     // The beforeEach seed places panels in every view's layout, so the same two are present in each.

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
+import { HelpHost, HELP_OVERLAY_QUERY } from './HelpHost'
+import { GuideHost } from './GuideHost'
+import { GuideAssist } from './GuideAssist'
+import { useGuide } from './guideStore'
 import { BytebeamLogo } from '../shared/brand/BytebeamLogo'
 import { useAuth } from '../features/auth/data/authStore'
 import { Icon } from '../shared/ui/Icon'
@@ -31,7 +35,12 @@ export function AppShell() {
   const toggleSidebar = useUi((s) => s.toggleSidebar)
   const assistantOpen = useUi((s) => s.assistantOpen)
   const closeAssistant = useUi((s) => s.closeAssistant)
-  const crowded = useMediaQuery(CROWDED_QUERY) && assistantOpen
+  const helpOpen = useGuide((s) => s.helpOpen)
+  const openHelp = useGuide((s) => s.openHelp)
+  const closeHelp = useGuide((s) => s.closeHelp)
+  const overlay = useMediaQuery(HELP_OVERLAY_QUERY)
+  const helpDocked = !overlay && helpOpen
+  const crowded = useMediaQuery(CROWDED_QUERY) && (assistantOpen || helpDocked)
   const narrow = useMediaQuery(NARROW_QUERY) || crowded
   const rail = collapsed || narrow
 
@@ -54,6 +63,7 @@ export function AppShell() {
 
   function onLogout() {
     closeAssistant()
+    closeHelp()
     logout()
     navigate('/login', { replace: true })
   }
@@ -67,7 +77,7 @@ export function AppShell() {
           status={hydrated ? 'Reading the latest fleet telemetry…' : 'Restoring your saved dashboard…'}
         />
       )}
-      <div className={rail ? 'app-shell is-rail' : 'app-shell'} inert={!booted}>
+      <div className={'app-shell' + (rail ? ' is-rail' : '') + (helpDocked ? ' has-help' : '')} inert={!booted}>
         {/* Command palette is chrome for the signed-in app, not the login screen. */}
         <CommandPalette />
         <aside className="sidebar" aria-label="Primary navigation">
@@ -110,6 +120,16 @@ export function AppShell() {
               </span>
             )}
             <div className="sidebar-actions">
+              <button
+                type="button"
+                className="shell-button"
+                aria-expanded={helpOpen}
+                title="Help"
+                onClick={() => (helpOpen ? closeHelp() : openHelp())}
+              >
+                <Icon name="help" />
+                <span className="rail-label">Help</span>
+              </button>
               <ThemeToggle />
               <button type="button" className="shell-button" onClick={onLogout} title="Log out">
                 <Icon name="logout" />
@@ -119,6 +139,9 @@ export function AppShell() {
             <span className="environment-badge">Local demo</span>
           </div>
         </aside>
+        <HelpHost />
+        <GuideHost overlay={overlay} />
+        <GuideAssist overlay={overlay} />
         <div className="main-column">
           <main className="main-content" id="main-content">
             <Outlet />

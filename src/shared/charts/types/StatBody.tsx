@@ -30,7 +30,7 @@ export function StatBody({ series, unit, decimals, thresholds }: Pick<ChartProps
   return (
     <div className="flex h-full min-h-0 flex-col justify-center overflow-hidden">
       <div
-        className="font-mono text-[clamp(26px,5cqw,40px)] leading-none font-semibold tabular-nums"
+        className="stat-value font-mono text-[clamp(26px,5cqw,40px)] leading-none font-semibold tabular-nums"
         style={{ color: latest.stale ? "var(--color-stale)" : LEVEL_COLOR[level] }}
       >
         {latest.value.toFixed(decimals)}

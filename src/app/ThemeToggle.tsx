@@ -8,6 +8,7 @@
 
 import { useUi } from "./uiStore";
 import { Icon } from "../shared/ui/Icon";
+import { helpTarget } from "../shared/help/targets";
 
 export function ThemeToggle() {
   const theme = useUi((s) => s.theme);
@@ -15,7 +16,7 @@ export function ThemeToggle() {
   const target = theme === "light" ? "dark" : "light";
 
   return (
-    <button type="button" className="shell-button" onClick={toggleTheme} aria-label={`Switch to ${target} theme`} title={`Switch to ${target} theme`}>
+    <button type="button" {...helpTarget("theme")} className="shell-button" onClick={toggleTheme} aria-label={`Switch to ${target} theme`} title={`Switch to ${target} theme`}>
       <Icon name={target === "dark" ? "moon" : "sun"} />
       <span className="rail-label" aria-hidden="true">{target === "dark" ? "Dark" : "Light"}</span>
     </button>

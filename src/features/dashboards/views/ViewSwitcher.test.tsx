@@ -54,3 +54,12 @@ describe('ViewSwitcher', () => {
     }
   })
 })
+
+describe('ViewSwitcher — what each view is for', () => {
+  it('describes each view without changing its name', () => {
+    render(<ViewSwitcher />)
+    expect(screen.getByRole('button', { name: 'Orbit' })).toHaveAccessibleDescription('Is the fleet healthy?')
+    expect(screen.getByRole('button', { name: 'Topology' })).toHaveAccessibleDescription('Which group is it?')
+    expect(screen.getByText('What is near a limit?')).toBeVisible()
+  })
+})

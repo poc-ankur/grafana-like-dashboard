@@ -59,3 +59,18 @@ describe('TimeseriesBody', () => {
     expect(screen.getByText('EV-2W-B1')).toBeInTheDocument()
   })
 })
+
+describe('TimeseriesBody — key for the rings', () => {
+  const one = [{ key: 'a', label: 'Fleet', stale: false, lastAt: 2, deviceCount: 1, staleCount: 0, points: [[1, 2], [2, 9]] as [number, number][] }]
+
+  it('names the ring when there is one, even on a single line', () => {
+    render(<TimeseriesBody series={one} thresholds={[]} fill={false} themeKey="light" outliers={[{ key: 'a', at: 2, value: 9, zScore: 3 }]} />)
+    expect(screen.getByText('Unusual value')).toBeInTheDocument()
+    expect(screen.queryByText('Fleet')).not.toBeInTheDocument()
+  })
+
+  it('takes no room when there is none', () => {
+    render(<TimeseriesBody series={one} thresholds={[]} fill={false} themeKey="light" outliers={[]} />)
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+})

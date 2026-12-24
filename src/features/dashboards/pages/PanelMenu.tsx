@@ -4,8 +4,12 @@
  * focus, arrows move, Escape returns to the dots.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { helpTarget } from "../../../shared/help/targets";
 import { Icon, type IconName } from "../../../shared/ui/Icon";
+
+/** Wider than the smallest panels, so near the page's edge it changes side. */
+const MENU_PX = 230;
 
 interface PanelMenuProps {
   title: string;
@@ -17,6 +21,9 @@ interface PanelMenuProps {
 
 export function PanelMenu({ title, onEdit, onDuplicate, onHide, onRemove }: PanelMenuProps) {
   const [open, setOpen] = useState(false);
+  /** Opens rightwards from the dots where there is no room to their left. */
+  const [toRight, setToRight] = useState(false);
+  const id = useId();
   const root = useRef<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
 
@@ -58,10 +65,10 @@ export function PanelMenu({ title, onEdit, onDuplicate, onHide, onRemove }: Pane
       icon: "close",
       text: "Remove from this view",
       label: `Remove ${title} from this view`,
-      hint: "The panel is not deleted: bring it back from the list below the grid",
+      hint: "Hides it here only. Your other views keep it.",
       run: onHide,
     },
-    { icon: "delete", text: "Delete", label: `Delete ${title}`, run: onRemove, danger: true },
+    { icon: "delete", text: "Delete", label: `Delete ${title}`, hint: "Takes it out of every view.", run: onRemove, danger: true },
   ];
 
   return (
@@ -69,11 +76,16 @@ export function PanelMenu({ title, onEdit, onDuplicate, onHide, onRemove }: Pane
       <button
         ref={trigger}
         type="button"
+        {...helpTarget("panel-menu")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`More options for ${title}`}
         title="More options"
-        onClick={() => setOpen((was) => !was)}
+        onClick={(event) => {
+          const page = root.current?.closest("main")?.getBoundingClientRect().left ?? 0;
+          setToRight(event.currentTarget.getBoundingClientRect().right - MENU_PX < page);
+          setOpen((was) => !was);
+        }}
         className="grid size-6 place-items-center rounded-md text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90"
       >
         <Icon name="more" className="text-[13px]" />
@@ -82,7 +94,11 @@ export function PanelMenu({ title, onEdit, onDuplicate, onHide, onRemove }: Pane
         <div
           role="menu"
           aria-label={`Options for ${title}`}
-          className="absolute top-full right-0 z-30 mt-1 flex w-max min-w-[180px] flex-col rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.28)]"
+          style={{ width: MENU_PX }}
+          className={
+            (toRight ? "left-0" : "right-0") +
+            " absolute top-full z-30 mt-1 flex flex-col rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.28)]"
+          }
         >
           {items.map((item) => (
             <button
@@ -91,7 +107,7 @@ export function PanelMenu({ title, onEdit, onDuplicate, onHide, onRemove }: Pane
               role="menuitem"
               tabIndex={-1}
               aria-label={item.label}
-              title={item.hint}
+              aria-describedby={item.hint ? `${id}-${item.icon}` : undefined}
               onClick={() => {
                 setOpen(false);
                 // Focus goes back first: an action that removes the panel takes it anyway.
@@ -99,12 +115,21 @@ export function PanelMenu({ title, onEdit, onDuplicate, onHide, onRemove }: Pane
                 item.run();
               }}
               className={
-                "flex min-h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] " +
+                "flex min-h-[34px] items-center gap-2.5 rounded-lg px-2.5 py-1 text-left text-[13px] " +
                 (item.danger ? "text-crit-ink hover:bg-crit/10 focus-visible:bg-crit/10" : "text-ink hover:bg-sunken focus-visible:bg-sunken")
               }
             >
-              <Icon name={item.icon} className="w-3.5 text-center text-[12px]" />
-              {item.text}
+              <Icon name={item.icon} className="w-3.5 shrink-0 text-center text-[12px]" />
+              <span>
+                {item.text}
+                {/* Said here and not in a tooltip: touch has none, and these two
+                    are easily taken for the same thing. */}
+                {item.hint && (
+                  <span id={`${id}-${item.icon}`} aria-hidden="true" className="block text-[12px] text-muted">
+                    {item.hint}
+                  </span>
+                )}
+              </span>
             </button>
           ))}
         </div>

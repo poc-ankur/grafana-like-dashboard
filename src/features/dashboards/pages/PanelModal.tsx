@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Panel } from "./Panel";
 import { Icon } from "../../../shared/ui/Icon";
 import { VIZ_LABELS } from "../../../shared/charts/registry";
+import { VIZ_HELP } from "../../../shared/charts/vizHelp";
 import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
 import { LEVEL_FILL } from "../../../shared/charts/types/helpers";
 import { reportingLevel } from "../domain/orbitChrome";
@@ -69,6 +70,11 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
 
   return (
     <div className="flex flex-col gap-4">
+      <section>
+        <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-muted">How to read this chart</h3>
+        <p className="py-1 text-[13px] leading-relaxed text-ink">{VIZ_HELP[spec.viz]}</p>
+      </section>
+
       <Section title="What it shows">
         <Row label="Chart">{VIZ_LABELS[spec.viz]}</Row>
         <Row label="Stream">{getStream(spec.query.stream)?.label ?? spec.query.stream}</Row>

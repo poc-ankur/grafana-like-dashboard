@@ -31,6 +31,8 @@ const ICONS = {
   expand: "up-right-and-down-left-from-center",
   eye: "eye",
   eyeOff: "eye-slash",
+  grip: "grip-vertical",
+  help: "circle-question",
   ledger: "table-list",
   logout: "right-from-bracket",
   moon: "moon",
@@ -43,6 +45,7 @@ const ICONS = {
   share: "share-nodes",
   sparkle: "wand-magic-sparkles",
   sun: "sun",
+  tip: "lightbulb",
   topology: "diagram-project",
   // One per visualization type, for the editor's chart picker.
   vizBar: "bars-staggered",

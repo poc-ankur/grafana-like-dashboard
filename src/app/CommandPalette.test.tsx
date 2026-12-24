@@ -5,6 +5,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandPalette } from "./CommandPalette";
+import { topicForCommand } from "../features/help/domain/topics";
+import { useGuide } from "./guideStore";
 import { useUi } from "./uiStore";
 
 const flags = vi.hoisted(() => ({ autoFit: false }));
@@ -63,5 +65,24 @@ describe("CommandPalette — assistant", () => {
     await userEvent.click(screen.getByText("Ask the assistant"));
     expect(useUi.getState().assistantOpen).toBe(true);
     useUi.getState().closeAssistant();
+  });
+});
+
+describe("CommandPalette — help", () => {
+  it("has a help topic for every command, so none is a feature nobody can look up", async () => {
+    await openPalette();
+    const ids = screen.getAllByRole("option").map((o) => o.id.replace(/^cmd-/, ""));
+    expect(ids.length).toBeGreaterThan(10);
+    expect(ids.filter((id) => !topicForCommand(id))).toEqual([]);
+  });
+
+  it("opens Help, and the shortcut list directly", async () => {
+    useGuide.setState({ helpOpen: false, helpAt: null });
+    await openPalette();
+    await userEvent.click(screen.getByText("Open help"));
+    expect(useGuide.getState()).toMatchObject({ helpOpen: true, helpAt: null });
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.click(screen.getByText("Show keyboard shortcuts"));
+    expect(useGuide.getState()).toMatchObject({ helpOpen: true, helpAt: "shortcuts" });
   });
 });

@@ -20,6 +20,8 @@ import { Select } from "../../../shared/ui/Select";
 import { SearchSelect } from "../../../shared/ui/SearchSelect";
 import { Icon } from "../../../shared/ui/Icon";
 import { useScope } from "../../../shared/scope/scopeStore";
+import { helpTarget } from "../../../shared/help/targets";
+import { useGuide } from "../../../app/guideStore";
 import { useUi } from "../../../app/uiStore";
 import { DeviceContextBar } from "./DeviceContextBar";
 
@@ -45,6 +47,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
   const setDevice = useScope((s) => s.setDevice);
   const setRegion = useScope((s) => s.setRegion);
   const setRange = useScope((s) => s.setRange);
+  const noticed = useGuide((s) => s.noticed);
   const toggleLive = useScope((s) => s.toggleLive);
   const forcedFault = useUi((s) => s.forcedFault);
   const setForcedFault = useUi((s) => s.setForcedFault);
@@ -77,7 +80,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
       <label className="sr-only" htmlFor="fleet">
         Project
       </label>
-      <Select id="fleet" value={fleetId} onChange={(e) => setFleet(e.target.value)}>
+      <Select id="fleet" {...helpTarget("project")} value={fleetId} onChange={(e) => setFleet(e.target.value)}>
         {FLEETS.map((f) => (
           <option key={f.id} value={f.id}>
             {f.name} · {f.size} devices
@@ -99,6 +102,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
         </span>
       )}
 
+      <span {...helpTarget("device")} className="inline-flex">
       <SearchSelect
         id="device"
         label="Device"
@@ -108,6 +112,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
         clearLabel="All devices"
         className="w-[15.5rem]"
       />
+      </span>
 
       {/* A fleet with one region has nothing to narrow by, so the control would
           only be a dead choice. It still shows when a region filter is active
@@ -117,7 +122,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
           <label className="sr-only" htmlFor="region">
             Region
           </label>
-          <Select id="region" value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
+          <Select id="region" {...helpTarget("region")} value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
             <option value="">All regions</option>
             {regions.map((r) => (
               <option key={r} value={r}>
@@ -132,13 +137,17 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
         className="flex items-center gap-0.5 rounded-[var(--radius-control)] border border-line-strong bg-surface p-[3px]"
         role="group"
         aria-label="Time range"
+        {...helpTarget("range")}
       >
         {RANGES.map((r) => (
           <button
             key={r.key}
             type="button"
             aria-pressed={range === r.key}
-            onClick={() => setRange(r.key)}
+            onClick={() => {
+              if (range !== r.key) noticed("range-changed");
+              setRange(r.key);
+            }}
             className={
               range === r.key
                 ? "min-h-[30px] rounded-[6px] bg-accent px-3 text-[12px] font-medium text-accent-ink"
@@ -172,7 +181,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
         {scope} scope
       </span>
 
-      <button type="button" onClick={toggleLive} aria-pressed={live} className={`${control} inline-flex items-center gap-2`}>
+      <button type="button" {...helpTarget("live")} onClick={toggleLive} aria-pressed={live} className={`${control} inline-flex items-center gap-2`}>
         <Icon name="dot" className={"text-[7px] " + (live ? "text-ok" : "text-muted")} />
         {live ? "Live · 5s" : "Paused"}
       </button>
