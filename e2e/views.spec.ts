@@ -128,11 +128,11 @@ test.describe('dashboard view switcher', () => {
 
   // Share is hidden for now (SHOW_SHARE in src/app/featureFlags.ts) — assert that,
   // and flip this back to toBeVisible() when the flag is turned on.
-  test('the page header hides Share for now and offers an Add panel that hands focus to the ask bar', async ({ page }) => {
+  test('the page header hides Share for now and offers a New panel that opens the assistant ready to type', async ({ page }) => {
     await signIn(page)
     await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0)
     await page.getByRole('button', { name: 'New panel' }).click()
-    await expect(page.locator('#ask')).toBeFocused()
+    await expect(page.getByRole('textbox', { name: 'Message' })).toBeFocused(DATA_READY)
   })
 
   test('every view places its own panels — Board carries the full chart gallery', async ({ page }) => {

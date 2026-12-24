@@ -28,6 +28,10 @@ export default defineConfig({
   // Ledger checks failed on exactly that while passing alone. A real failure
   // still fails, only a little later.
   expect: { timeout: 10_000 },
+  // A whole journey gets 60s, not the default 30s: one wait for data may take 25s
+  // (DATA_READY), and a retry records a trace, which can double the time. At 30s
+  // the longest journeys ran out on a busy machine, and so did their retries.
+  timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : [['list']],
 

@@ -7,9 +7,11 @@
  */
 
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePanel } from "../domain/panelSpec";
 import { makeTrack } from "../../../test/trackFactory";
+import { useUi } from "../../../app/uiStore";
 import { useScope } from "../../../shared/scope/scopeStore";
 import { Panel } from "./Panel";
 import type { QueryRequest } from "../../../shared/query/types";
@@ -27,6 +29,17 @@ beforeEach(() => {
   query.result = { status: "loading" };
   useScope.setState({ fleetId: "zypp-del", deviceId: null, region: null, range: "6h", tick: 0 });
 });
+
+const okResult = () => {
+  const now = Date.now();
+  return {
+    status: "ok",
+    rows: [],
+    series: [{ key: "a", label: "Fleet", points: [[now - 60_000, 40], [now, 60]], lastAt: now, stale: false, deviceCount: 5, staleCount: 0 }],
+    freshness: { lastAt: now, expectedEverySec: 10, stale: false, staleCount: 0, totalCount: 5 },
+    tookMs: 1,
+  };
+};
 
 const firstRequest = () => query.requests[0] as QueryRequest;
 
@@ -105,11 +118,10 @@ describe("Panel — no devices", () => {
 describe("Map panel", () => {
   const spec = makePanel({ title: "Positions", viz: "map", stream: "gps", field: "hdop" });
 
-  it("names what colours it, and offers no Explain", () => {
+  it("names what colours it, as health or the reading", () => {
     query.result = { status: "ok", series: [], rows: [], freshness: { lastAt: Date.now(), expectedEverySec: 30, stale: false, staleCount: 0, totalCount: 0 }, tookMs: 1 };
     render(<Panel spec={spec} />);
     expect(screen.getByText("Device health")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Explain" })).not.toBeInTheDocument();
     expect(firstRequest().mode).toBe("track");
   });
 
@@ -128,5 +140,51 @@ describe("Map panel with a track", () => {
     query.result = { status: "ok", series: [], rows: [], track, freshness: { lastAt: Date.now(), expectedEverySec: 30, stale: true, staleCount: 1, totalCount: 1 }, tookMs: 1 };
     render(<Panel spec={makePanel({ title: "Positions", viz: "map", stream: "gps", field: "hdop" })} />);
     expect(screen.getByRole("group", { name: /1 devices, 1 not reporting/ })).toBeInTheDocument();
+  });
+});
+
+describe("Investigate", () => {
+  it("opens the assistant about this panel, and sends nothing anywhere", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    query.result = okResult();
+    const spec = makePanel({ title: "Pack temperature", viz: "stat", stream: "battery", field: "cell_temp_max_c" });
+    const onLeave = vi.fn();
+    render(<Panel spec={spec} onLeave={onLeave} />);
+    await userEvent.click(screen.getByRole("button", { name: "Investigate Pack temperature" }));
+    expect(useUi.getState()).toMatchObject({ assistantOpen: true, assistantRequest: { investigate: spec.id } });
+    expect(onLeave).toHaveBeenCalledOnce();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("is not offered on a preview", () => {
+    query.result = okResult();
+    render(<Panel spec={makePanel({ title: "Speed", viz: "stat", stream: "vehicle", field: "speed_kmph" })} preview={{ range: null }} />);
+    expect(screen.queryByRole("button", { name: /^Investigate/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("Panel preview, as the assistant draws it", () => {
+  const spec = makePanel({ title: "Speed", viz: "timeseries", stream: "vehicle", field: "speed_kmph" });
+
+  it("asks for its own time range and leaves the dashboard's alone", () => {
+    render(<Panel spec={spec} preview={{ range: "24h" }} />);
+    const { from, to } = firstRequest();
+    expect(Math.round((to - from) / 3_600_000)).toBe(24);
+    expect(useScope.getState().range).toBe("6h");
+  });
+
+  it("follows the dashboard's range when it has none", () => {
+    render(<Panel spec={spec} preview={{ range: null }} />);
+    const { from, to } = firstRequest();
+    expect(Math.round((to - from) / 3_600_000)).toBe(6);
+  });
+
+  it.each(["no-data-in-range", "no-devices"])("offers nothing that would change the dashboard (%s)", (reason) => {
+    useScope.setState({ region: "Delhi" });
+    query.result = { status: "empty", reason };
+    render(<Panel spec={spec} preview={{ range: null }} />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });

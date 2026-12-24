@@ -10,7 +10,7 @@ BytePrism is **client-only**. No backend, no real credentials, no PII, no
 payments. `src/features/auth/data/authStore.ts` is a documented mock that
 accepts any email and password and stores the identifier in `localStorage` or
 `sessionStorage`. Telemetry is generated locally in a Worker from a seeded PRNG.
-`api/nl-panel.ts` is the only server-shaped surface.
+`api/assistant.ts` is the only server-shaped surface.
 
 **"Mock auth is insecure" is not a finding.** It is a documented decision with a
 named seam for replacing it. Re-raising it every review wastes the reader's attention
@@ -27,13 +27,20 @@ titles, NL prompts, device ids, error messages, and model output.
 
 ### The `api/` surface
 
-`api/nl-panel.ts`: input validation and a size limit on the prompt, whether a
+`api/assistant.ts`: input validation and a size limit on the request, whether a
 provider key could be exposed client-side, what the error response leaks about
 the server, and whether the response is schema-parsed before anything trusts it.
 
+What reaches the model provider is a promise made on screen: messages and panel
+setup, no readings and no device ids. The contract is
+`src/features/ai/domain/intent.ts`. A new key there, or a string that skips its
+`said()` helper, is where that promise would break.
+
 ### Model output as data, never instruction
 
-Output is `panelSpecSchema.parse`d. Verify the parse actually **rejects** bad
+Output is one intent, parsed by `parseIntent` on both sides, and what it names is
+looked up in `src/features/ai/data/carryOut.ts`. Text a model wrote must not be
+shown as the app's own statement. Verify the parse actually **rejects** bad
 input — an unvalidated path from model output to a rendered attribute or to
 persisted state is a genuine finding. A prompt is user input that reaches a
 model; the model's reply is untrusted input coming back.

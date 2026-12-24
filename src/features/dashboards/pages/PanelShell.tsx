@@ -31,10 +31,10 @@ interface PanelShellProps {
   emptyCopy?: Partial<Record<EmptyReason, { title: string; body: string }>>;
   onClearFilters?: () => void;
   onWidenRange?: () => void;
-  onExplain?: () => void;
-  explaining?: boolean;
-  summary?: { text: string; source: "model" | "computed" } | null;
-  onDismissSummary?: () => void;
+  onInvestigate?: () => void;
+  /** Keep Investigate in sight rather than on hover: there is one panel to look
+   *  at, not a board of them. */
+  investigateShown?: boolean;
   /** Slot for the grid's drag handle and panel menu. */
   actions?: ReactNode;
   /** Set when the panel was made from a prompt. Provenance, not a state: it
@@ -154,10 +154,8 @@ export function PanelShell({
   emptyCopy,
   onClearFilters,
   onWidenRange,
-  onExplain,
-  explaining,
-  summary,
-  onDismissSummary,
+  onInvestigate,
+  investigateShown = false,
   actions,
   ai,
 }: PanelShellProps) {
@@ -308,42 +306,29 @@ export function PanelShell({
               </>
             )}
           </p>
-          {onExplain && (
+          {onInvestigate && (
             <button
               type="button"
-              onClick={onExplain}
-              disabled={explaining}
-              // Revealed on hover or focus where a pointer exists (twelve always-on Explain
+              onClick={onInvestigate}
+              // Revealed on hover or focus where a pointer exists (twelve always-on Investigate
               // buttons across the stat row are noise); always shown on touch, and a
               // keyboard user reaches it, which reveals it.
               // In the narrowest tiles the footer is ~75px wide: the silent-device count
-              // plus a 63px text button cannot share the line (the button ran off the
+              // plus a text button cannot share the line (the button ran off the
               // panel and under the resize grip). There it collapses to an icon, and
               // the aria-label keeps the accessible name.
-              aria-label={explaining ? "Reading…" : "Explain"}
-              className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink focus-visible:opacity-100 disabled:opacity-60 @max-[170px]:inline-flex @max-[170px]:size-[22px] @max-[170px]:items-center @max-[170px]:justify-center @max-[170px]:p-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+              aria-label={`Investigate ${title}`}
+              title="Investigate in the assistant"
+              className={
+                "shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink focus-visible:opacity-100 @max-[170px]:inline-flex @max-[170px]:size-[22px] @max-[170px]:items-center @max-[170px]:justify-center @max-[170px]:p-0" +
+                (investigateShown ? "" : " [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100")
+              }
             >
-              <span className="@max-[170px]:hidden">{explaining ? "Reading…" : "Explain"}</span>
+              <span className="@max-[170px]:hidden">Investigate</span>
               <Icon name="sparkle" className="hidden text-[11px] @max-[170px]:inline" />
             </button>
           )}
         </footer>
-      )}
-
-      {summary && (
-        <div className="mt-2 rounded-[8px] bg-sunken p-2.5">
-          <p className="text-[12px] leading-relaxed text-ink">{summary.text}</p>
-          <div className="mt-1.5 flex items-center justify-between">
-            <span className="text-[12px] text-muted">
-              {summary.source === "model" ? "phrased by model · figures computed" : "computed locally"}
-            </span>
-            {onDismissSummary && (
-              <button type="button" onClick={onDismissSummary} className="text-[12px] text-muted hover:text-ink">
-                Dismiss
-              </button>
-            )}
-          </div>
-        </div>
       )}
     </section>
   );

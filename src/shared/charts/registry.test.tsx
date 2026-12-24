@@ -18,6 +18,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { makeFreshness, makeSeries, makeSnapshotRow, makeStaleSeries } from "../../test/factories";
 import { VIZ_GROUPS, VIZ_ICONS, VIZ_IDS, VIZ_REGISTRY } from "./registry";
+import { SNAPSHOT_VIZ_IDS } from "./vizIds";
 import type { ChartProps } from "./types/shared";
 
 // See TimeseriesBody.test.tsx: uPlot's own async draw throws without a real
@@ -76,4 +77,10 @@ describe("VIZ_REGISTRY", () => {
     expect([1, 2, "n"]).toContain(def.fieldArity);
     expect(def.label.length).toBeGreaterThan(0);
   });
+});
+
+// The assistant decides how to ask for a panel's data without loading the
+// charts, so it reads this list instead of the registry.
+it("lists the per-device charts exactly as the registry does", () => {
+  expect([...SNAPSHOT_VIZ_IDS].sort()).toEqual(VIZ_IDS.filter((id) => VIZ_REGISTRY[id].mode === "snapshot").sort());
 });

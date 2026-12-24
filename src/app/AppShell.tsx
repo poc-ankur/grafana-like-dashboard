@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
 import { BytebeamLogo } from '../shared/brand/BytebeamLogo'
 import { useAuth } from '../features/auth/data/authStore'
 import { Icon } from '../shared/ui/Icon'
+import { useMediaQuery } from '../shared/ui/useMediaQuery'
 import { ThemeToggle } from './ThemeToggle'
 import { ViewSwitcher } from '../features/dashboards/views/ViewSwitcher'
 import { useUi } from './uiStore'
@@ -14,21 +15,13 @@ import { useDashboard } from '../features/dashboards/data/dashboardsStore'
 // and there is no room to expand it, so the toggle steps aside there. Mirrors
 // the breakpoint the views' own container queries already assume.
 const NARROW_QUERY = '(max-width: 1024px)'
+// With the assistant docked, a full sidebar leaves the panel grid too little
+// room at these widths: tile titles are cut short, and under 640px it stacks panels.
+const CROWDED_QUERY = '(max-width: 1599px)'
 
 // The boot screen stays at least this long: restoring a saved dashboard can take
 // a few milliseconds, and a screen that flashes by reads as a glitch, not a load.
 const BOOT_MIN_MS = 1100
-
-function useNarrowViewport(): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia(NARROW_QUERY)
-      query.addEventListener('change', notify)
-      return () => query.removeEventListener('change', notify)
-    },
-    () => window.matchMedia(NARROW_QUERY).matches,
-  )
-}
 
 export function AppShell() {
   const user = useAuth((s) => s.user)
@@ -36,7 +29,10 @@ export function AppShell() {
   const navigate = useNavigate()
   const collapsed = useUi((s) => s.sidebarCollapsed)
   const toggleSidebar = useUi((s) => s.toggleSidebar)
-  const narrow = useNarrowViewport()
+  const assistantOpen = useUi((s) => s.assistantOpen)
+  const closeAssistant = useUi((s) => s.closeAssistant)
+  const crowded = useMediaQuery(CROWDED_QUERY) && assistantOpen
+  const narrow = useMediaQuery(NARROW_QUERY) || crowded
   const rail = collapsed || narrow
 
   // Startup is the shell's job, not any one page's: restoring the saved
@@ -57,6 +53,7 @@ export function AppShell() {
   const onBootGone = useCallback(() => setBooted(true), [])
 
   function onLogout() {
+    closeAssistant()
     logout()
     navigate('/login', { replace: true })
   }

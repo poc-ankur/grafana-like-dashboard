@@ -27,6 +27,7 @@ import {
   type PanelSpec,
 } from "../domain/panelSpec";
 import { compact, findSlot, type Box } from "../domain/gridEngine";
+import { putBack, takeOut, type RemovedPanel } from "../domain/removal";
 import { salvageDashboard } from "../domain/salvage";
 import { mergeLegacy, migrate, SCHEMA_VERSION } from "./migrate";
 import { persist, saveBackup, STORE_KEY, type Persisted } from "./persistence";
@@ -85,7 +86,10 @@ interface DashboardState {
   dismissNotice: () => void;
   addPanel: (spec: PanelSpec) => void;
   updatePanel: (id: string, patch: Partial<PanelSpec>) => void;
-  removePanel: (id: string) => void;
+  /** Returns what restorePanel needs to undo it, or null if nothing was deleted. */
+  removePanel: (id: string) => RemovedPanel | null;
+  /** Puts a deleted panel back on the active dashboard. False if it could not. */
+  restorePanel: (removed: RemovedPanel) => boolean;
   duplicatePanel: (id: string) => void;
   setLayouts: (view: DashView, boxes: Box[]) => void;
   hideFromView: (id: string, view: DashView) => void;
@@ -245,34 +249,18 @@ export const useDashboard = create<DashboardState>((set, get) => {
 
     removePanel: (id) => {
       // Deletes the panel everywhere at once — distinct from hiding it from
-      // one view (setting that view's layout to null), which is a future,
-      // separate action (ADR 0002). Each remaining view's own panels are
-      // compacted independently to close the gap it left there.
+      // one view (hideFromView, below; ADR 0002). Each view closes its own gap.
       const { dashboard } = get();
-      const remaining = dashboard.panels.filter((p) => p.id !== id);
-      const compactedByView = Object.fromEntries(
-        DASH_VIEWS.map((view) => {
-          const boxes: Box[] = remaining
-            .map((p) => (p.layouts[view] ? { id: p.id, ...p.layouts[view]! } : null))
-            .filter((b): b is Box => b !== null);
-          return [view, compact(boxes)];
-        }),
-      ) as Record<DashView, Box[]>;
-      commit(
-        {
-          ...dashboard,
-          panels: remaining.map((p) => {
-            const layouts = { ...p.layouts };
-            for (const view of DASH_VIEWS) {
-              if (layouts[view] === null) continue;
-              const box = compactedByView[view].find((b) => b.id === p.id);
-              if (box) layouts[view] = { x: box.x, y: box.y, w: box.w, h: box.h };
-            }
-            return { ...p, layouts };
-          }),
-        },
-        { editingPanelId: null },
-      );
+      const out = takeOut(dashboard.panels, id);
+      if (!out) return null;
+      commit({ ...dashboard, panels: out.panels }, { editingPanelId: null });
+      return get().dashboard.panels.some((p) => p.id === id) ? null : out.removed;
+    },
+
+    restorePanel: (removed) => {
+      const { dashboard } = get();
+      commit({ ...dashboard, panels: putBack(dashboard.panels, removed) });
+      return get().dashboard.panels.some((p) => p.id === removed.spec.id);
     },
 
     duplicatePanel: (id) => {

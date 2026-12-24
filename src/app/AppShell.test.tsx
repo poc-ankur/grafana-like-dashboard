@@ -90,6 +90,19 @@ describe('AppShell — collapsible navigation', () => {
   })
 })
 
+describe('AppShell — beside the assistant', () => {
+  it('makes room for the docked chat on a mid-size screen, and gives the navigation back after', () => {
+    window.matchMedia = ((query: string) => ({ matches: query.includes('1599'), media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    const { container } = renderShell()
+    expect(shell(container)).not.toHaveClass('is-rail')
+    act(() => useUi.getState().openAssistant())
+    expect(shell(container)).toHaveClass('is-rail')
+    expect(useUi.getState().sidebarCollapsed).toBe(false)
+    act(() => useUi.getState().closeAssistant())
+    expect(shell(container)).not.toHaveClass('is-rail')
+  })
+})
+
 // The boot screen covers the shell while the saved dashboard is restored, for at
 // least a beat so a fast load does not read as a flash.
 describe('AppShell — boot screen', () => {

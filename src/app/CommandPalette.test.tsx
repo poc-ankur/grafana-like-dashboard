@@ -55,3 +55,13 @@ describe("CommandPalette — navigation toggle", () => {
     expect(useUi.getState().sidebarCollapsed).toBe(true);
   });
 });
+
+describe("CommandPalette — assistant", () => {
+  it("opens the assistant", async () => {
+    useUi.setState({ assistantOpen: false });
+    await openPalette();
+    await userEvent.click(screen.getByText("Ask the assistant"));
+    expect(useUi.getState().assistantOpen).toBe(true);
+    useUi.getState().closeAssistant();
+  });
+});

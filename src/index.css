@@ -329,6 +329,15 @@
    not the viewport, decides its own layout from the width it is left with
    (container queries in the views), so the rail is what hands them that width
    back. */
+/* How far in the page starts, for what is fixed over it (the assistant's full view). */
+.app-shell {
+  --sidebar-width: 232px;
+}
+
+.app-shell.is-rail {
+  --sidebar-width: 64px;
+}
+
 .sidebar {
   transition: flex-basis var(--motion-base) var(--ease-out);
 }

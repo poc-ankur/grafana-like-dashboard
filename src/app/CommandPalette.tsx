@@ -40,13 +40,14 @@ export function CommandPalette() {
   const setForcedFault = useUi((s) => s.setForcedFault);
   const requestAutoFit = useUi((s) => s.requestAutoFit);
   const setDashView = useUi((s) => s.setDashView);
+  const openAssistant = useUi((s) => s.openAssistant);
   const resetToSeed = useDashboard((s) => s.resetToSeed);
   const loadStress = useDashboard((s) => s.loadStressDashboard);
   const dashboards = useDashboard((s) => s.dashboards);
 
   const commands = useMemo<Command[]>(
     () => [
-      { id: "ask", label: "Add a panel by description", hint: "focus the ask bar", run: () => document.getElementById("ask")?.focus() },
+      { id: "ask", label: "Ask the assistant", hint: "ask a question or describe a panel", run: () => openAssistant() },
       ...dashboards.map((d) => ({
         id: `dash-${d.id}`,
         label: `Open dashboard: ${d.name}`,
@@ -75,7 +76,7 @@ export function CommandPalette() {
       { id: "fault-error", label: "Demo: show every panel as failed", run: () => setForcedFault("error") },
       { id: "fault-none", label: "Demo: show panels normally again", run: () => setForcedFault(null) },
     ],
-    [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView],
+    [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView, openAssistant],
   );
 
   const matches = useMemo(() => {

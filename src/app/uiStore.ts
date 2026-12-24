@@ -43,6 +43,15 @@ function initialDashView(): DashView {
 
 const SIDEBAR_KEY = "byteprism.sidebarCollapsed";
 
+/** What opened the assistant: a first message to send, the New panel button, or
+ *  Investigate on a panel. */
+export interface AssistantRequest {
+  prompt?: string;
+  /** The id of the panel to investigate. */
+  investigate?: string;
+  newPanel?: boolean;
+}
+
 interface UiState {
   theme: Theme;
   /** The user's choice to shrink the sidebar to its icon rail. Narrow screens
@@ -60,6 +69,19 @@ interface UiState {
    *  measurement the fit needs, so this is a request, not the fit itself —
    *  same shape as scope.tick asking panels to refetch. */
   autoFitRequest: number;
+  /** The side chat. Not remembered between visits: its conversations are, but a
+   *  reload should open on the dashboard. */
+  assistantOpen: boolean;
+  /** The chat takes the whole page, with its history beside it. */
+  assistantExpanded: boolean;
+  setAssistantExpanded: (expanded: boolean) => void;
+  /** Waiting for the chat to pick up. The chat loads on first use, so whatever
+   *  opened it cannot hand this over directly. */
+  assistantRequest: AssistantRequest | null;
+  openAssistant: (request?: AssistantRequest) => void;
+  closeAssistant: () => void;
+  /** Reads the waiting request and clears it, so it is acted on once. */
+  takeAssistantRequest: () => AssistantRequest | null;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   setForcedFault: (fault: ForcedFault) => void;
@@ -82,6 +104,17 @@ export const useUi = create<UiState>((set, get) => {
     forcedFault: null,
     dashView: initialDashView(),
     autoFitRequest: 0,
+    assistantOpen: false,
+    assistantExpanded: false,
+    setAssistantExpanded: (expanded) => set({ assistantExpanded: expanded }),
+    assistantRequest: null,
+    openAssistant: (request = {}) => set({ assistantOpen: true, assistantRequest: request }),
+    closeAssistant: () => set({ assistantOpen: false, assistantExpanded: false, assistantRequest: null }),
+    takeAssistantRequest: () => {
+      const request = get().assistantRequest;
+      if (request) set({ assistantRequest: null });
+      return request;
+    },
     setTheme: (next) => {
       apply(next);
       localStorage.setItem(THEME_KEY, next);

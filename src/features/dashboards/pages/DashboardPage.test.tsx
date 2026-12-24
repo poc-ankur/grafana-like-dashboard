@@ -4,8 +4,9 @@
  * stubbed: this is about the page's own layout, not the views inside it.
  */
 
-import { act, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUi } from '../../../app/uiStore'
 import { useScope } from '../../../shared/scope/scopeStore'
 import { useDashboard } from '../data/dashboardsStore'
 import { DashboardPage } from './DashboardPage'
@@ -13,10 +14,13 @@ import { DashboardPage } from './DashboardPage'
 vi.mock('../../scope/pages/ScopeBar', () => ({ ScopeBar: () => null }))
 vi.mock('../../scope/useUrlSync', () => ({ useUrlSync: () => {} }))
 vi.mock('../../../app/useDashViewUrlSync', () => ({ useDashViewUrlSync: () => {} }))
-vi.mock('../../ai/pages/AskBar', () => ({ AskBar: () => null }))
+vi.mock('../../ai/pages/AskBar', () => ({ AskBar: () => <p>ask bar</p> }))
+vi.mock('../../ai/pages/AssistantDock', () => ({
+  AssistantDock: ({ overlay, covered }: { overlay: boolean; covered: boolean }) => <p>{`chat overlay=${overlay} covered=${covered}`}</p>,
+}))
 vi.mock('./PanelEditor', () => ({ PanelEditor: () => null }))
 vi.mock('../views', () => ({
-  DASH_VIEW_PAGES: { board: () => null, orbit: () => null, ledger: () => null, topology: () => null },
+  DASH_VIEW_PAGES: { board: () => <p>the board</p>, orbit: () => null, ledger: () => null, topology: () => null },
 }))
 const busy = vi.hoisted(() => ({ count: 0 }))
 vi.mock('../../../shared/query/queryClient', () => ({ busyQueryCount: () => busy.count }))
@@ -44,6 +48,60 @@ describe('DashboardPage — room for the editor sheet', () => {
 
     act(() => useDashboard.setState({ editingPanelId: null }))
     expect(root(container)).not.toHaveClass('md:pr-[360px]')
+  })
+})
+
+describe('DashboardPage — room for the assistant', () => {
+  // Loaded on first open; do that here so its load time is not under test.
+  beforeAll(() => import('../../ai/pages/AssistantDock'))
+  const realMatchMedia = window.matchMedia
+  const narrowWindow = (narrow: boolean) => {
+    window.matchMedia = ((query: string) => ({ matches: narrow, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+  }
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    act(() => useUi.getState().closeAssistant())
+  })
+
+  it('docks the chat beside the page and puts the ask bar away, so there is one place to type', async () => {
+    narrowWindow(false)
+    const { container } = render(<DashboardPage />)
+    expect(screen.getByText('ask bar')).toBeInTheDocument()
+    act(() => useUi.getState().openAssistant())
+    expect(await screen.findByText('chat overlay=false covered=false')).toBeInTheDocument()
+    expect(root(container)).toHaveClass('pr-[380px]')
+    expect(root(container)).not.toHaveAttribute('inert')
+    expect(screen.queryByText('ask bar')).not.toBeInTheDocument()
+
+    // The editor uses the same side: the chat waits behind it.
+    act(() => useDashboard.setState({ editingPanelId: 'p1' }))
+    expect(screen.getByText('chat overlay=false covered=true')).toBeInTheDocument()
+  })
+
+  it('takes the panels off the page during the full view, so none asks for data unseen', async () => {
+    narrowWindow(false)
+    const { container } = render(<DashboardPage />)
+    act(() => useUi.getState().openAssistant())
+    const panels = () => container.querySelector('#dashboard')!.childElementCount
+    expect(panels()).toBe(1)
+    act(() => useUi.getState().setAssistantExpanded(true))
+    expect(panels()).toBe(0)
+    expect(root(container)).toHaveAttribute('inert')
+    act(() => useUi.getState().setAssistantExpanded(false))
+    expect(panels()).toBe(1)
+    expect(root(container)).not.toHaveAttribute('inert')
+    act(() => useUi.getState().setAssistantExpanded(true))
+    act(() => useUi.getState().closeAssistant())
+    expect(panels()).toBe(1)
+  })
+
+  it('covers the page on a narrow window, and takes the page out of reach', async () => {
+    narrowWindow(true)
+    const { container } = render(<DashboardPage />)
+    act(() => useUi.getState().openAssistant())
+    expect(await screen.findByText('chat overlay=true covered=false')).toBeInTheDocument()
+    expect(root(container)).toHaveAttribute('inert')
+    expect(root(container)).not.toHaveClass('pr-[380px]')
   })
 })
 

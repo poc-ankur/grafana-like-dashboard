@@ -63,11 +63,12 @@ absence.
 | Add / edit / delete / drag / resize, in every style | Panel menu, side-sheet editor, custom grid on dnd-kit; "remove from this view" and delete are distinct, both reversible |
 | Layout survives refresh | IndexedDB, schema-versioned with migrations — one layout per panel per view style |
 | Time range + filter driving all panels | Scope bar: fleet, device, region, range — all URL-encoded |
-| Natural-language panel creation | Ask bar, with repair chips and a clarification path |
+| Natural-language panel creation | Ask bar opens a side chat: preview, refine by follow-up, then Add; what could not be applied is always listed. It also moves the dashboard ("last 7 days", "open Truck Operations") and deletes panels on confirmation, each with Undo. A full view keeps the last 50 conversations |
+| Questions about the data | "Which scooters have the hottest battery?" is answered in the chat, with the devices behind it, the scope and time it was asked, and how many silent devices were left out. Every figure is computed by the app, and an old answer recomputes to the same figures |
 | Loading / empty / error states | Six states, including three distinct empties and stale |
 | Modern look, own style, light + dark | Token file, both themes selected not flipped |
 | Responsive, keyboard friendly | 12/4-column reflow, full keyboard grid, Ctrl-K palette |
-| *AI summary / anomaly highlighting* | "Explain" on every panel; outliers ringed on the chart |
+| *AI summary / anomaly highlighting* | "Investigate" on every panel explains it in the chat, where it can be questioned further; outliers ringed on the chart |
 | *Simulated live updates* | One shared ticker for the page |
 | *Alert thresholds* | Per-panel or inherited from the stream catalog |
 | *Smooth at 20+ panels* | 24-panel stress dashboard + an in-app perf readout |
@@ -105,21 +106,25 @@ src/
                   (the scope store itself is in shared/scope: dashboards and
                   the ask bar both read it, so it belongs to neither)
     ai/
-      data/       providers, repair, recorded fixtures
-      pages/      AskBar (hands the panel to its page; never touches the
-                  dashboard store)
+      data/       providers, repair, recorded fixtures, assistantStore and its
+                  IndexedDB storage (its own key, separate from dashboards)
+      domain/     reading a request, follow-ups, moving the dashboard,
+                  the conversation (pure)
+      pages/      AskBar (first message), AssistantDock (the side chat). It is
+                  handed callbacks by dashboards/pages/AssistantHost and never
+                  touches the dashboard store
   shared/
     charts/       registry.ts (the chart-kind vocabulary, 19 types),
                   types/ (one Body component per chart kind), UplotChart
     query/        types (the contract), queryClient, useQuery,
                   worker/ (prng, generator, lttb, query.worker)
     catalog/      streams.ts (field vocabulary), fleet.ts (seeded devices)
-    analytics/     stats, narrate — shared by every panel's "Explain" and by
+    analytics/     stats, narrate — shared by the assistant's answers and by
                   Orbit/Ledger's chrome, so a figure can't disagree between them
     design/        tokens.css, contrast.ts (WCAG maths used by contrast.test.ts)
     time.ts  perf.ts
 api/
-  nl-panel.ts     Vercel edge function; the API key lives here, never in the bundle
+  assistant.ts    Vercel edge function; the API key lives here, never in the bundle
   _lib/nlPanel.ts the endpoint's rules (origin, limits, prompt, sanitising),
                   apart from the handler so each is unit-tested
 .github/workflows/ci.yml   runs `npm run verify` on every pull request
@@ -202,17 +207,21 @@ prompt → provider → PanelDraft → Zod + catalog validation → repair → P
   fixtures → local grammar. The demo works with no key, no network and no quota.
 - **Repairs are shown, not absorbed.** `battery.cell temp max` becomes a chip
   reading *Read "cell temp max" as battery.cell_temp_max_c*.
+- **Only a request for a new panel makes one.** "hello" and "delete the speed
+  panel" get an answer in words, and a weak match gets a question. Parts a panel
+  cannot honour ("from Delhi", "yesterday") are listed as not applied.
 - **Ambiguity produces a question.** "show me temperature" matches three fields,
-  so it returns chips rather than picking one. Try the brief's own example,
+  so it returns chips rather than picking one. Choosing one keeps the rest of
+  the request. Try the brief's own example,
   "show CPU usage" — this fleet has no CPU, and the honest answer is to ask.
 - Every provider goes through the *same* validation, so the recorded path cannot
   be more permissive than the live one.
 
-### Narration: computed numbers, generated words
+### Narration: computed numbers, computed words
 
 The Worker computes trend, min/max, variance, z-score outliers, threshold
-crossings and stale counts. The model only phrases them, so a figure in a
-summary cannot be hallucinated. The same computed stats drive the rings on the
+crossings and stale counts, and `shared/analytics/narrate.ts` writes the sentence
+from them. No model is involved, so a figure in a summary cannot be hallucinated. The same computed stats drive the rings on the
 chart and the screen-reader description, so the visual flag, the sentence and
 the alt text can never disagree.
 
@@ -283,7 +292,7 @@ from a README.
 
 ## Deploying to Vercel
 
-The app is a static single-page app plus one edge function (`api/nl-panel.ts`),
+The app is a static single-page app plus one edge function (`api/assistant.ts`),
 which fits Vercel's free Hobby plan and a GitHub-connected project with no
 extra services.
 
@@ -293,8 +302,8 @@ extra services.
   is a 404. `src/app/deploy.test.ts` guards this.
 - **Asset paths.** `vite.config.ts` sets `base: '/'`, so scripts still load
   from a nested path such as `/a/b`.
-- **AI endpoint (optional).** Without a key the ask bar uses its recorded
-  prompts and local grammar, and no model is called. To use a real model, set
+- **AI endpoint (optional).** Without a key the assistant uses its
+  built-in matching, and no model is called. To use a real model, set
   one key as an environment variable (Vercel: Project, Settings, Environment
   Variables; locally: a `.env.local` file, copied from `.env.example`, which git
   ignores):
@@ -309,14 +318,19 @@ extra services.
   the free tier then simply runs out, instead of billing. Under `npm run dev` the
   same handler is served by a dev-only Vite plugin (`api/_lib/devServer.ts`), so
   restart the dev server after changing `.env.local`. The endpoint accepts only
-  same-site browser calls, bodies under 4 kB and 400-character prompts, builds
-  the catalog itself, times out the upstream call, trims what comes back, and
-  sends the model service nothing but the prompt and the catalog. If the model
-  call fails for any reason, the ask bar falls back to the local grammar.
-- **Real rate limiting.** The in-code limit (10 a minute per IP, 400 a day) lives
+  same-site browser calls and bodies under 16 kB, builds the catalog itself,
+  times out the upstream call, and returns one of a few known intents. If the
+  call fails for any reason, built-in matching answers and the reply says so.
+- **What a model is sent.** The last eight messages, the current panel's setup,
+  the panel titles, the project and the time range. Readings are not sent, and
+  device ids are taken out of messages and titles first, in the browser and again
+  in the endpoint. The chat says this whenever a model is set up. The model only
+  picks what to do: the app computes every figure, and a saved panel changes only
+  on a click. `src/features/ai/data/model.test.ts` checks the real request.
+- **Real rate limiting.** The in-code limit (20 a minute per IP, 400 a day) lives
   in one function instance's memory, so a cold start resets it. For a cap that
   holds, add a rule in the Vercel dashboard: *Firewall → Rate Limiting*, path
-  `/api/nl-panel`, free plan. No code change.
+  `/api/assistant`, free plan. No code change.
 - **CI.** `.github/workflows/ci.yml` runs `npm run verify` on every pull request
   and push to `master` on GitHub's free runners.
 

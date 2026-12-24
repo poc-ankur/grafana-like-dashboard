@@ -35,7 +35,8 @@ vi.mock("idb-keyval", () => ({
 function resetDashboard(): void {
   const a = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
   const b = makePanel({ title: "Fleet SOC", viz: "stat", stream: "battery", field: "soc_pct", layout: { x: 6, y: 0, w: 3, h: 5 } });
-  useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [a, b] } }));
+  // The store outlives each test, so what one test was editing is cleared too.
+  useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [a, b] }, editingPanelId: null, hydrated: false }));
 }
 
 beforeEach(() => {
@@ -272,7 +273,7 @@ describe("PanelGrid — drag preview (drop slot)", () => {
 describe("PanelGrid — resize handle placement", () => {
   // The grip sits just in from the corner, but must stay inside the panel's
   // 18px padding strip (6px inset + 12px box): insetting it further put it on
-  // top of the footer's "Explain" button in compact tiles.
+  // top of the footer's "Investigate" button in compact tiles.
   it("insets the resize grip from the corner without entering the panel's content area", () => {
     render(<PanelGrid view="board" />);
     const frame = screen.getByRole("group", { name: /^Fleet SOC, row/ });

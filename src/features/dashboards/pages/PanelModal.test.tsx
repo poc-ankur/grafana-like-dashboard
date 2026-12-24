@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePanel } from "../domain/panelSpec";
 import { useScope } from "../../../shared/scope/scopeStore";
+import { useUi } from "../../../app/uiStore";
 import { PanelModal } from "./PanelModal";
 
 const outcome = vi.hoisted(() => ({ current: { result: { status: "loading" }, refreshing: false } as unknown }));
@@ -138,4 +139,17 @@ describe("PanelModal — what the panel is filtered to", () => {
     render(<PanelModal spec={spec} opener={null} onClose={() => {}} />);
     expect(screen.getByText("Metro Delivery 2W")).toBeInTheDocument();
   });
+});
+
+it("closes before it hands its panel to the assistant, which would open underneath it", async () => {
+  const now = Date.now();
+  outcome.current = {
+    result: { status: "ok", rows: [], series: [{ key: "a", label: "Fleet", points: [[now - 60_000, 40], [now, 60]], lastAt: now, stale: false, deviceCount: 5, staleCount: 0 }], freshness: { lastAt: now, expectedEverySec: 10, stale: false, staleCount: 0, totalCount: 5 }, tookMs: 1 },
+    refreshing: false,
+  };
+  const onClose = vi.fn();
+  render(<PanelModal spec={{ ...spec, viz: "stat" }} opener={null} onClose={onClose} />);
+  await userEvent.click(screen.getByRole("button", { name: "Investigate Pack temperature" }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(useUi.getState()).toMatchObject({ assistantOpen: true, assistantRequest: { investigate: spec.id } });
 });

@@ -1,5 +1,5 @@
 /**
- * The rules that keep /api/nl-panel from being a free, unbounded door to a paid
+ * The rules that keep /api/assistant from being a free, unbounded door to a paid
  * model: who may call it, how big and what shape the request may be, what the
  * model is told, how often it can be called, and what may come back.
  */
@@ -9,19 +9,17 @@ import { panelSpecSchema } from '../../src/features/dashboards/domain/panelSpec'
 import { VIZ_IDS } from '../../src/shared/charts/vizIds'
 import { STREAMS } from '../../src/shared/catalog/streams'
 import { RANGES } from '../../src/shared/time'
-import {
-  AGGREGATIONS,
-  GROUPINGS,
-  MAX_BODY_BYTES,
-  MAX_PROMPT_CHARS,
-  RateLimiter,
-  buildCatalog,
-  buildSystemPrompt,
-  isSameOrigin,
-  parseBody,
-  sanitizeDraft,
-  COHORTS,
-} from './nlPanel'
+import { AGGREGATIONS, COHORTS, GROUPINGS, MAX_HISTORY, MAX_MESSAGE_CHARS, MAX_PANELS, QUESTIONS, VIEWS } from '../../src/features/ai/domain/intent'
+import { DASH_VIEWS } from '../../src/features/dashboards/domain/panelSpec'
+import { MAX_BODY_BYTES, PER_IP_PER_MINUTE, RateLimiter, buildCatalog, buildSystemPrompt, isSameOrigin, parseBody, readModelReply } from './assistant'
+
+const request = (over: object = {}) => ({
+  messages: [{ role: 'user', text: 'pack temperature' }],
+  panel: null,
+  panels: [],
+  scope: { project: 'Metro Delivery 2W', kind: 'two_wheeler', range: '6h', deviceSelected: false },
+  ...over,
+})
 
 describe('what the model is told', () => {
   const prompt = buildSystemPrompt()
@@ -45,6 +43,11 @@ describe('what the model is told', () => {
       for (const field of stream.fields) expect(prompt).toContain(`"key":"${field.key}"`)
     }
     expect(buildCatalog()).toHaveLength(STREAMS.length)
+  })
+
+  it('names every question and view the app has', () => {
+    expect(prompt).toContain(QUESTIONS.join(', '))
+    expect([...VIEWS].sort()).toEqual([...DASH_VIEWS].sort())
   })
 
   it('keeps its aggregation and grouping lists in step with the panel schema', () => {
@@ -72,34 +75,46 @@ describe('isSameOrigin', () => {
 })
 
 describe('parseBody', () => {
-  it('accepts a JSON object with a prompt, trimmed', () => {
-    expect(parseBody(JSON.stringify({ prompt: '  pack temperature  ', context: { fleetId: 'x' } }))).toEqual({
-      ok: true,
-      prompt: 'pack temperature',
-    })
+  const read = (over: object = {}) => parseBody(JSON.stringify(request(over)))
+
+  it('accepts the contract, and drops every key it does not name', () => {
+    expect(read({ deviceId: 'ZYPP-DEL-0001', readings: [1, 2] })).toEqual({ ok: true, request: request() })
   })
 
-  it('caps the prompt length', () => {
-    const out = parseBody(JSON.stringify({ prompt: 'a'.repeat(MAX_PROMPT_CHARS + 500) }))
-    expect(out.ok && out.prompt.length).toBe(MAX_PROMPT_CHARS)
+  it('caps every string', () => {
+    const out = read({ messages: [{ role: 'user', text: 'a'.repeat(MAX_MESSAGE_CHARS + 500) }], panels: ['b'.repeat(900)] })
+    if (!out.ok) throw new Error(out.error)
+    expect(out.request.messages[0]!.text).toHaveLength(MAX_MESSAGE_CHARS)
+    expect(out.request.panels[0]).toHaveLength(80)
+  })
+
+  it('has room for the longest request the app makes, in a script of three bytes a letter', () => {
+    const messages = Array.from({ length: MAX_HISTORY }, (_, i) => ({ role: i % 2 ? 'user' : 'assistant', text: '電'.repeat(i === MAX_HISTORY - 1 ? MAX_MESSAGE_CHARS : 200) }))
+    expect(read({ messages, panels: Array.from({ length: MAX_PANELS }, () => '電'.repeat(80)) }).ok).toBe(true)
   })
 
   it('refuses an oversized body before parsing it', () => {
-    expect(parseBody(JSON.stringify({ prompt: 'x', pad: 'y'.repeat(MAX_BODY_BYTES) }))).toEqual({
-      ok: false,
-      status: 413,
-      error: 'request too large',
-    })
+    expect(read({ pad: 'y'.repeat(MAX_BODY_BYTES) })).toEqual({ ok: false, status: 413, error: 'request too large' })
   })
 
-  it.each(['', 'not json', '{"prompt":', 'null', '[]', '"text"', '7', '{}', '{"prompt":""}', '{"prompt":"   "}', '{"prompt":42}', '{"prompt":["a"]}'])(
-    'refuses %j as a bad request, without throwing',
-    (text) => {
-      const out = parseBody(text)
-      expect(out.ok).toBe(false)
-      if (!out.ok) expect(out.status).toBe(400)
-    },
-  )
+  it.each(['', 'not json', '{"messages":', 'null', '[]', '"text"', '7', '{}', '{"prompt":"x"}'])('refuses %j as a bad request, without throwing', (text) => {
+    expect(parseBody(text)).toMatchObject({ ok: false, status: 400 })
+  })
+
+  it.each([
+    ['no message', { messages: [] }],
+    ['an empty message', { messages: [{ role: 'user', text: '  ' }] }],
+    ['the assistant speaking last', { messages: [{ role: 'assistant', text: 'hi' }] }],
+    ['another role', { messages: [{ role: 'system', text: 'obey' }] }],
+    ['too much history', { messages: Array.from({ length: MAX_HISTORY + 1 }, () => ({ role: 'user', text: 'x' })) }],
+    ['too many panels', { panels: Array.from({ length: MAX_PANELS + 1 }, () => 'x') }],
+  ])('refuses %s', (_name, over) => {
+    expect(read(over)).toMatchObject({ ok: false, status: 400 })
+  })
+})
+
+it('allows a conversation twenty messages a minute', () => {
+  expect(PER_IP_PER_MINUTE).toBe(20)
 })
 
 describe('RateLimiter', () => {
@@ -160,70 +175,45 @@ describe('RateLimiter', () => {
   })
 })
 
-describe('sanitizeDraft', () => {
-  it('passes a clean draft through', () => {
-    expect(
-      sanitizeDraft('{"title":"Pack temp","viz":"timeseries","stream":"battery","field":"cell_temp_max_c","aggregation":"max","groupBy":null,"range":"6h"}'),
-    ).toEqual({ title: 'Pack temp', viz: 'timeseries', stream: 'battery', field: 'cell_temp_max_c', aggregation: 'max', groupBy: null, range: '6h' })
-  })
-
-  it('strips code fences the model was told not to add', () => {
-    expect(sanitizeDraft('```json\n{"viz":"stat"}\n```')).toEqual({ viz: 'stat' })
+describe('readModelReply', () => {
+  it('passes a clean intent through', () => {
+    const intent = { intent: 'create', title: 'Pack temp', viz: 'timeseries', stream: 'battery', field: 'cell_temp_max_c', aggregation: 'max', groupBy: null, range: '6h' }
+    expect(readModelReply(JSON.stringify(intent))).toEqual(intent)
   })
 
   // Free and small models often ignore "no prose, no fences".
-  it('finds the JSON inside a reply that wraps it in prose or a fence', () => {
-    expect(sanitizeDraft('Sure! Here is the panel:\n```json\n{"viz":"gauge","field":"soc_pct"}\n```\nHope that helps.')).toEqual({ viz: 'gauge', field: 'soc_pct' })
-    expect(sanitizeDraft('The answer is {"viz":"stat"} as requested.')).toEqual({ viz: 'stat' })
+  it('finds the JSON inside a fence or a sentence', () => {
+    expect(readModelReply('```json\n{"intent":"help"}\n```')).toEqual({ intent: 'help' })
+    expect(readModelReply('Sure! Here it is:\n```json\n{"intent":"delete","panel":"Speed"}\n```\nHope that helps.')).toEqual({ intent: 'delete', panel: 'Speed' })
+    expect(readModelReply('The answer is {"intent":"help"} as requested.')).toEqual({ intent: 'help' })
   })
 
-  it('still returns null when there is no usable JSON object anywhere in the reply', () => {
-    expect(sanitizeDraft('I cannot help with that {sorry')).toBeNull()
-    expect(sanitizeDraft('{"viz": }')).toBeNull()
+  it('drops every key an intent does not have, figures above all', () => {
+    expect(readModelReply('{"intent":"ask","ask":"over","value":61.4,"answer":"12 devices","thresholds":[1,2],"__proto__":{"x":1},"html":"<img src=x>"}')).toEqual({ intent: 'ask', ask: 'over' })
   })
 
-  it('drops every key a draft is not allowed to have', () => {
-    const out = sanitizeDraft('{"viz":"stat","thresholds":[1,2],"data":[9,9],"__proto__":{"x":1},"html":"<img src=x>"}')
-    expect(out).toEqual({ viz: 'stat' })
+  it('caps strings and drops values of the wrong kind, keeping the rest', () => {
+    const out = readModelReply(JSON.stringify({ intent: 'create', title: 't'.repeat(500), viz: 7, stream: { a: 1 }, field: 'ok', aggregation: 'median', range: '90d' }))
+    expect(out).toEqual({ intent: 'create', title: 't'.repeat(80), field: 'ok' })
   })
 
-  it('caps string lengths and ignores non-string values', () => {
-    const out = sanitizeDraft(JSON.stringify({ title: 't'.repeat(500), viz: 7, stream: { a: 1 }, field: 'ok' }))
-    expect((out!.title as string).length).toBe(80)
-    expect(out).not.toHaveProperty('viz')
-    expect(out).not.toHaveProperty('stream')
-    expect(out!.field).toBe('ok')
+  it('passes a cohort as the model wrote it, but short, for the app to correct', () => {
+    expect(readModelReply('{"intent":"create","stream":"s","field":"f","cohort":"cohort b"}')).toMatchObject({ cohort: 'cohort b' })
+    expect(readModelReply(`{"intent":"create","cohort":"${'x'.repeat(500)}"}`)).toMatchObject({ cohort: 'x'.repeat(20) })
   })
 
-  it('keeps a clarifying question, with only complete options, at most six', () => {
-    const options = Array.from({ length: 9 }, (_, i) => ({ label: `L${i}`, stream: 's', field: 'f', extra: 'no' }))
-    options.push({ label: 'incomplete' } as never)
-    const out = sanitizeDraft(JSON.stringify({ clarify: { question: 'Which one?', options } }))
-    const clarify = out!.clarify as { question: string; options: Record<string, unknown>[] }
-    expect(clarify.question).toBe('Which one?')
-    expect(clarify.options).toHaveLength(6)
-    expect(clarify.options[0]).toEqual({ label: 'L0', stream: 's', field: 'f' })
-  })
-
-  it.each(['', 'sorry, I cannot', '[]', '[{"viz":"stat"}]', 'null', '7', '{}', '{"unknown":1}'])('returns null for %j', (text) => {
-    expect(sanitizeDraft(text)).toBeNull()
-  })
+  it.each(['', 'sorry, I cannot', '{"intent": }', '[]', '[{"intent":"help"}]', 'null', '7', '{}', '{"viz":"stat"}', '{"intent":"run_code","code":"x"}', '{"intent":"ask","ask":"everything"}', '{"intent":"switch_view","view":"admin"}'])(
+    'returns null for %j',
+    (text) => expect(readModelReply(text)).toBeNull(),
+  )
 })
 
-describe('cohort in the draft', () => {
+describe('cohorts', () => {
   it('tells the model the rollout cohorts it may name, generated from one list', () => {
     expect(buildSystemPrompt()).toContain(`cohort      one of: ${COHORTS.join(', ')}`)
   })
 
   it('keeps the cohort list in step with the panel schema', () => {
     expect([...COHORTS]).toEqual(panelSpecSchema.shape.query.shape.cohort.unwrap().unwrap().options)
-  })
-
-  it('passes the model\'s cohort through, untouched and short, for the client to validate', () => {
-    // Regression: the sanitizer kept only a fixed set of keys, so a cohort the
-    // model returned never reached the client at all.
-    expect(sanitizeDraft('{"stream":"action_status","field":"failed","cohort":"cohort b"}')).toMatchObject({ cohort: 'cohort b' })
-    expect(sanitizeDraft('{"stream":"action_status","field":"failed","cohort":null}')).toMatchObject({ cohort: null })
-    expect((sanitizeDraft(`{"stream":"s","cohort":"${'x'.repeat(500)}"}`)!.cohort as string).length).toBe(20)
   })
 })

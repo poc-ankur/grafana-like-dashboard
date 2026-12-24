@@ -1,11 +1,9 @@
 /**
  * Narration.
  *
- * Statistics are computed; only the wording is generated. The local writer
- * below produces the sentence from the stats directly, and the model path (when
- * a key is configured) is handed the same stats and asked to phrase them more
- * naturally. Either way the numbers come from the same place, so the summary
- * and the chart cannot disagree.
+ * The sentence is written here, from the computed stats, with no model involved.
+ * The numbers come from the same place as the chart's, so the summary and the
+ * chart cannot disagree.
  *
  * This is also the screen-reader description for the chart, so there is exactly
  * one implementation of "what does this panel show" rather than two that drift.
@@ -14,7 +12,7 @@
 import { ago, formatValue } from "../time";
 import type { PanelStats } from "./stats";
 
-export function narrateLocally(stats: PanelStats, title: string, unit?: string, decimals = 1): string {
+export function narrateLocally(stats: PanelStats, title: string, unit?: string, decimals = 1, now = Date.now()): string {
   const parts: string[] = [];
   const primary = stats.series[0];
 
@@ -44,11 +42,11 @@ export function narrateLocally(stats: PanelStats, title: string, unit?: string, 
   const warn = stats.breaches.filter((b) => b.level === "warn");
   if (crit.length > 0) {
     parts.push(
-      `${crit.length} series crossed the critical limit of ${formatValue(crit[0]!.threshold, unit, 0)}, starting ${ago(crit[0]!.firstAt)}.`,
+      `${crit.length} series crossed the critical limit of ${formatValue(crit[0]!.threshold, unit, 0)}, starting ${ago(crit[0]!.firstAt, now)}.`,
     );
   } else if (warn.length > 0) {
     parts.push(
-      `${warn.length} series crossed the warning limit of ${formatValue(warn[0]!.threshold, unit, 0)}, starting ${ago(warn[0]!.firstAt)}.`,
+      `${warn.length} series crossed the warning limit of ${formatValue(warn[0]!.threshold, unit, 0)}, starting ${ago(warn[0]!.firstAt, now)}.`,
     );
   }
 
@@ -59,7 +57,7 @@ export function narrateLocally(stats: PanelStats, title: string, unit?: string, 
   if (stats.outliers.length > 0) {
     const worst = stats.outliers[0]!;
     parts.push(
-      `The most unusual reading is ${formatValue(worst.value, unit, decimals)} at ${ago(worst.at)}, ${worst.zScore} standard deviations from the mean.`,
+      `The most unusual reading is ${formatValue(worst.value, unit, decimals)} at ${ago(worst.at, now)}, ${worst.zScore} standard deviations from the mean.`,
     );
   }
 
@@ -70,36 +68,4 @@ export function narrateLocally(stats: PanelStats, title: string, unit?: string, 
   }
 
   return parts.join(" ");
-}
-
-/**
- * The payload the model receives. It is given numbers and asked for prose —
- * never given the raw series, so it cannot invent a figure that is not here.
- */
-export interface NarrationRequest {
-  title: string;
-  unit?: string;
-  stats: PanelStats;
-  fallback: string;
-}
-
-export async function narrate(request: NarrationRequest, signal?: AbortSignal): Promise<{ text: string; source: "model" | "computed" }> {
-  try {
-    const response = await fetch("/api/narrate", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(request),
-      signal,
-    });
-    if (!response.ok) throw new Error(String(response.status));
-    const data = (await response.json()) as { text?: string };
-    if (typeof data.text === "string" && data.text.trim().length > 0) {
-      return { text: data.text.trim(), source: "model" };
-    }
-    throw new Error("empty");
-  } catch {
-    // No proxy configured, offline, or quota reached. The computed sentence is
-    // always available and always correct, so there is nothing to apologise for.
-    return { text: request.fallback, source: "computed" };
-  }
 }

@@ -196,35 +196,35 @@ describe('PanelShell — the ok state', () => {
     )
   })
 
-  // UI audit (D3): Explain is revealed on hover/focus where a pointer exists, so
+  // UI audit (D3): Investigate is revealed on hover/focus where a pointer exists, so
   // it must stay in the tree and keyboard-reachable — hidden visually only.
-  it('keeps Explain reachable by role and keyboard even though it is revealed on hover', async () => {
-    const onExplain = vi.fn()
+  it('keeps Investigate reachable by role and keyboard even though it is revealed on hover', async () => {
+    const onInvestigate = vi.fn()
     render(
-      <PanelShell title="x" result={result.ok({})} onExplain={onExplain}>
+      <PanelShell title="x" result={result.ok({})} onInvestigate={onInvestigate}>
         {() => null}
       </PanelShell>,
     )
-    const explain = screen.getByRole('button', { name: 'Explain' })
-    explain.focus()
-    expect(explain).toHaveFocus()
+    const investigate = screen.getByRole('button', { name: 'Investigate x' })
+    investigate.focus()
+    expect(investigate).toHaveFocus()
     await userEvent.keyboard('{Enter}')
-    expect(onExplain).toHaveBeenCalledOnce()
+    expect(onInvestigate).toHaveBeenCalledOnce()
   })
 
   // Regression: in a ~75px-wide tile the footer holds the "N silent" count and a
-  // 63px text button; Explain overflowed the panel and sat under the resize grip.
+  // 63px text button; Investigate overflowed the panel and sat under the resize grip.
   // At that width it collapses to an icon, and keeps its accessible name.
-  it('collapses Explain to an icon in the narrowest tiles without losing its accessible name', () => {
+  it('collapses Investigate to an icon in the narrowest tiles without losing its accessible name', () => {
     render(
-      <PanelShell title="x" result={result.ok({})} onExplain={() => {}}>
+      <PanelShell title="x" result={result.ok({})} onInvestigate={() => {}}>
         {() => null}
       </PanelShell>,
     )
-    const explain = screen.getByRole('button', { name: 'Explain' })
-    expect(explain).toHaveAttribute('aria-label', 'Explain')
-    expect(within(explain).getByText('Explain')).toHaveClass('@max-[170px]:hidden')
-    expect(explain).toHaveClass('@max-[170px]:size-[22px]')
+    const investigate = screen.getByRole('button', { name: 'Investigate x' })
+    expect(investigate).toHaveAttribute('aria-label', 'Investigate x')
+    expect(within(investigate).getByText('Investigate')).toHaveClass('@max-[170px]:hidden')
+    expect(investigate).toHaveClass('@max-[170px]:size-[22px]')
   })
 
   // Regression: the bare count ("● 59") took over at 170px, which is every stat

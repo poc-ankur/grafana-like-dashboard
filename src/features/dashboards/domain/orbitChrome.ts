@@ -1,7 +1,7 @@
 /**
  * Shared chrome logic for Orbit (P6) and Ledger (P7) — the headline, the
  * root-cause card and the reporting-health hero ring are all computed here,
- * from the same `PanelStats`/`Freshness` every panel's own "Explain" button
+ * from the same `PanelStats`/`Freshness` the assistant's "Investigate"
  * already uses (shared/analytics). None of it is stored: delete the panel
  * that fed a stat and the chrome just recomputes over what's left. Ledger's
  * own headline wording lives in `ledgerChrome.ts`, which reuses the signal

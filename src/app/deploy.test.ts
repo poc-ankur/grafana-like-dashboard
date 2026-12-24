@@ -27,7 +27,7 @@ describe('Vercel single-page-app routing', () => {
   })
 
   it('leaves the serverless API and built assets alone, so a missing asset is a real 404', () => {
-    for (const path of ['/api/nl-panel', '/assets/index-abc123.js']) expect(matches(path)).toBe(false)
+    for (const path of ['/api/assistant', '/assets/index-abc123.js']) expect(matches(path)).toBe(false)
   })
 
   // With base './' a refresh on a nested path fetched its scripts from the wrong

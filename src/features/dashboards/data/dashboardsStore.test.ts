@@ -465,6 +465,17 @@ describe("several dashboards (v5)", () => {
     expect(lists.find((d) => d.id === "default")!.panels.some((p) => p.title === "Renamed")).toBe(false);
   });
 
+  it("puts a deleted panel back exactly, and saves it", async () => {
+    const before = freshDashboard();
+    const removed = useDashboard.getState().removePanel(before.panels[3]!.id);
+    expect(freshDashboard().panels).toHaveLength(before.panels.length - 1);
+    expect(useDashboard.getState().restorePanel(removed!)).toBe(true);
+    expect(freshDashboard()).toEqual(before);
+    const saved = store["byteprism.dashboard"] as { dashboards: Array<{ id: string }> };
+    expect(saved.dashboards.find((d) => d.id === before.id)).toEqual(before);
+    expect(useDashboard.getState().removePanel("nope")).toBeNull();
+  });
+
   it("ignores an unknown dashboard id", () => {
     useDashboard.getState().selectDashboard("nope");
     expect(useDashboard.getState().activeId).toBe("default");

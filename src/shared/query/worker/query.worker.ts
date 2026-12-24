@@ -132,7 +132,8 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
   // not, so nothing is excluded and nothing it reports is ever stale.
   const derived = stream.derived === true;
 
-  const now = Date.now();
+  // Never later than the clock: that would invent readings.
+  const now = Math.min(request.asOf ?? Infinity, Date.now());
   const maxPoints = request.maxPoints ?? 400;
   const series: Series[] = [];
   const rows: SnapshotRow[] = [];
