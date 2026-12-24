@@ -35,7 +35,8 @@ vi.mock("idb-keyval", () => ({
 function resetDashboard(): void {
   const a = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
   const b = makePanel({ title: "Fleet SOC", viz: "stat", stream: "battery", field: "soc_pct", layout: { x: 6, y: 0, w: 3, h: 5 } });
-  useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [a, b] } }));
+  // The store outlives each test, so what one test was editing is cleared too.
+  useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [a, b] }, editingPanelId: null, hydrated: false }));
 }
 
 beforeEach(() => {

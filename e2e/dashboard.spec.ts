@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { panel, signIn } from './fixtures'
+import { panel, signIn, waitForApp } from './fixtures'
 
 test.describe('dashboard', () => {
   test('the seeded dashboard renders all twenty-eight Board panels, none of them broken', async ({ page }) => {
@@ -36,7 +36,7 @@ test.describe('dashboard', () => {
     }).toPass()
 
     await page.reload()
-    await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
+    await waitForApp(page)
     await expect(panel(page, title)).toHaveCount(0)
   })
 })

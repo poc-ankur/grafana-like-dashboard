@@ -198,6 +198,25 @@ describe("without it", () => {
     expect(status.useModelStatus.getState().on).toBe(false);
   });
 
+  // Regression: one bad answer to the first check turned the model off, silently,
+  // until the page was reloaded.
+  it.each([["a 502", () => new Response("{}", { status: 502 })], ["no network", () => Promise.reject(new TypeError("Failed to fetch"))]])("still uses the model after the first check meets %s", async (_name, answer) => {
+    fetchMock.mockImplementationOnce(async () => answer());
+    status.checkModel();
+    // On, not unknown: messages will be sent, so the privacy note has to show.
+    await vi.waitFor(() => expect(status.useModelStatus.getState().on).toBe(true));
+    modelSays({ intent: "ask", ask: "highest", stream: "battery", field: "cell_temp_max_c" });
+    expect(await say(VAGUE)).toMatchObject({ type: "answer", source: "model" });
+  });
+
+  it.each([503, 404])("takes a %i as no model, and sends nothing", async (code) => {
+    modelSays({}, code);
+    status.checkModel();
+    await vi.waitFor(() => expect(status.useModelStatus.getState().on).toBe(false));
+    await say("average speed");
+    expect(posts()).toEqual([]);
+  });
+
   it("finds out whether there is one without sending anything", async () => {
     modelSays({ configured: true });
     status.checkModel();

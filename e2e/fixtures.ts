@@ -43,8 +43,14 @@ export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
  * been restored. Needed after a reload as well as after sign-in: the boot
  * screen lingers longer when the machine is busy (parallel workers), so a
  * check that only looks for the heading can run before the app is usable.
+ *
+ * The app is inert under the boot screen. A click waits for that by itself, but
+ * a key press or focus() does not: it goes nowhere, and the test fails later on
+ * something else. The boot screen may also not be up yet when it is looked for,
+ * so its absence alone proves nothing.
  */
 export async function waitForApp(page: Page): Promise<void> {
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', { timeout: 15_000 })
   await expect(page.getByRole('status', { name: 'Loading BytePrism' })).toBeHidden({ timeout: 15_000 })
   await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
   await expect(page.getByText('Restoring your dashboard…')).toBeHidden()

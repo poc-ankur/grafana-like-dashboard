@@ -7,7 +7,7 @@
  */
 
 import { parseIntent, type Intent, type ModelRequest } from "../domain/intent";
-import { ASSISTANT_URL } from "./modelStatus";
+import { ASSISTANT_URL, meansOff } from "./modelStatus";
 
 export type ModelReply = { kind: "intent"; intent: Intent } | { kind: "off" } | { kind: "failed" };
 
@@ -19,7 +19,7 @@ export async function askModel(request: ModelRequest, signal?: AbortSignal): Pro
       body: JSON.stringify(request),
       signal,
     });
-    if (response.status === 503 || response.status === 404) return { kind: "off" };
+    if (meansOff(response.status)) return { kind: "off" };
     if (!response.ok) return { kind: "failed" };
     const intent = parseIntent(await response.json());
     return intent ? { kind: "intent", intent } : { kind: "failed" };

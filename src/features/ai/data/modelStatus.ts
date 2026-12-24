@@ -16,11 +16,16 @@ export const useModelStatus = create<{ on: boolean | null }>(() => ({ on: null }
 
 let checking: Promise<void> | null = null;
 
-/** Finds out once, and sends nothing. */
+/** The endpoint's answer when no key is set, or a host without the endpoint. */
+export const meansOff = (status: number): boolean => status === 503 || status === 404;
+
+/** Finds out once, and sends nothing. A check that fails says nothing about
+ *  whether there is a model, so it counts as one: messages are then tried, and
+ *  the privacy note shows. The first message settles it. */
 export function checkModel(): void {
   if (useModelStatus.getState().on !== null) return;
   checking ??= fetch(ASSISTANT_URL)
-    .then((response) => response.ok, () => false)
+    .then((response) => !meansOff(response.status), () => true)
     .then((on) => {
       checking = null;
       // A message may have found out in the meantime.
