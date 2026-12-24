@@ -14,6 +14,7 @@
  */
 
 import { VIZ_IDS } from "../../src/shared/charts/vizIds";
+import { GUIDE_IDS } from "../../src/shared/help/guideIds";
 import { STREAMS } from "../../src/shared/catalog/streams";
 import { RANGES } from "../../src/shared/time";
 import { AGGREGATIONS, COHORTS, GROUPINGS, QUESTIONS, VIEWS, modelRequestSchema, parseIntent, type Intent, type ModelRequest } from "../../src/features/ai/domain/intent";
@@ -72,6 +73,7 @@ Return ONLY one JSON object, no prose and no code fences. Its "intent" is one of
   clarify        the message could mean more than one reading: { options: [ { stream, field } ], ask }
                  Do not pick one yourself. Include "ask" when it was a question about the data.
   help           what the assistant can do
+  guide          how to use this app (a control, a chart type, a walkthrough): "id" is one of ${GUIDE_IDS.join(", ")}
   none           anything else
 
 Values:

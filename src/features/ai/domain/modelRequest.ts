@@ -32,6 +32,8 @@ function replyInWords(reply: Reply): string {
       return reply.question;
     case "moved":
       return "Changed what the dashboard shows.";
+    case "guide":
+      return `Explained how to use the app: ${reply.title}.`;
     case "delete":
       return `Asked to confirm deleting “${reply.panel.title}” (${reply.status}).`;
   }

@@ -9,10 +9,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { appHelp } from "../../../shared/help/appHelp";
 import { useUi } from "../../../app/uiStore";
 import type { PanelSpec } from "../../dashboards/domain/panelSpec";
 import { useScope } from "../../../shared/scope/scopeStore";
 import type { RangeKey } from "../../../shared/time";
+import { helpTarget } from "../../../shared/help/targets";
 import { Icon } from "../../../shared/ui/Icon";
 import { useAssistant, type DashboardActions, type DashboardContext } from "../data/assistantStore";
 import { checkModel, useModelStatus } from "../data/modelStatus";
@@ -342,6 +344,14 @@ export function AssistantDock({ panels, dashboards, dashboardId, can, overlay, c
                 <div className="mx-auto w-full max-w-[760px]">
                   <p className="text-[13px] leading-relaxed text-ink">Ask about this dashboard, or describe a panel and refine it here. Nothing is added until you choose Add.</p>
                   <p className="mt-1 text-[13px] leading-relaxed text-muted">You can also say “last 24 hours”, “open Battery Health” or “delete the speed panel”. Everything can be undone.</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => appHelp()?.walk()} className="min-h-[36px] rounded-[var(--radius-control)] border border-accent bg-surface px-3 text-[13px] font-medium text-accent-text hover:bg-sunken">
+                      Walk me through it
+                    </button>
+                    <button type="button" onClick={() => appHelp()?.pick()} className="min-h-[36px] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[13px] text-ink hover:bg-sunken">
+                      What is this?
+                    </button>
+                  </div>
                 </div>
               )}
               <ol className="mx-auto flex w-full max-w-[760px] flex-col gap-3">
@@ -416,6 +426,7 @@ export function AssistantDock({ panels, dashboards, dashboardId, can, overlay, c
                 </label>
                 <textarea
                   id="assistant-message"
+                  {...helpTarget("ask")}
                   ref={inputRef}
                   rows={draft.includes("\n") || draft.length > 42 ? 3 : 1}
                   value={draft}

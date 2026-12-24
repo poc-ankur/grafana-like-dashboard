@@ -22,9 +22,10 @@ export function TimeseriesBody({
       <div className={fill ? "min-h-0 flex-1" : undefined}>
         <UplotChart series={series} fill={fill} unit={unit} thresholds={thresholds} themeKey={themeKey} outliers={outliers} />
       </div>
-      {series.length > 1 && (
-        <ul className="mt-2.5 flex shrink-0 flex-wrap gap-x-4 gap-y-1.5">
-          {series.map((s, i) => (
+      {(series.length > 1 || outliers.length > 0) && (
+        <ul aria-label="Legend" className="mt-2.5 flex shrink-0 flex-wrap gap-x-4 gap-y-1.5">
+          {/* One line needs no name: the panel's title is it. */}
+          {series.length > 1 && series.map((s, i) => (
             <li key={s.key} className="flex items-center gap-1.5 text-[12px] text-muted">
               {/* The same colour and dash as the line it names, so neither
                   staleness nor series identity is colour-only here. */}
@@ -43,6 +44,15 @@ export function TimeseriesBody({
               {s.stale && " (stale)"}
             </li>
           ))}
+          {/* The rings UplotChart draws, which nothing else on the chart names. */}
+          {outliers.length > 0 && (
+            <li className="flex items-center gap-1.5 text-[12px] text-muted">
+              <svg aria-hidden="true" width="12" height="12" className="shrink-0">
+                <circle cx="6" cy="6" r="4.5" fill="none" strokeWidth="1.5" stroke="var(--color-crit)" />
+              </svg>
+              Unusual value
+            </li>
+          )}
         </ul>
       )}
     </div>

@@ -27,6 +27,7 @@ import {
 } from "../domain/conversation";
 import { buildModelRequest } from "../domain/modelRequest";
 import { loadConversations, saveConversations } from "./conversationStorage";
+import { appHelp } from "../../../shared/help/appHelp";
 import { askModel } from "./model";
 import { useModelStatus } from "./modelStatus";
 import type { ClarifyOption } from "./providers";
@@ -55,6 +56,11 @@ interface AssistantState {
 
   hydrate: () => Promise<void>;
   setDraft: (draft: string) => void;
+  /** For the guide's practice copy: a blank conversation that is not saved. */
+  startPractice: () => void;
+  endPractice: () => void;
+  /** Answers about a Help topic or lesson the user picked. */
+  explain: (id: string) => Promise<void>;
   send: (text: string, ctx: DashboardContext) => Promise<void>;
   /** The Investigate button on a panel. */
   investigate: (panelId: string, ctx: DashboardContext) => void;
@@ -91,12 +97,15 @@ function typedChoice<T>(answer: string, options: readonly T[], label: (option: T
 }
 
 export const useAssistant = create<AssistantState>((set, get) => {
+  /** Set aside while the guide's practice copy is open; nothing is saved then. */
+  let kept: Pick<AssistantState, "conversation" | "others"> | null = null;
+
   let inFlight: AbortController | null = null;
   let loading: Promise<void> | null = null;
 
   const update = (conversation: Conversation, others = get().others) => {
     set({ conversation, others });
-    saveConversations({ conversations: [conversation, ...others], activeId: conversation.id });
+    if (!kept) saveConversations({ conversations: [conversation, ...others], activeId: conversation.id });
   };
   /** The other conversations, with the open one put among them. */
   const setAside = () => {
@@ -159,15 +168,41 @@ export const useAssistant = create<AssistantState>((set, get) => {
     hydrate: () =>
       (loading ??= loadConversations().then(({ conversations, activeId }) => {
         const active = conversations.find((c) => c.id === activeId);
+        // Practice shows a blank chat: what was read waits with what was set aside.
+        const mine = kept ?? get();
         // Typed before the saved ones arrived: that conversation stays open.
-        const keep = get().conversation.messages.length > 0;
-        set({
-          conversation: active && !keep ? active : get().conversation,
+        const keep = mine.conversation.messages.length > 0;
+        const read = {
+          conversation: active && !keep ? active : mine.conversation,
           others: conversations.filter((c) => keep || c !== active),
-        });
+        };
+        if (kept) kept = read;
+        else set(read);
       })),
 
     setDraft: (draft) => set({ draft }),
+
+    startPractice: () => {
+      if (kept) return;
+      cancel();
+      const { conversation, others } = get();
+      kept = { conversation, others };
+      set({ conversation: emptyConversation(), others: [], draft: "" });
+    },
+
+    endPractice: () => {
+      if (!kept) return;
+      cancel();
+      set({ ...kept, draft: "" });
+      kept = null;
+    },
+
+    explain: async (id) => {
+      // Saving before the saved ones are read would write over them.
+      await get().hydrate();
+      const answer = appHelp()?.byId(id);
+      if (answer) update(addReply(addUserMessage(get().conversation, answer.title), { type: "guide", ...answer }));
+    },
 
     send: async (text, ctx) => {
       const prompt = text.trim();
@@ -192,6 +227,10 @@ export const useAssistant = create<AssistantState>((set, get) => {
         if (NO.test(prompt)) return update(addReply(settleDelete(said, last.id, { status: "kept" }), { type: "text", text: "Nothing was deleted." }));
         if (YES.test(prompt)) return update(addReply(said, { type: "text", text: "Use the Delete panel button to confirm. A message alone never deletes anything." }));
       }
+
+      // A question about using the app is answered here, with or without a model.
+      const answer = appHelp()?.answer(prompt);
+      if (answer) return update(addReply(addUserMessage(get().conversation, prompt), { type: "guide", ...answer }));
 
       const subject = resolveSubject(get().conversation, ctx.panels);
       update(addUserMessage(get().conversation, prompt));

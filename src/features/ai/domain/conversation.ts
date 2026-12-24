@@ -110,6 +110,16 @@ const replySchema = z.discriminatedUnion("type", [
     options: z.array(z.object({ label: z.string(), go: placeSchema.partial() })),
     answered: z.boolean(),
   }),
+  /** How to use the app: a Help topic or a walkthrough (shared/help/appHelp.ts). */
+  z.object({
+    type: z.literal("guide"),
+    topicId: z.string().nullable(),
+    lessonId: z.string().nullable(),
+    title: z.string(),
+    text: z.string(),
+    more: z.array(z.object({ id: z.string(), title: z.string() })),
+    canShow: z.boolean(),
+  }),
   /** Waits for a click. Nothing is deleted by a message alone. */
   z.object({
     type: z.literal("delete"),
@@ -320,6 +330,8 @@ export function spokenReply(reply: Reply): string {
       return [reply.undone ? "Undone." : "Done.", ...(reply.undone ? [] : reply.changes.map((c) => `${c}.`)), ...reply.notes].join(" ");
     case "delete":
       return deleteWords(reply);
+    case "guide":
+      return `${reply.title}. ${reply.text}`;
   }
 }
 

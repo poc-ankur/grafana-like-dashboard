@@ -18,6 +18,10 @@ import { AskBar } from '../../ai/pages/AskBar'
 import { AssistantHost } from './AssistantHost'
 import { PanelEditor } from './PanelEditor'
 import { DashboardNotice } from './DashboardNotice'
+import { TipToast } from '../../../app/TipToast'
+import { Welcome } from '../../../app/Welcome'
+import { helpTarget } from '../../../shared/help/targets'
+import { UndoToast } from './UndoToast'
 import { DashboardSwitcher } from './DashboardSwitcher'
 import { useOpenDashboardProject } from './useOpenDashboardProject'
 import { useDashboard } from '../data/dashboardsStore'
@@ -113,6 +117,7 @@ function HeaderActions() {
       )}
       <button
         type="button"
+        {...helpTarget('assistant')}
         className={pill}
         aria-expanded={assistantOpen}
         onClick={() => (assistantOpen ? closeAssistant() : openAssistant())}
@@ -122,6 +127,7 @@ function HeaderActions() {
       </button>
       <button
         type="button"
+        {...helpTarget('new-panel')}
         className="min-h-[var(--control-height)] rounded-[var(--radius-control)] bg-accent px-3.5 text-[13px] font-medium text-accent-ink hover:opacity-90"
         onClick={() => openAssistant({ newPanel: true })}
       >
@@ -194,6 +200,8 @@ export function DashboardPage() {
 
       <DashboardNotice />
 
+      <Welcome />
+
       {!assistantOpen && (
         <div className="px-5 pt-4">
           <AskBar />
@@ -219,6 +227,11 @@ export function DashboardPage() {
         </p>
         <PerfReadout />
       </footer>
+    </div>
+    {/* Outside the page's own element, so the view's accent is named again. */}
+    <div data-dash-view={dashView}>
+      <UndoToast />
+      <TipToast />
     </div>
     <AssistantHost overlay={overlay} />
     </>

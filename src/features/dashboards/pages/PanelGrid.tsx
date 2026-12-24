@@ -29,6 +29,8 @@ import { Panel } from "./Panel";
 import { PanelModal } from "./PanelModal";
 import { useDashboard } from "../data/dashboardsStore";
 import { arriveAt } from "../../../shared/ui/arrive";
+import { useGuide } from "../../../app/guideStore";
+import { helpTarget } from "../../../shared/help/targets";
 import { useUi } from "../../../app/uiStore";
 import { SHOW_AUTO_FIT } from "../../../app/featureFlags";
 import {
@@ -116,6 +118,7 @@ function Frame({
           : null),
       }}
       data-panel-id={spec.id}
+      {...(interactive ? helpTarget("move-panel") : null)}
       tabIndex={0}
       role="group"
       aria-label={`${spec.title}, row ${box.y + 1}, column ${box.x + 1}, ${box.w} by ${box.h}${lifted ? ", lifted" : ""}`}
@@ -160,10 +163,11 @@ function Frame({
           // press on either must not start a drag of the header underneath.
           <div
             onPointerDown={(event) => event.stopPropagation()}
-            className="absolute top-[var(--spacing-panel)] right-[var(--spacing-panel)] z-10 flex cursor-auto items-center"
+            className="panel-actions absolute top-[var(--spacing-panel)] right-[var(--spacing-panel)] z-10 flex cursor-auto items-center"
           >
             <button
               type="button"
+              {...helpTarget("expand")}
               onClick={(event) => onExpand(event.currentTarget)}
               aria-label={`Expand ${spec.title}`}
               title="Expand"
@@ -178,9 +182,10 @@ function Frame({
 
       {interactive && (
         <span
+          {...helpTarget("resize-panel")}
           onPointerDown={onResizeStart}
           role="presentation"
-          title="Drag to resize · or press Shift with the arrow keys"
+          title="Drag to resize · or focus the panel, press Space, then Shift with the arrow keys"
           className="absolute right-1.5 bottom-1.5 h-3 w-3 cursor-se-resize touch-none text-muted hover:text-ink"
         >
           {/* The familiar textarea grip: two diagonal strokes in the corner.
@@ -204,10 +209,12 @@ export function PanelGrid({ view }: { view: DashView }) {
   const panels = useDashboard((s) => s.dashboard.panels);
   const setLayouts = useDashboard((s) => s.setLayouts);
   const setEditing = useDashboard((s) => s.setEditing);
-  const removePanel = useDashboard((s) => s.removePanel);
+  const deletePanel = useDashboard((s) => s.deletePanel);
   const duplicatePanel = useDashboard((s) => s.duplicatePanel);
   const hideFromView = useDashboard((s) => s.hideFromView);
   const showInView = useDashboard((s) => s.showInView);
+  const noticed = useGuide((s) => s.noticed);
+  const usedFeature = useGuide((s) => s.used);
   const autoFitRequest = useUi((s) => s.autoFitRequest);
 
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -349,6 +356,7 @@ export function PanelGrid({ view }: { view: DashView }) {
     const id = String(event.active.id);
     const { dx, dy } = deltaToGrid(event.delta.x, event.delta.y, width, columns);
     if (dx === 0 && dy === 0) return;
+    usedFeature("arrange");
     const next = moveBy(stored, id, dx, dy, columns);
     const moved = next.find((b) => b.id === id);
     commit(next, `Moved to row ${(moved?.y ?? 0) + 1}, column ${(moved?.x ?? 0) + 1}`);
@@ -369,6 +377,7 @@ export function PanelGrid({ view }: { view: DashView }) {
       const { dx, dy } = deltaToGrid(event.clientX - state.startX, event.clientY - state.startY, width, columns);
       if (dx === 0 && dy === 0) return;
       resizing.current = { ...state, startX: event.clientX, startY: event.clientY };
+      usedFeature("arrange");
       const next = resizeBy(stored, state.id, dx, dy, columns);
       setLayouts(view, next);
     };
@@ -382,7 +391,7 @@ export function PanelGrid({ view }: { view: DashView }) {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [stored, width, columns, setLayouts, view]);
+  }, [stored, width, columns, setLayouts, view, usedFeature]);
 
   const onKey = (id: string) => (event: React.KeyboardEvent) => {
     // Keys pressed on a control inside the panel belong to that control.
@@ -417,6 +426,7 @@ export function PanelGrid({ view }: { view: DashView }) {
     if (!delta) return;
     event.preventDefault();
 
+    usedFeature("arrange");
     const [dx, dy] = delta;
     if (event.shiftKey) {
       const next = resizeBy(stored, id, dx, dy, columns);
@@ -487,9 +497,12 @@ export function PanelGrid({ view }: { view: DashView }) {
                 onKey={onKey(spec.id)}
                 onResizeStart={onResizeStart(spec.id)}
                 onEdit={() => setEditing(spec.id)}
-                onRemove={() => removePanel(spec.id)}
+                onRemove={() => deletePanel(spec.id)}
                 onDuplicate={() => duplicatePanel(spec.id)}
-                onHide={() => hideFromView(spec.id, view)}
+                onHide={() => {
+                  hideFromView(spec.id, view);
+                  noticed("panel-hidden");
+                }}
                 onExpand={(opener) => setExpanded({ id: spec.id, opener })}
               />
             );
@@ -500,7 +513,7 @@ export function PanelGrid({ view }: { view: DashView }) {
       {/* After the grid, not before it: panels a view does not place are the
           exception, and a disclosure above the first chart pushes the data down. */}
       {hidden.length > 0 && (
-        <details className="mt-4 rounded-[var(--radius-panel)] border border-line bg-sunken px-3 py-2 text-[13px]">
+        <details {...helpTarget("hidden-panels")} className="mt-4 rounded-[var(--radius-panel)] border border-line bg-sunken px-3 py-2 text-[13px]">
           <summary className="cursor-pointer text-muted">
             {hidden.length} panel{hidden.length === 1 ? "" : "s"} hidden from this view
           </summary>
@@ -510,7 +523,10 @@ export function PanelGrid({ view }: { view: DashView }) {
                 <span className="text-ink">{p.title}</span>
                 <button
                   type="button"
-                  onClick={() => showInView(p.id, view)}
+                  onClick={() => {
+                    usedFeature("show-here");
+                    showInView(p.id, view);
+                  }}
                   aria-label={`Show ${p.title} here`}
                   className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-0.5 text-[12px] text-ink hover:bg-canvas"
                 >
@@ -526,6 +542,7 @@ export function PanelGrid({ view }: { view: DashView }) {
       {narrow && (
         <p className="mt-3 text-[12px] text-muted">
           Narrow screen: panels are stacked in reading order and the saved layout is left untouched.
+          To move or resize them, use a wider screen or close a side panel.
         </p>
       )}
 

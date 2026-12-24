@@ -80,3 +80,13 @@ describe("PanelMenu", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
+
+describe("PanelMenu — Remove and Delete", () => {
+  it("says how they differ, in the menu itself: a tooltip never reaches a tablet", async () => {
+    const { trigger } = setup();
+    await userEvent.click(trigger);
+    expect(screen.getByRole("menuitem", { name: "Remove Pack voltage from this view" })).toHaveAccessibleDescription("Hides it here only. Your other views keep it.");
+    expect(screen.getByRole("menuitem", { name: "Delete Pack voltage" })).toHaveAccessibleDescription("Takes it out of every view.");
+    expect(screen.getByText("Takes it out of every view.")).toBeVisible();
+  });
+});
