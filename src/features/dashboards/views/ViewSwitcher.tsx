@@ -26,6 +26,7 @@ const VIEW_ICONS: Record<(typeof DASH_VIEWS)[number], IconName> = {
 export function ViewSwitcher() {
   const dashView = useUi((s) => s.dashView);
   const setDashView = useUi((s) => s.setDashView);
+  const setAssistantExpanded = useUi((s) => s.setAssistantExpanded);
 
   return (
     <div className="dash-view-list" role="group" aria-label="Dashboard view">
@@ -39,7 +40,11 @@ export function ViewSwitcher() {
           // entry, so the selected marker matches the page it opens.
           data-dash-view={view}
           title={DASH_VIEW_LABELS[view]}
-          onClick={() => setDashView(view)}
+          onClick={() => {
+            setDashView(view);
+            // The assistant's full view would hide what was just chosen.
+            setAssistantExpanded(false);
+          }}
           className={dashView === view ? "nav-link nav-link-active dash-view-link dash-view-link-active" : "nav-link dash-view-link"}
         >
           <Icon name={VIEW_ICONS[view]} />

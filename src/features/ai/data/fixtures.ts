@@ -45,6 +45,8 @@ export const FIXTURES: Fixture[] = [
           { label: "Motor temperature (motor)", stream: "motor", field: "motor_temp_c" },
           { label: "Controller temperature (motor)", stream: "motor", field: "controller_temp_c" },
           { label: "Coolant temperature (diesel engine)", stream: "j1939_engine", field: "coolant_temp_c" },
+          { label: "Max pack temperature (EV powertrain)", stream: "ev_powertrain", field: "pack_temp_max_c" },
+          { label: "Reefer cargo temperature (reefer)", stream: "reefer", field: "cargo_temp_c" },
           { label: "Max cell temperature (battery storage)", stream: "bess", field: "cell_temp_max_c" },
         ],
       },
@@ -66,8 +68,10 @@ export const FIXTURES: Fixture[] = [
     },
   },
   {
-    match: ["which", "devices"],
-    draft: { title: "Devices by last reading", viz: "table", stream: "battery", field: "soc_pct", aggregation: "last" },
+    // Only when it is charge being asked about: "which devices" alone once
+    // answered "which devices are overheating?" with a table of charge.
+    match: ["which", "devices", "charge"],
+    draft: { title: "Devices by battery charge", viz: "table", stream: "battery", field: "soc_pct", aggregation: "last" },
   },
   {
     match: ["speed"],

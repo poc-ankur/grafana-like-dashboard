@@ -29,6 +29,10 @@ export const VIZ_IDS = [
 ] as const;
 export type VizId = (typeof VIZ_IDS)[number];
 
+/** Charts drawn from one row per device, not from a line over time. Repeats
+ *  `mode` in registry.ts for code that must not load it; a test compares them. */
+export const SNAPSHOT_VIZ_IDS = ["table", "histogram", "donut", "boxPlot", "funnel", "treemap", "energyBridge", "bubbleScatter", "radar"] as const satisfies readonly VizId[];
+
 export const VIZ_LABELS: Record<VizId, string> = {
   timeseries: "Line chart",
   stat: "Single stat",

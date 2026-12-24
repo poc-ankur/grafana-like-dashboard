@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_MODEL } from './nlPanel'
+import { DEFAULT_MODEL } from './assistant'
 import {
   ANTHROPIC_URL,
   DEFAULT_OPENROUTER_MODEL,
@@ -62,7 +62,7 @@ describe('buildUpstreamRequest', () => {
     expect(body).toMatchObject({ model: 'openrouter/free', max_tokens: OPENROUTER_MAX_TOKENS, temperature: 0 })
     expect(body.messages).toEqual([
       { role: 'system', content: 'SYSTEM TEXT' },
-      { role: 'user', content: 'Request: pack temperature' },
+      { role: 'user', content: 'pack temperature' },
     ])
   })
 
@@ -75,7 +75,19 @@ describe('buildUpstreamRequest', () => {
     expect(out.headers['anthropic-version']).toBeDefined()
     expect(out.headers.authorization).toBeUndefined()
     expect(body.system).toBe('SYSTEM TEXT')
-    expect(body.messages).toEqual([{ role: 'user', content: 'Request: soc' }])
+    expect(body).not.toHaveProperty('temperature')
+    expect(body.messages).toEqual([{ role: 'user', content: 'soc' }])
+  })
+
+  // These think by default, and thinking counts against max_tokens: at 500 a
+  // model could spend it all and answer with nothing.
+  it('asks an Anthropic model for little thought, with room for it, and only where that setting exists', () => {
+    const body = (model: string) => JSON.parse(buildUpstreamRequest({ provider: 'anthropic', key: 'k', model }, 'S', 'u').body)
+    for (const model of ['claude-sonnet-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5', 'claude-sonnet-4-6']) {
+      expect(body(model).output_config, model).toEqual({ effort: 'low' })
+      expect(body(model).max_tokens).toBeGreaterThanOrEqual(2000)
+    }
+    for (const model of ['claude-haiku-4-5', 'claude-sonnet-4-5', 'claude-3-5-haiku-latest']) expect(body(model), model).not.toHaveProperty('output_config')
   })
 
   // The model service is an outside party: it gets the prompt and the catalog,
@@ -110,6 +122,10 @@ describe('extractText', () => {
   ] as const)('gives an empty string, without throwing, for a %s reply of %j', (provider, data) => {
     expect(extractText(provider, data)).toBe('')
   })
+})
+
+it('takes nothing from a reply the model refused to give', () => {
+  expect(extractText('anthropic', { stop_reason: 'refusal', content: [{ type: 'text', text: '{"intent":"help"}' }] })).toBe('')
 })
 
 describe('parseReplyBody', () => {

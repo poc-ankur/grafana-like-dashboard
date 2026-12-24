@@ -1,5 +1,5 @@
 /**
- * The dev-only bridge that lets `npm run dev` serve /api/nl-panel: Node's
+ * The dev-only bridge that lets `npm run dev` serve /api/assistant: Node's
  * request in, the handler's Response out. Plain objects stand in for Node's.
  */
 
@@ -9,7 +9,7 @@ import { toWebRequest, writeWebResponse } from './devServer'
 const nodeRequest = (over: Record<string, unknown> = {}, chunks: (string | Uint8Array)[] = []) => ({
   method: 'POST',
   headers: { host: 'localhost:5173', origin: 'http://localhost:5173', 'content-type': 'application/json' },
-  originalUrl: '/api/nl-panel',
+  originalUrl: '/api/assistant',
   async *[Symbol.asyncIterator]() {
     for (const c of chunks) yield c
   },
@@ -21,7 +21,7 @@ describe('toWebRequest', () => {
     const req = await toWebRequest(nodeRequest({}, ['{"prompt":', new TextEncoder().encode('"soc"}')]))
 
     expect(req.method).toBe('POST')
-    expect(req.url).toBe('http://localhost:5173/api/nl-panel')
+    expect(req.url).toBe('http://localhost:5173/api/assistant')
     expect(req.headers.get('origin')).toBe('http://localhost:5173')
     expect(await req.text()).toBe('{"prompt":"soc"}')
   })
@@ -37,10 +37,10 @@ describe('toWebRequest', () => {
     expect(await req.text()).toBe('')
   })
 
-  // Vite mounts the middleware under /api/nl-panel and rewrites req.url to "/".
+  // Vite mounts the middleware under /api/assistant and rewrites req.url to "/".
   it('uses the original URL, not the one the middleware mount rewrote', async () => {
-    const req = await toWebRequest(nodeRequest({ originalUrl: '/api/nl-panel?x=1', url: '/' }))
-    expect(new URL(req.url).pathname).toBe('/api/nl-panel')
+    const req = await toWebRequest(nodeRequest({ originalUrl: '/api/assistant?x=1', url: '/' }))
+    expect(new URL(req.url).pathname).toBe('/api/assistant')
   })
 })
 

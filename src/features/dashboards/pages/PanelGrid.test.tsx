@@ -272,7 +272,7 @@ describe("PanelGrid — drag preview (drop slot)", () => {
 describe("PanelGrid — resize handle placement", () => {
   // The grip sits just in from the corner, but must stay inside the panel's
   // 18px padding strip (6px inset + 12px box): insetting it further put it on
-  // top of the footer's "Explain" button in compact tiles.
+  // top of the footer's "Investigate" button in compact tiles.
   it("insets the resize grip from the corner without entering the panel's content area", () => {
     render(<PanelGrid view="board" />);
     const frame = screen.getByRole("group", { name: /^Fleet SOC, row/ });

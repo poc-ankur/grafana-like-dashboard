@@ -1,5 +1,5 @@
 /**
- * Which model service /api/nl-panel talks to, and how.
+ * Which model service /api/assistant talks to, and how.
  *
  * Two are supported: OpenRouter (which has free models, and is the default when
  * its key is set) and Anthropic. Each has its own request and reply shape, and
@@ -8,10 +8,10 @@
  * the same trimming here and the same catalog validation in the browser.
  *
  * Deliberately sends nothing about the app or its owner (no site, no project
- * name) to the model service: only the prompt and the catalog.
+ * name) to the model service: only the request and the catalog.
  */
 
-import { DEFAULT_MODEL, MAX_OUTPUT_TOKENS } from "./nlPanel";
+import { DEFAULT_MODEL, MAX_OUTPUT_TOKENS } from "./assistant";
 
 export type Provider = "openrouter" | "anthropic";
 
@@ -66,9 +66,10 @@ export interface UpstreamRequest {
   body: string;
 }
 
-export function buildUpstreamRequest(config: UpstreamConfig, system: string, prompt: string): UpstreamRequest {
-  const user = `Request: ${prompt}`;
+/** Older models answer 400 to a request that sets it. */
+const takesEffort = (model: string) => !/claude-(3|haiku-4|sonnet-4-[0-5]|sonnet-4-2|opus-4-[0-4]|opus-4-2)/.test(model);
 
+export function buildUpstreamRequest(config: UpstreamConfig, system: string, user: string): UpstreamRequest {
   if (config.provider === "openrouter") {
     return {
       url: OPENROUTER_URL,
@@ -76,7 +77,7 @@ export function buildUpstreamRequest(config: UpstreamConfig, system: string, pro
       body: JSON.stringify({
         model: config.model,
         max_tokens: OPENROUTER_MAX_TOKENS,
-        // A panel draft should be the same every time for the same words.
+        // The same words should be read the same way every time.
         temperature: 0,
         messages: [
           { role: "system", content: system },
@@ -92,6 +93,8 @@ export function buildUpstreamRequest(config: UpstreamConfig, system: string, pro
     body: JSON.stringify({
       model: config.model,
       max_tokens: MAX_OUTPUT_TOKENS,
+      // Choosing one of a few intents needs little thought, and someone is waiting.
+      ...(takesEffort(config.model) ? { output_config: { effort: "low" } } : {}),
       system,
       messages: [{ role: "user", content: user }],
     }),
@@ -122,6 +125,8 @@ export function extractText(provider: Provider, data: unknown): string {
     const content = (data as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content;
     return typeof content === "string" ? content : "";
   }
+  // A refusal can carry text, and it is not an answer.
+  if ((data as { stop_reason?: unknown }).stop_reason === "refusal") return "";
   const parts = (data as { content?: Array<{ type?: string; text?: unknown }> }).content;
   const text = Array.isArray(parts) ? parts.find((p) => p?.type === "text")?.text : undefined;
   return typeof text === "string" ? text : "";

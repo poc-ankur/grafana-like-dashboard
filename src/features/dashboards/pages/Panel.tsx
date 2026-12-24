@@ -2,11 +2,11 @@
  * Panel — one PanelSpec, rendered.
  *
  * Builds the query from the spec plus the current scope, picks the right body,
- * and offers the narration. Every visualization goes through the same shell,
+ * and offers Investigate. Every visualization goes through the same shell,
  * so the six states and the freshness badge are implemented once.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { PanelShell } from "./PanelShell";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { useQuery } from "../../../shared/query/useQuery";
@@ -17,11 +17,10 @@ import { AGGREGATION_LABELS } from "../../../shared/query/labels";
 import { effectiveThresholds, mapOptions, unitFor, type PanelSpec } from "../domain/panelSpec";
 import { useMapQueries } from "./useMapQueries";
 import { buildPanelRequest } from "../domain/panelQuery";
-import { RANGES } from "../../../shared/time";
+import { RANGES, type RangeKey } from "../../../shared/time";
 import { useScope } from "../../../shared/scope/scopeStore";
 import { useUi } from "../../../app/uiStore";
 import { computeStats } from "../../../shared/analytics/stats";
-import { narrate, narrateLocally } from "../../../shared/analytics/narrate";
 
 const MAP_EMPTY = {
   "never-reported": {
@@ -41,14 +40,21 @@ interface PanelProps {
   /** The expanded view is what the user is looking at right now, so its
    *  queries go ahead of the page's other panels. */
   urgent?: boolean;
+  /** Runs just before the assistant opens: the expanded view closes itself,
+   *  since the chat would open underneath it. */
+  onLeave?: () => void;
+  /** Drawn in the assistant, not on the dashboard. It may look at a range of its
+   *  own, and offers nothing that would change the dashboard behind it. */
+  preview?: { range: RangeKey | null };
 }
 
-export function Panel({ spec, fill = false, actions, onResult, urgent = false }: PanelProps) {
+export function Panel({ spec, fill = false, actions, onResult, urgent = false, onLeave, preview }: PanelProps) {
   const queryOptions = urgent ? HIGH_PRIORITY : undefined;
   const fleetId = useScope((s) => s.fleetId);
   const deviceId = useScope((s) => s.deviceId);
   const region = useScope((s) => s.region);
-  const range = useScope((s) => s.range);
+  const dashboardRange = useScope((s) => s.range);
+  const range = preview?.range ?? dashboardRange;
   const now = useScope((s) => s.now);
   const setRange = useScope((s) => s.setRange);
   const setRegion = useScope((s) => s.setRegion);
@@ -57,8 +63,7 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
   const dashView = useUi((s) => s.dashView);
   const forcedFault = useUi((s) => s.forcedFault);
 
-  const [summary, setSummary] = useState<{ text: string; source: "model" | "computed" } | null>(null);
-  const [summarising, setSummarising] = useState(false);
+  const openAssistant = useUi((s) => s.openAssistant);
 
   const fieldSpec = getField(spec.query.stream, spec.query.field);
   const unit = unitFor(spec);
@@ -123,14 +128,9 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
     if (next) setRange(next.key);
   };
 
-  const explain = async () => {
-    if (result.status !== "ok") return;
-    setSummarising(true);
-    const stats = computeStats(result.series, result.rows, result.freshness, thresholds);
-    const fallback = narrateLocally(stats, spec.title, unit, spec.options.decimals);
-    const out = await narrate({ title: spec.title, unit: unit ?? undefined, stats, fallback });
-    setSummary(out);
-    setSummarising(false);
+  const investigate = () => {
+    onLeave?.();
+    openAssistant({ investigate: spec.id });
   };
 
   // Read as the domain names it ("Max cell temperature (°C) · max by model"),
@@ -161,17 +161,14 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
       refreshing={refreshing}
       fill={fill}
       actions={actions}
-      ai={spec.meta.createdBy === "ai" ? { prompt: spec.meta.prompt ?? null } : undefined}
-      onWidenRange={widen}
+      ai={!preview && spec.meta.createdBy === "ai" ? { prompt: spec.meta.prompt ?? null } : undefined}
+      onWidenRange={preview ? undefined : widen}
       // Only when the scope bar has a region to clear: a panel narrowed by its
       // own cohort would otherwise offer a button that changes nothing.
-      onClearFilters={region ? () => setRegion(null) : undefined}
-      // Nothing to narrate from: a map has no series and no rows.
-      onExplain={isMap ? undefined : explain}
+      onClearFilters={region && !preview ? () => setRegion(null) : undefined}
+      onInvestigate={preview ? undefined : investigate}
+      investigateShown={onLeave !== undefined}
       emptyCopy={isMap ? MAP_EMPTY : undefined}
-      explaining={summarising}
-      summary={summary}
-      onDismissSummary={() => setSummary(null)}
     >
       {({ series, rows, freshness, track }) => {
         // Every registered type renders through the same path — this is what

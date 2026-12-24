@@ -185,7 +185,7 @@ export function PanelModal({ spec, onClose, opener }: { spec: PanelSpec; onClose
         className="pm-dialog relative flex h-[min(760px,90vh)] w-[min(1180px,96vw)] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-line bg-canvas text-ink shadow-[0_24px_64px_rgba(0,0,0,0.35)] md:flex-row"
       >
         <div className="min-h-[320px] min-w-0 flex-1 p-4 pr-3">
-          <Panel spec={spec} fill urgent onResult={onResult} />
+          <Panel spec={spec} fill urgent onResult={onResult} onLeave={onClose} />
         </div>
         <aside
           aria-label="Panel details"

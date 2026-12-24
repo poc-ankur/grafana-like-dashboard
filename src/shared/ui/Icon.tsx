@@ -38,6 +38,8 @@ const ICONS = {
   orbit: "bullseye",
   pause: "pause",
   play: "play",
+  send: "arrow-up",
+  stop: "stop",
   resize: "up-right-and-down-left-from-center",
   share: "share-nodes",
   sparkle: "wand-magic-sparkles",

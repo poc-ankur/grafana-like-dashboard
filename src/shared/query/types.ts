@@ -35,6 +35,10 @@ export interface QueryRequest {
   /** Absolute window in epoch ms, already resolved from the relative picker. */
   from: number;
   to: number;
+  /** Answer as it would have been answered at this moment, epoch ms. Which
+   *  devices count as silent is judged from here, so an old answer recomputes to
+   *  the figures it first gave. Omit for now. Not used by track mode. */
+  asOf?: number;
   /** Fleet scope requires one; device scope ignores it. */
   aggregation?: Aggregation;
   /** Split a fleet query into one series per group. */

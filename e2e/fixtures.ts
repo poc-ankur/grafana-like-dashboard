@@ -20,7 +20,7 @@ export const TEST_USER = 'operator@fleet.test'
  * prompts and local grammar, which is what these tests describe.
  */
 export async function withoutModel(page: Page): Promise<void> {
-  await page.route('**/api/nl-panel', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not configured"}' }))
+  await page.route('**/api/assistant', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not configured"}' }))
 }
 
 /** Signs in through the form and waits for the dashboard to be interactive. */
