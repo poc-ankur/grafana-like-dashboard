@@ -123,10 +123,12 @@ describe("what its answer may do", () => {
   });
 
   it("answers a question with figures of the app's own", async () => {
-    modelSays({ intent: "ask", ask: "over", stream: "battery", field: "cell_temp_max_c", value: 99 });
+    modelSays({ intent: "ask", ask: "over", stream: "battery", field: "cell_temp_max_c", value: 4242.4242 });
     const reply = await say(VAGUE);
     expect(reply).toMatchObject({ type: "answer", ask: "over", source: "model", spec: { query: { field: "cell_temp_max_c" } } });
-    expect(JSON.stringify(reply)).not.toContain("99");
+    // The decimal point matters: the reply holds a timestamp and a random id, and
+    // whole digits turn up in those by chance.
+    expect(JSON.stringify(reply)).not.toContain("4242.4242");
   });
 
   it("takes no title that states a number the user did not", async () => {
