@@ -97,7 +97,9 @@ describe("LedgerChrome", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Fleet held 98.3% reporting this window.");
     expect(screen.getByText("Pack temperature")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Pack temperature over the window" })).toBeInTheDocument();
-    expect(screen.getByText(/critical · 60\.0 °C · first/)).toBeInTheDocument();
+    expect(screen.getByText(/critical · 60\.0 °C · first/)).toHaveClass("bg-crit-weak", "rounded-full");
+    // A live hero line carries the soft fill; see the stale case in the component.
+    expect(document.querySelector("path[data-area]")).not.toBeNull();
   });
 
   it("a panel removed from the Ledger layout stops being tracked", () => {

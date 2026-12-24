@@ -57,16 +57,16 @@ test.describe('dashboard view switcher', () => {
     await expect(page.getByRole('img', { name: /percent of devices reporting/ })).toBeVisible(DATA_READY)
     await expect(page.getByText('Root cause')).toBeVisible()
     // Still the same editable grid every other view reads.
-    await expect(page.getByRole('button', { name: 'Edit Average charge' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More options for Average charge' })).toBeVisible()
   })
 
   test("Ledger's chrome shows a headline, a hero chart and the editable panels below it", async ({ page }) => {
     await signIn(page)
 
     await page.getByRole('button', { name: 'Ledger' }).click()
-    await expect(page.getByText(/Fleet held [\d.]+% reporting this window\./)).toBeVisible()
+    await expect(page.getByText(/Fleet held [\d.]+% reporting this window\./)).toBeVisible(DATA_READY)
     // Still the same editable grid every other view reads.
-    await expect(page.getByRole('button', { name: 'Edit Devices by last reading' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More options for Devices by last reading' })).toBeVisible()
   })
 
   test("Topology's chrome shows the fleet graph, a details rail and the editable panels below it", async ({ page }) => {
@@ -80,14 +80,15 @@ test.describe('dashboard view switcher', () => {
     await page.getByRole('button', { name: /^EV-2W-/ }).first().click()
     await expect(page.getByText(/Metro Delivery 2W \/ Delhi NCR \/ EV-2W-/)).toBeVisible()
     // Still the same editable grid every other view reads.
-    await expect(page.getByRole('button', { name: 'Edit Devices by last reading' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More options for Devices by last reading' })).toBeVisible()
   })
 
   test('editing a panel while in Orbit persists and is visible from Board too (P9)', async ({ page }) => {
     await signIn(page)
 
     await page.getByRole('button', { name: 'Orbit' }).click()
-    await page.getByRole('button', { name: 'Edit Average charge' }).click()
+    await page.getByRole('button', { name: 'More options for Average charge' }).click()
+    await page.getByRole('menuitem', { name: 'Edit Average charge' }).click()
     await page.getByLabel('Title').fill('Average charge (edited in Orbit)')
     await page.getByRole('button', { name: 'Done' }).click()
     await expect(page.getByRole('heading', { name: 'Average charge (edited in Orbit)' })).toBeVisible()
@@ -106,7 +107,8 @@ test.describe('dashboard view switcher', () => {
     await signIn(page)
 
     // Removing from Board does not touch the panel in Orbit.
-    await page.getByRole('button', { name: 'Remove Average charge from this view' }).click()
+    await page.getByRole('button', { name: 'More options for Average charge' }).click()
+    await page.getByRole('menuitem', { name: 'Remove Average charge from this view' }).click()
     await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()
     await expect(page.getByText(/\d+ panels? hidden from this view/)).toBeVisible()
 
@@ -120,7 +122,8 @@ test.describe('dashboard view switcher', () => {
     await expect(page.getByRole('heading', { name: 'Average charge' })).toBeVisible()
 
     // Delete, by contrast, really does remove it everywhere.
-    await page.getByRole('button', { name: 'Delete Average charge' }).click()
+    await page.getByRole('button', { name: 'More options for Average charge' }).click()
+    await page.getByRole('menuitem', { name: 'Delete Average charge' }).click()
     await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()
     await page.getByRole('button', { name: 'Orbit' }).click()
     await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()
@@ -128,6 +131,29 @@ test.describe('dashboard view switcher', () => {
 
   // Share is hidden for now (SHOW_SHARE in src/app/featureFlags.ts) — assert that,
   // and flip this back to toBeVisible() when the flag is turned on.
+  // Regression: in Orbit, Ledger and Topology the WINDOW scrolled as well as the
+  // app's own scroll area, so two scrollbars sat side by side. A 1px absolutely
+  // positioned live region at the bottom of the content had no positioned
+  // ancestor, so the scroll area could not clip it and it stretched the page.
+  // The app scrolls in one place only: the window must never scroll.
+  for (const view of ['Orbit', 'Ledger', 'Topology', 'Board']) {
+    test(`${view}: only the app's own area scrolls, never the window as well`, async ({ page }) => {
+      await signIn(page)
+      await page.getByRole('button', { name: view }).click()
+      await expect(page.getByRole('button', { name: view })).toHaveAttribute('aria-pressed', 'true')
+      await page.waitForTimeout(1500)
+
+      const m = await page.evaluate(() => {
+        const de = document.documentElement
+        const main = document.querySelector('.main-content')!
+        return { windowOverflow: de.scrollHeight - de.clientHeight, mainScrolls: main.scrollHeight > main.clientHeight }
+      })
+
+      expect(m.mainScrolls).toBe(true) // the app's own area does the scrolling...
+      expect(m.windowOverflow).toBeLessThanOrEqual(0) // ...and the window never does
+    })
+  }
+
   test('the page header hides Share for now and offers a New panel that opens the assistant ready to type', async ({ page }) => {
     await signIn(page)
     await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0)

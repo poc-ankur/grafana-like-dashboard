@@ -7,13 +7,21 @@
  * will ever be added.
  */
 
-import type { ReactNode } from "react";
+import { Chip } from "../../../shared/ui/Chip";
+import type { HTMLAttributes, ReactNode } from "react";
 import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow, TrackData } from "../../../shared/query/types";
 import { ago, clockHM } from "../../../shared/time";
 import { reportingLevel } from "../domain/orbitChrome";
 import { Icon } from "../../../shared/ui/Icon";
 
+/** Makes the header the grip the panel is dragged by. */
+export interface DragGrip {
+  ref: (element: HTMLElement | null) => void;
+  listeners: HTMLAttributes<HTMLElement> | undefined;
+}
+
 interface PanelShellProps {
+  dragGrip?: DragGrip;
   title: string;
   subtitle?: string;
   /** The raw stream.field and its catalog description, for the tooltip. */
@@ -129,16 +137,16 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 
   if (freshness.stale) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 text-[12px] text-warn-ink">
+      <Chip tone="warn" dot={false} className="shrink-0">
         <Icon name="clock" className="text-[10px]" />
         stale · last data {label}
-      </span>
+      </Chip>
     );
   }
 
   return (
-    <span className="@max-[300px]:hidden shrink-0 text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
-      {label}
+    <span className="@max-[300px]:hidden shrink-0" title={`Expected every ${freshness.expectedEverySec}s`}>
+      <Chip>{label}</Chip>
     </span>
   );
 }
@@ -158,24 +166,34 @@ export function PanelShell({
   investigateShown = false,
   actions,
   ai,
+  dragGrip,
 }: PanelShellProps) {
   const body = fill ? "min-h-0 flex-1 overflow-hidden @container" : "@container";
 
   return (
     <section
       className={
-        "card-edge group @container relative flex flex-col rounded-[var(--radius-panel)] p-[var(--spacing-panel)]" +
+        "panel-card group @container relative flex flex-col rounded-[var(--radius-card)] p-[var(--spacing-panel)]" +
         (fill ? " h-full" : "")
       }
       aria-busy={result.status === "loading"}
     >
       {/* With an actions strip floating over the top-right corner, keep the
-          header clear of the one icon that is always showing. */}
-      <header className={"mb-2.5 flex items-start justify-between gap-2" + (actions ? " pr-8" : "")}>
+          header clear of the two icons that are always showing. */}
+      <header
+        ref={dragGrip?.ref}
+        {...dragGrip?.listeners}
+        title={dragGrip ? "Drag to move · or focus the panel and press Space" : undefined}
+        className={
+          "mb-3 flex items-start justify-between gap-2" +
+          (actions ? " pr-12" : "") +
+          (dragGrip ? " cursor-grab touch-none select-none active:cursor-grabbing" : "")
+        }
+      >
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
             {ai && <AiBadge prompt={ai.prompt} />}
-            <h2 className="truncate text-[14px] font-semibold text-ink @max-[260px]:line-clamp-2 @max-[260px]:whitespace-normal" title={title}>
+            <h2 className="truncate text-[15px] font-medium text-ink @max-[260px]:text-[13px] @max-[260px]:line-clamp-2 @max-[260px]:whitespace-normal" title={title}>
               {title}
             </h2>
           </div>

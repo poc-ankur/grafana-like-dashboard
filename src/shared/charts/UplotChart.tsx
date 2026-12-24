@@ -9,7 +9,7 @@
  * Colours are read from the token custom properties at construction time, so
  * the chart inherits the theme instead of carrying its own palette. Read from
  * the chart's own host element, not `document.documentElement`: a Dashboards
- * view style overrides `--color-accent`/`--color-series-1` on its own
+ * view style overrides `--color-accent` and the series colours on its own
  * `[data-dash-view]` subtree (viewPalettes.css), and only a lookup scoped to
  * an element inside that subtree sees the override — the root's computed
  * style never would.
@@ -21,6 +21,9 @@ import "uplot/dist/uPlot.min.css";
 import type { Series as DataSeries } from "../query/types";
 import type { Threshold } from "../analytics/types";
 import type { Outlier } from "../analytics/stats";
+import { clockHM } from "../time";
+import { thresholdText, tooltipRows, withAlpha } from "./chartText";
+import { SERIES_DASH, SERIES_TOKENS, STALE_DASH } from "./seriesStyle";
 
 interface UplotChartProps {
   series: DataSeries[];
@@ -38,7 +41,37 @@ function token(el: Element, name: string): string {
   return getComputedStyle(el).getPropertyValue(name).trim();
 }
 
-const SERIES_TOKENS = ["--color-series-1", "--color-series-2", "--color-series-3", "--color-series-4"];
+/** The hover card. Built with textContent: series labels are data, not markup. */
+function drawTooltip(card: HTMLDivElement, u: uPlot, series: DataSeries[], unit?: string) {
+  const idx = u.cursor.idx;
+  const at = idx === null || idx === undefined ? undefined : u.data[0]?.[idx];
+  if (idx === null || idx === undefined || at === undefined || (u.cursor.left ?? -1) < 0) {
+    card.hidden = true;
+    return;
+  }
+  const time = document.createElement("div");
+  time.className = "chart-tooltip-time";
+  time.textContent = clockHM(at * 1000);
+  const rows = tooltipRows(series, series.map((_, i) => u.data[i + 1]?.[idx]), unit).map((row) => {
+    const line = document.createElement("div");
+    line.className = "chart-tooltip-row";
+    const dot = document.createElement("i");
+    dot.style.background = row.stale ? "var(--color-stale)" : `var(${SERIES_TOKENS[row.index % 4]})`;
+    const name = document.createElement("span");
+    name.textContent = row.label;
+    const value = document.createElement("b");
+    value.textContent = row.text;
+    line.append(dot, name, value);
+    return line;
+  });
+  card.replaceChildren(time, ...rows);
+  card.hidden = false;
+  // Flip to the cursor's left in the right half, so it never runs off the plot.
+  const left = u.cursor.left ?? 0;
+  const flip = left > u.over.clientWidth / 2;
+  card.style.left = `${left}px`;
+  card.style.transform = flip ? "translateX(calc(-100% - 12px))" : "translateX(12px)";
+}
 
 /** Align series onto one shared x axis; uPlot needs parallel arrays. */
 function toUplotData(series: DataSeries[]): uPlot.AlignedData {
@@ -71,11 +104,13 @@ export function UplotChart({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const plotRef = useRef<uPlot | null>(null);
   const outlierRef = useRef<Outlier[]>(outliers);
+  const seriesRef = useRef(series);
   // Kept current from an effect (writing a ref while rendering is not allowed).
   // It is declared before the effects that create and draw the chart, so they
   // always read the latest outliers.
   useEffect(() => {
     outlierRef.current = outliers;
+    seriesRef.current = series;
   });
 
   // Create once per theme; data updates go through setData below.
@@ -85,12 +120,18 @@ export function UplotChart({
 
     const muted = token(host, "--color-muted");
     const grid = token(host, "--color-grid");
-    const line = token(host, "--color-line");
     const stale = token(host, "--color-stale");
     const warn = token(host, "--color-warn");
     const crit = token(host, "--color-crit");
     const surface = token(host, "--color-surface");
     const palette = SERIES_TOKENS.map((name) => token(host, name));
+
+    // Only a lone live line is filled: several fills stack into mud, and a
+    // stale line must not look like a solid, current quantity.
+    const filled = series.length === 1 && !series[0]!.stale;
+    const card = document.createElement("div");
+    card.className = "chart-tooltip";
+    card.hidden = true;
 
     const measuredHeight = () => Math.max((fill ? host.clientHeight : height) || height || 160, 90);
 
@@ -104,14 +145,17 @@ export function UplotChart({
       axes: [
         {
           stroke: muted,
-          grid: { stroke: grid, width: 1 },
-          ticks: { stroke: line, width: 1 },
+          // No vertical gridlines and fewer labels: the line is the subject.
+          grid: { show: false },
+          ticks: { show: false },
+          space: 80,
           font: '12px "IBM Plex Mono", monospace',
         },
         {
           stroke: muted,
           grid: { stroke: grid, width: 1 },
           ticks: { show: false },
+          space: 40,
           size: 46,
           font: '12px "IBM Plex Mono", monospace',
         },
@@ -124,11 +168,22 @@ export function UplotChart({
           // as though it were live data.
           stroke: s.stale ? stale : palette[i % palette.length],
           width: 2,
-          dash: s.stale ? [2, 4] : undefined,
+          dash: s.stale ? STALE_DASH : SERIES_DASH[i % SERIES_DASH.length],
+          fill: filled
+            ? (u: uPlot) => {
+                const color = palette[0]!;
+                const gradient = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height);
+                gradient.addColorStop(0, withAlpha(color, 0.22));
+                gradient.addColorStop(1, withAlpha(color, 0));
+                return gradient;
+              }
+            : undefined,
           points: { show: false },
         })),
       ],
       hooks: {
+        ready: [(u) => u.over.appendChild(card)],
+        setCursor: [(u) => drawTooltip(card, u, seriesRef.current, unit)],
         draw: [
           (u) => {
             const ctx = u.ctx;
@@ -153,7 +208,7 @@ export function UplotChart({
                 // ticks. A surface-coloured chip behind it keeps it readable
                 // where a series line passes through the same place.
                 ctx.textAlign = "right";
-                const text = `${t.value}${unit ? ` ${unit}` : ""}`;
+                const text = thresholdText(t, unit);
                 const right = u.bbox.left + u.bbox.width - 2;
                 const textWidth = ctx.measureText(text).width;
                 ctx.fillStyle = surface;

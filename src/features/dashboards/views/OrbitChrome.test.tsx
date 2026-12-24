@@ -181,15 +181,10 @@ describe("OrbitChrome", () => {
     expect(screen.getByRole("button", { name: "View devices" })).toBeInTheDocument();
   });
 
-  // Regression: node labels once ran under the headline and the Investigate /
-  // Share buttons. Labels are centred above their dot and 180 wide, so every
-  // slot must keep its whole label clear of the left text column (~330 units at a typical width)
-  // and inside the dial.
-  it("keeps every orbit node's label clear of the left text column", () => {
+  function seedNodes(count: number, reading: number) {
     const now = Date.now();
-    const titles = ["A", "B", "C", "D", "E", "F"];
-    const panels = titles.map((title, i) => {
-      const panel = makePanel({ title, viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
+    const panels = Array.from({ length: count }, (_, i) => {
+      const panel = makePanel({ title: `Pack temperature ${i}`, viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
       return {
         ...panel,
         options: { ...panel.options, thresholds: [{ value: 60, level: "crit" as const }], useCatalogThresholds: true },
@@ -202,25 +197,77 @@ describe("OrbitChrome", () => {
         device_shadow: okOutcome({}),
         battery: okOutcome({
           series: [
-            { key: "all", label: "avg", points: [[now - 60_000, 50], [now, 72]], lastAt: now, stale: false, deviceCount: 10, staleCount: 0 },
+            { key: "all", label: "avg", points: [[now - 60_000, reading], [now, reading]], lastAt: now, stale: false, deviceCount: 10, staleCount: 0 },
           ],
         }),
       },
       okOutcome({}),
     );
-    const { container } = render(<OrbitChrome />);
-    return waitFor(() => {
-      const groups = Array.from(container.querySelectorAll("svg g[transform^='translate']"));
-      expect(groups.length).toBe(6);
-      for (const g of groups) {
-        const [x] = /translate\(([\d.]+), ([\d.]+)\)/.exec(g.getAttribute("transform")!)!.slice(1).map(Number);
-        const label = g.querySelector("foreignObject")!;
-        const left = x! + Number(label.getAttribute("x"));
-        const right = left + Number(label.getAttribute("width"));
-        expect(left).toBeGreaterThanOrEqual(330);
-        expect(right).toBeLessThanOrEqual(1000);
-      }
+  }
+
+  /** Each node's dot position and label box, in the dial's own units. */
+  function nodeBoxes(container: HTMLElement) {
+    return Array.from(container.querySelectorAll("svg g[transform^='translate']")).map((g) => {
+      const [x, y] = /translate\(([\d.]+), ([\d.]+)\)/.exec(g.getAttribute("transform")!)!.slice(1).map(Number);
+      const label = g.querySelector("foreignObject")!;
+      const n = (name: string) => Number(label.getAttribute(name));
+      return { x: x!, y: y!, left: x! + n("x"), right: x! + n("x") + n("width"), top: y! + n("y"), bottom: y! + n("y") + n("height") };
     });
+  }
+
+  // Regression: node labels once ran under the headline and the stats. Labels
+  // sit beside their dot, pointing away from the centre, and must stay inside
+  // the band the two text columns leave free, without covering one another.
+  it.each([
+    ["breaching", 72],
+    ["all clear", 40],
+  ])("lays six %s nodes out with side labels that clear the columns and each other", async (_name, reading) => {
+    seedNodes(6, reading);
+    const { container } = render(<OrbitChrome />);
+    await waitFor(() => expect(nodeBoxes(container)).toHaveLength(6));
+    const boxes = nodeBoxes(container);
+    for (const [i, box] of boxes.entries()) {
+      // The label is wholly on the outer side of its dot.
+      if (box.x > 500) expect(box.left).toBeGreaterThan(box.x);
+      else expect(box.right).toBeLessThan(box.x);
+      expect(box.left).toBeGreaterThanOrEqual(90);
+      expect(box.right).toBeLessThanOrEqual(950);
+      for (const other of boxes.slice(i + 1)) {
+        const overlaps = box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom;
+        expect(overlaps).toBe(false);
+      }
+    }
+  });
+
+  it("shows each panel's full title on its node and marks a healthy node green", async () => {
+    seedNodes(1, 40);
+    const { container } = render(<OrbitChrome />);
+    await waitFor(() => expect(nodeBoxes(container)).toHaveLength(1));
+    const node = container.querySelector("svg g[transform^='translate']")!;
+    expect(node.querySelector("foreignObject span")).toHaveAttribute("title", "Pack temperature 0");
+    expect(node.querySelector("foreignObject span")?.className).not.toContain("truncate");
+    expect(Array.from(node.querySelectorAll("circle")).map((c) => c.getAttribute("fill"))).toContain("var(--color-ok)");
+  });
+
+  // Regression: the glow was centred on the circle's bottom edge, which sits
+  // below the visible half, so the dial had almost no depth.
+  it("centres the dial's glow on the gauge", () => {
+    setResponder({}, okOutcome({}));
+    const { container } = render(<OrbitChrome />);
+    const glow = container.querySelector("radialGradient")!;
+    expect(glow.getAttribute("cy")).toBe("50%");
+  });
+
+  it("sizes a long headline down and leaves a short one large", async () => {
+    setResponder({}, okOutcome({}));
+    const { unmount } = render(<OrbitChrome />);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveAttribute("data-size", "long");
+    unmount();
+
+    seedNodes(1, 40);
+    render(<OrbitChrome />);
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Steady across 1 tracked panel."));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveAttribute("data-size", "short");
   });
 
   it("colours Breaches red for a critical breach and green when everything is clear — and leaves SOC neutral", async () => {
@@ -253,6 +300,18 @@ describe("OrbitChrome", () => {
     const { container } = render(<OrbitChrome />);
     const strokes = Array.from(container.querySelectorAll("svg path")).map((p) => p.getAttribute("stroke"));
     expect(strokes).toContain("var(--color-warn)");
+  });
+
+  it("marks the gauge's arc and knob to sweep in on load, up to the reading", () => {
+    // 1141 of 1200 reporting -> 95.08% of a half turn.
+    setResponder({}, okOutcome({}));
+    const { container } = render(<OrbitChrome />);
+    const arcs = Array.from(container.querySelectorAll("path.orbit-gauge-sweep"));
+    expect(arcs).toHaveLength(2);
+    for (const arc of arcs) expect(arc).toHaveAttribute("pathLength", "1");
+    const knob = container.querySelector<SVGGElement>("g.orbit-gauge-knob")!;
+    expect(parseFloat(knob.style.getPropertyValue("--sweep"))).toBeCloseTo(-180 * (1141 / 1200), 3);
+    expect(knob.querySelector("circle")).not.toBeNull();
   });
 });
 

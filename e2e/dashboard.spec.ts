@@ -29,7 +29,8 @@ test.describe('dashboard', () => {
     expect(title.length).toBeGreaterThan(0)
 
     await panel(page, title).hover()
-    await page.getByRole('button', { name: `Delete ${title}` }).click()
+    await page.getByRole('button', { name: `More options for ${title}` }).click()
+    await page.getByRole('menuitem', { name: `Delete ${title}` }).click()
 
     await expect(async () => {
       expect(await panels.count()).toBe(before - 1)

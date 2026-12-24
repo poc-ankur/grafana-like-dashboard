@@ -1,6 +1,6 @@
 # ADR 0004: Neutral surfaces, accent-only identity per Dashboards view
 
-- **Status:** accepted
+- **Status:** accepted; points 2 and 3 revised by ADR 0007
 - **Date:** 2026-12-20
 - **Deciders:** project team (from the UI audit, `docs/ui-audit-proposal.md`)
 - **Revises:** `docs/ui-revamp-plan.md` §10 (a full palette per view)

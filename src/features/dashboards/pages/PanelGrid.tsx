@@ -46,30 +46,13 @@ import {
 import { readableMin, type DashView, type PanelSpec } from "../domain/panelSpec";
 import { columnsForView } from "../domain/viewLayout";
 import { Icon } from "../../../shared/ui/Icon";
+import { PanelMenu } from "./PanelMenu";
 
 const NARROW = 640;
 // Space below the grid that isn't a panel — the footer's own text plus the
 // page's bottom padding — reserved so "fits the page" doesn't just hide the
 // footer under the last row instead of hiding the scrollbar.
 const BELOW_GRID_RESERVE = 96;
-
-type DraggableBinding = Pick<ReturnType<typeof useDraggable>, "attributes" | "listeners" | "setActivatorNodeRef">;
-
-function DragHandle({ attributes, listeners, setActivatorNodeRef }: DraggableBinding) {
-  return (
-    <button
-      ref={setActivatorNodeRef}
-      {...listeners}
-      {...attributes}
-      type="button"
-      aria-label="Drag to move panel"
-      title="Drag to move · or focus the panel and press Space"
-      className="cursor-grab touch-none rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90 active:cursor-grabbing"
-    >
-      <Icon name="drag" className="text-[12px]" />
-    </button>
-  );
-}
 
 interface FrameProps {
   spec: PanelSpec;
@@ -119,7 +102,7 @@ function Frame({
   // ringed and the rest recede. The selector returns a three-way string, so
   // opening the editor re-renders each frame once, and later edits not at all.
   const spotlight = useDashboard((s) => (s.editingPanelId === null ? "none" : s.editingPanelId === spec.id ? "on" : "off"));
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform } = useDraggable({ id: spec.id, disabled: !interactive });
+  const { listeners, setNodeRef, setActivatorNodeRef, transform } = useDraggable({ id: spec.id, disabled: !interactive });
 
   return (
     <div
@@ -138,13 +121,14 @@ function Frame({
       aria-label={`${spec.title}, row ${box.y + 1}, column ${box.x + 1}, ${box.w} by ${box.h}${lifted ? ", lifted" : ""}`}
       onKeyDown={onKey}
       className={
-        "group outline-none" +
-        (lifted ? " ring-2 ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-panel)]" : "") +
+        "group outline-none has-[[aria-expanded=true]]:z-20" +
+        (dragging ? " cursor-grabbing [&_*]:!cursor-grabbing" : "") +
+        (lifted ? " ring-2 ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-card)]" : "") +
         // The panel being edited comes forward: a heavier ring, an accent glow
         // that lifts it off the page, and a stacking order above its neighbours
         // so the glow is not clipped by them.
         (spotlight === "on"
-          ? " z-10 ring-[3px] ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-panel)] shadow-[0_18px_44px_-10px_color-mix(in_srgb,var(--color-accent-mark)_55%,transparent)]"
+          ? " z-10 ring-[3px] ring-accent-mark ring-offset-2 ring-offset-canvas rounded-[var(--radius-card)] shadow-[0_18px_44px_-10px_color-mix(in_srgb,var(--color-accent-mark)_55%,transparent)]"
           : "") +
         // The rest go properly grey, not just faint: with colour gone, the one
         // coloured panel is unmistakable in light and dark. Dimmed, not disabled:
@@ -152,7 +136,7 @@ function Frame({
         (spotlight === "off" ? " opacity-45 grayscale hover:opacity-80 hover:grayscale-0" : "") +
         (spotlight !== "none" ? " transition-[opacity,filter] duration-150 motion-reduce:transition-none" : "") +
         // The glow is a box-shadow, so the frame needs the panel's own radius to follow.
-        (entering ? ` panel-enter rounded-[var(--radius-panel)]${spec.meta.createdBy === "ai" ? " panel-enter-ai" : ""}` : "")
+        (entering ? ` panel-enter rounded-[var(--radius-card)]${spec.meta.createdBy === "ai" ? " panel-enter-ai" : ""}` : "")
       }
     >
       {/* Words as well as colour: ring and glow alone would not tell everyone
@@ -170,51 +154,24 @@ function Frame({
       <Panel
         spec={spec}
         fill
+        dragGrip={interactive ? { ref: setActivatorNodeRef, listeners } : undefined}
         actions={
-          // One strip, one row, aligned to the header's own line (the panel's
-          // padding on top and right): the editing icons fade in on hover and
-          // focus, while Expand — the last icon — is always there. Same size and
-          // spacing for every icon, so they read as one set.
-          <div className="absolute top-[var(--spacing-panel)] right-[var(--spacing-panel)] z-10 flex items-center gap-0.5 rounded-full px-0.5 transition-colors duration-150 group-has-[:focus-visible]:bg-surface group-hover:bg-surface">
-          {/* A compact tile (two columns wide) cannot fit six icons beside its title,
-              so its editing icons drop to a row just under Expand instead of
-              covering the title. */}
+          // Two controls, always showing, aligned to the header's own line. A
+          // press on either must not start a drag of the header underneath.
           <div
-            className={
-              "flex translate-x-1.5 items-center gap-0.5 opacity-0 transition duration-150 ease-out group-has-[:focus-visible]:translate-x-0 group-has-[:focus-visible]:opacity-100 group-hover:translate-x-0 group-hover:opacity-100" +
-              (box.w <= 2 ? " absolute top-full right-0 mt-1 rounded-full bg-surface px-1 shadow-[0_1px_4px_rgba(0,0,0,0.2)]" : "")
-            }
+            onPointerDown={(event) => event.stopPropagation()}
+            className="absolute top-[var(--spacing-panel)] right-[var(--spacing-panel)] z-10 flex cursor-auto items-center"
           >
-            <button type="button" onClick={onEdit} aria-label={`Edit ${spec.title}`} className="rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90">
-              <Icon name="edit" className="text-[12px]" />
-            </button>
-            <button type="button" onClick={onDuplicate} aria-label={`Duplicate ${spec.title}`} className="rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90">
-              <Icon name="duplicate" className="text-[12px]" />
-            </button>
-            <button
-              type="button"
-              onClick={onHide}
-              aria-label={`Remove ${spec.title} from this view`}
-              title="Removes it from this view only — the panel itself isn't deleted, and you can bring it back from the panel below this grid"
-              className="rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90"
-            >
-              <Icon name="close" className="text-[12px]" />
-            </button>
-            <button type="button" onClick={onRemove} aria-label={`Delete ${spec.title}`} className="rounded p-1 text-muted transition duration-150 hover:bg-crit/10 hover:text-crit-ink active:scale-90">
-              <Icon name="delete" className="text-[12px]" />
-            </button>
-            {interactive && <DragHandle attributes={attributes} listeners={listeners} setActivatorNodeRef={setActivatorNodeRef} />}
-          </div>
             <button
               type="button"
               onClick={(event) => onExpand(event.currentTarget)}
               aria-label={`Expand ${spec.title}`}
               title="Expand"
-              className="group/expand rounded p-1 text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90"
+              className="grid size-6 place-items-center rounded-md text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-90"
             >
-              {/* The glyph itself grows a touch on hover — the one icon that is always on show. */}
-              <Icon name="expand" className="inline-block text-[12px] transition-transform duration-150 group-hover/expand:scale-125" />
+              <Icon name="expand" className="text-[12px]" />
             </button>
+            <PanelMenu title={spec.title} onEdit={onEdit} onDuplicate={onDuplicate} onHide={onHide} onRemove={onRemove} />
           </div>
         }
       />
@@ -428,7 +385,8 @@ export function PanelGrid({ view }: { view: DashView }) {
   }, [stored, width, columns, setLayouts, view]);
 
   const onKey = (id: string) => (event: React.KeyboardEvent) => {
-    if (narrow) return;
+    // Keys pressed on a control inside the panel belong to that control.
+    if (narrow || event.target !== event.currentTarget) return;
 
     if (event.key === " " || event.key === "Spacebar") {
       event.preventDefault();
@@ -505,7 +463,7 @@ export function PanelGrid({ view }: { view: DashView }) {
                 ...boxStyle(slot, width, columns),
                 transition: animate ? "left var(--motion-base) var(--ease-out), top var(--motion-base) var(--ease-out)" : "none",
               }}
-              className="pointer-events-none rounded-[var(--radius-panel)] border-2 border-dashed border-accent-mark bg-accent/10"
+              className="pointer-events-none rounded-[var(--radius-card)] border-2 border-dashed border-accent-mark bg-accent/10"
             />
           )}
           {panels.map((spec) => {

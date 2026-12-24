@@ -27,10 +27,18 @@ describe('TimeseriesBody', () => {
     expect(screen.getByText(/Dead device/)).toHaveTextContent('Dead device (stale)')
     expect(screen.getByText('Live device')).not.toHaveTextContent('(stale)')
 
-    const swatches = [...container.querySelectorAll('li span')] as HTMLElement[]
-    const staleSwatch = swatches.find((s) => s.style.backgroundImage)
-    expect(staleSwatch).toBeDefined()
-    expect(staleSwatch!.style.background).toBe('')
+    const [live, stale] = [...container.querySelectorAll('li line')]
+    expect(live!.getAttribute('stroke')).toBe('var(--color-series-1)')
+    expect(live!.hasAttribute('stroke-dasharray')).toBe(false)
+    expect(stale!.getAttribute('stroke')).toBe('var(--color-stale)')
+    expect(stale!.getAttribute('stroke-dasharray')).toBe('2 4')
+  })
+
+  it('gives live series different dash patterns, not only different colours', () => {
+    const series = ['a', 'b', 'c', 'd'].map((key) => makeSeries({ key, label: key }))
+    const { container } = render(<TimeseriesBody series={series} thresholds={[]} fill={false} themeKey="light" outliers={[]} />)
+    const dashes = [...container.querySelectorAll('li line')].map((l) => l.getAttribute('stroke-dasharray'))
+    expect(new Set(dashes).size).toBe(4)
   })
 
   it('shows no legend at all for a single series', () => {

@@ -1,5 +1,7 @@
 /** Devices-by-latest-reading table — stale rows sorted first, never hidden. */
 
+import { Chip } from "../../ui/Chip";
+import { LEVEL_LABELS } from "../../query/labels";
 import type { ChartProps } from "./shared";
 import { ago, formatValue } from "../../time";
 import { Icon } from "../../ui/Icon";
@@ -50,11 +52,20 @@ export function TableBody({
                   style={{ color: row.stale ? "var(--color-stale)" : LEVEL_COLOR[level] }}
                 >
                   {formatValue(row.value, unit, decimals)}
+                  {/* A reading over a limit says so in a word. Not on a stale
+                      one: an old value is not a current breach. */}
+                  {!row.stale && level !== "ok" && (
+                    <Chip tone={level} className="ml-1.5 font-sans">
+                      {LEVEL_LABELS[level]}
+                    </Chip>
+                  )}
                 </td>
                 <td className="px-1 py-1.5 text-right font-mono text-[12px]">
-                  <span className={row.stale ? "text-warn-ink" : "text-muted"}>
-                    {row.stale ? `stale · ${ago(row.lastAt)}` : ago(row.lastAt)}
-                  </span>
+                  {row.stale ? (
+                    <Chip tone="warn">stale · {ago(row.lastAt)}</Chip>
+                  ) : (
+                    <span className="text-muted">{ago(row.lastAt)}</span>
+                  )}
                 </td>
               </tr>
             );

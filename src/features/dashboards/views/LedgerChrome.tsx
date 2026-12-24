@@ -22,6 +22,7 @@ import { LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpe
 import { fleetHealthScore, partLevel, scoreLevel, summarizeLedger, thermalHeadroomPct } from "../domain/ledgerChrome";
 import { getStream } from "../../../shared/catalog/streams";
 import { getFleet } from "../../../shared/catalog/fleet";
+import { Chip } from "../../../shared/ui/Chip";
 import { LEVEL_LABELS } from "../../../shared/query/labels";
 import { useFleetMean } from "./useFleetMean";
 import type { ScopeContext } from "../domain/panelQuery";
@@ -126,6 +127,17 @@ function HeroChart({ hero, unit, decimals }: { hero: OrbitSignal; unit?: string;
             vectorEffect="non-scaling-stroke"
           />
         ))}
+        {series && !series.stale && (
+          <>
+            <defs>
+              <linearGradient id="ledger-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" style={{ stopColor: "var(--color-series-1)", stopOpacity: 0.22 }} />
+                <stop offset="1" style={{ stopColor: "var(--color-series-1)", stopOpacity: 0 }} />
+              </linearGradient>
+            </defs>
+            <path data-area d={`${path} L400,${yBottom} L0,${yBottom} Z`} fill="url(#ledger-area)" />
+          </>
+        )}
         <path
           d={path}
           fill="none"
@@ -145,15 +157,10 @@ function HeroChart({ hero, unit, decimals }: { hero: OrbitSignal; unit?: string;
       {markers.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2">
           {markers.map((b) => (
-            <li
-              key={`pill-${b.level}`}
-              className="rounded-full border px-2 py-0.5 text-[12px]"
-              style={{
-                borderColor: b.level === "crit" ? "var(--color-crit)" : "var(--color-warn)",
-                color: b.level === "crit" ? "var(--color-crit-ink)" : "var(--color-warn-ink)",
-              }}
-            >
-              {LEVEL_LABELS[b.level]} · {formatValue(b.threshold, unit, decimals)} · first {ago(b.firstAt)}
+            <li key={`pill-${b.level}`}>
+              <Chip tone={b.level}>
+                {LEVEL_LABELS[b.level]} · {formatValue(b.threshold, unit, decimals)} · first {ago(b.firstAt)}
+              </Chip>
             </li>
           ))}
         </ul>

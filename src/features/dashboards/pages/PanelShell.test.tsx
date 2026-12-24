@@ -261,14 +261,14 @@ describe('PanelShell — room for the floating actions strip', () => {
         {renderNothing}
       </PanelShell>,
     )
-    expect(document.querySelector('header')).toHaveClass('pr-8')
+    expect(document.querySelector('header')).toHaveClass('pr-12')
 
     rerender(
       <PanelShell title="x" result={result.ok({})}>
         {renderNothing}
       </PanelShell>,
     )
-    expect(document.querySelector('header')).not.toHaveClass('pr-8')
+    expect(document.querySelector('header')).not.toHaveClass('pr-12')
   })
 
   it('wears the shared blended card edge, not a flat ring', () => {
@@ -278,7 +278,7 @@ describe('PanelShell — room for the floating actions strip', () => {
       </PanelShell>,
     )
     const card = document.querySelector('section')!
-    expect(card).toHaveClass('card-edge')
+    expect(card).toHaveClass('panel-card', 'rounded-[var(--radius-card)]')
     expect(card.className).not.toMatch(/ring-/)
   })
 })

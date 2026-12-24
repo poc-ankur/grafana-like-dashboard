@@ -52,6 +52,16 @@ function railCounts() {
 }
 
 describe("TopologyChrome", () => {
+  it("draws healthy links in the series colour and unhealthy ones in their status colour", () => {
+    const { container } = render(<TopologyChrome />);
+    const strokes = [...container.querySelectorAll("svg[aria-hidden='true'] > path[vector-effect]")].map((p) => p.getAttribute("stroke"));
+    expect(strokes.length).toBeGreaterThan(0);
+    for (const s of strokes) {
+      expect(["var(--color-accent-mark)", "var(--color-series-1)", "var(--color-warn)", "var(--color-crit)"]).toContain(s);
+    }
+    expect(strokes).not.toContain("var(--color-line-strong)");
+  });
+
   it("shows the fleet node selected by default, with its device total and health breakdown", () => {
     render(<TopologyChrome />);
     expect(screen.getByRole("button", { name: /Pune pilot/ })).toHaveAttribute("aria-pressed", "true");
