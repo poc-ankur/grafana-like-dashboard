@@ -57,7 +57,7 @@ test.describe('dashboard view switcher', () => {
     await expect(page.getByRole('img', { name: /percent of devices reporting/ })).toBeVisible(DATA_READY)
     await expect(page.getByText('Root cause')).toBeVisible()
     // Still the same editable grid every other view reads.
-    await expect(page.getByRole('button', { name: 'Edit Average charge' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More options for Average charge' })).toBeVisible()
   })
 
   test("Ledger's chrome shows a headline, a hero chart and the editable panels below it", async ({ page }) => {
@@ -66,7 +66,7 @@ test.describe('dashboard view switcher', () => {
     await page.getByRole('button', { name: 'Ledger' }).click()
     await expect(page.getByText(/Fleet held [\d.]+% reporting this window\./)).toBeVisible()
     // Still the same editable grid every other view reads.
-    await expect(page.getByRole('button', { name: 'Edit Devices by last reading' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More options for Devices by last reading' })).toBeVisible()
   })
 
   test("Topology's chrome shows the fleet graph, a details rail and the editable panels below it", async ({ page }) => {
@@ -80,14 +80,15 @@ test.describe('dashboard view switcher', () => {
     await page.getByRole('button', { name: /^EV-2W-/ }).first().click()
     await expect(page.getByText(/Metro Delivery 2W \/ Delhi NCR \/ EV-2W-/)).toBeVisible()
     // Still the same editable grid every other view reads.
-    await expect(page.getByRole('button', { name: 'Edit Devices by last reading' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More options for Devices by last reading' })).toBeVisible()
   })
 
   test('editing a panel while in Orbit persists and is visible from Board too (P9)', async ({ page }) => {
     await signIn(page)
 
     await page.getByRole('button', { name: 'Orbit' }).click()
-    await page.getByRole('button', { name: 'Edit Average charge' }).click()
+    await page.getByRole('button', { name: 'More options for Average charge' }).click()
+    await page.getByRole('menuitem', { name: 'Edit Average charge' }).click()
     await page.getByLabel('Title').fill('Average charge (edited in Orbit)')
     await page.getByRole('button', { name: 'Done' }).click()
     await expect(page.getByRole('heading', { name: 'Average charge (edited in Orbit)' })).toBeVisible()
@@ -106,7 +107,8 @@ test.describe('dashboard view switcher', () => {
     await signIn(page)
 
     // Removing from Board does not touch the panel in Orbit.
-    await page.getByRole('button', { name: 'Remove Average charge from this view' }).click()
+    await page.getByRole('button', { name: 'More options for Average charge' }).click()
+    await page.getByRole('menuitem', { name: 'Remove Average charge from this view' }).click()
     await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()
     await expect(page.getByText(/\d+ panels? hidden from this view/)).toBeVisible()
 
@@ -120,7 +122,8 @@ test.describe('dashboard view switcher', () => {
     await expect(page.getByRole('heading', { name: 'Average charge' })).toBeVisible()
 
     // Delete, by contrast, really does remove it everywhere.
-    await page.getByRole('button', { name: 'Delete Average charge' }).click()
+    await page.getByRole('button', { name: 'More options for Average charge' }).click()
+    await page.getByRole('menuitem', { name: 'Delete Average charge' }).click()
     await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()
     await page.getByRole('button', { name: 'Orbit' }).click()
     await expect(page.getByRole('heading', { name: 'Average charge' })).not.toBeVisible()

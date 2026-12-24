@@ -52,6 +52,9 @@
   --color-accent-weak: #392112;
   --color-accent-mark: #f19861;
   --color-accent-text: #f1ac82;
+  /* The dial glow is drawn in ink, which is light here: held back so it stays a
+     shade of depth and does not become a spotlight. */
+  --orbit-glow-strength: 0.35;
 }
 
 /* Volt Ledger */

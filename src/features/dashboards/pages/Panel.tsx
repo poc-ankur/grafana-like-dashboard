@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useMemo, type ReactNode } from "react";
-import { PanelShell } from "./PanelShell";
+import { PanelShell, type DragGrip } from "./PanelShell";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
@@ -33,8 +33,10 @@ interface PanelProps {
   spec: PanelSpec;
   /** Panels inside the grid get their height from the grid, not from the spec. */
   fill?: boolean;
-  /** Drag handle and panel menu, supplied by the grid. */
+  /** Expand and the panel menu, supplied by the grid. */
   actions?: ReactNode;
+  /** Set where the panel can be moved by dragging its header. */
+  dragGrip?: DragGrip;
   /** Reports each result, so a host (the expanded view) can describe it. */
   onResult?: (result: QueryResult) => void;
   /** The expanded view is what the user is looking at right now, so its
@@ -48,7 +50,7 @@ interface PanelProps {
   preview?: { range: RangeKey | null };
 }
 
-export function Panel({ spec, fill = false, actions, onResult, urgent = false, onLeave, preview }: PanelProps) {
+export function Panel({ spec, fill = false, actions, dragGrip, onResult, urgent = false, onLeave, preview }: PanelProps) {
   const queryOptions = urgent ? HIGH_PRIORITY : undefined;
   const fleetId = useScope((s) => s.fleetId);
   const deviceId = useScope((s) => s.deviceId);
@@ -161,6 +163,7 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false, o
       refreshing={refreshing}
       fill={fill}
       actions={actions}
+      dragGrip={dragGrip}
       ai={!preview && spec.meta.createdBy === "ai" ? { prompt: spec.meta.prompt ?? null } : undefined}
       onWidenRange={preview ? undefined : widen}
       // Only when the scope bar has a region to clear: a panel narrowed by its

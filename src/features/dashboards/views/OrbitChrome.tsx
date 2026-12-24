@@ -19,7 +19,7 @@ import { formatValue, resolveRange } from "../../../shared/time";
 import type { QueryRequest } from "../../../shared/query/types";
 import { breachLevel, hasPendingSignals, reportingBudget, reportingLevel, signalLevel, summarizeOrbit, type Level, type OrbitSignal } from "../domain/orbitChrome";
 import type { ScopeContext } from "../domain/panelQuery";
-import { LEVEL_COLOR, LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
+import { LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
 import { getStream } from "../../../shared/catalog/streams";
 import { getFleet } from "../../../shared/catalog/fleet";
 import { OrbitSignalProbe } from "./OrbitSignalProbe";
@@ -33,35 +33,36 @@ import { arriveAt } from "../../../shared/ui/arrive";
 const HEARTBEAT_STREAM = "device_shadow";
 const HEARTBEAT_FIELD = "online";
 
-// Dial geometry, in SVG user units. Measured off the Ember Orbit mock
-// (centre at the hero's bottom edge, nodes on two rings at ~222 and ~278,
-// tick arc just outside) so the proportions match rather than merely rhyme.
+// Dial geometry, in SVG user units, after the Ember Orbit reference: centre at
+// the hero's bottom edge, three rings with the tick arc just outside them.
 const DIAL_W = 1000;
-const DIAL_H = 440;
+// A little room under the baseline, so the gauge's round ends and knob are whole.
+const DIAL_H = 450;
 const CENTER = { x: 500, y: 440 };
-const DISC_R = 122;
-const GAUGE_R = 108;
-const RINGS = [222, 278, 336];
-const GAUGE_START = 160;
-const GAUGE_SWEEP = 220;
+const DISC_R = 136;
+const GAUGE_R = 112;
+const RINGS = [190, 245, 296];
+const GLOW_R = RINGS[2]! + 10;
+const TICK_R = { from: GLOW_R, minor: GLOW_R + 7, major: GLOW_R + 14 };
+const GAUGE_START = 180;
+const GAUGE_SWEEP = 180;
+const LABEL = { width: 150, height: 60, gap: 24, worstGap: 30 };
 
-// Where signals sit, as points in the dial's own units. The worst one always
-// takes the first (upper right, like the mock's highlighted node). Every slot
-// keeps clear of the two text columns that overlay the dial (left x < ~330,
-// and the right-hand stats), and labels sit centred above their dot, so no
-// label can run under the headline, the buttons or a stat — the failure a
-// ring-based placement had once nodes crowded the left edge.
+// Where signals sit, as points in the dial's own units. The worst one takes the
+// upper right. Each label sits beside its dot, pointing away from the centre,
+// and every slot is chosen so those labels stay in the band the two text
+// columns leave free and never cover one another.
 interface Slot {
   x: number;
   y: number;
 }
-const WORST_SLOT: Slot = { x: 620, y: 190 };
+const WORST_SLOT: Slot = { x: 630, y: 135 };
 const OTHER_SLOTS: Slot[] = [
-  { x: 461, y: 221 },
-  { x: 740, y: 250 },
-  { x: 430, y: 115 },
-  { x: 600, y: 75 },
-  { x: 570, y: 305 },
+  { x: 430, y: 150 },
+  { x: 735, y: 240 },
+  { x: 390, y: 230 },
+  { x: 775, y: 330 },
+  { x: 265, y: 330 },
 ];
 
 function polar(cx: number, cy: number, r: number, angleDeg: number): { x: number; y: number } {
@@ -106,47 +107,52 @@ function OrbitDial({
     ...signals.filter((s) => s.panelId === worstId),
     ...signals.filter((s) => s.panelId !== worstId),
   ];
-  const placed = ordered.slice(0, OTHER_SLOTS.length + 1).map((signal, i) => {
+  // With nothing breaching there is no highlighted node, so its slot is free for
+  // a sixth signal rather than doubling one up.
+  const free = worstId ? OTHER_SLOTS : [...OTHER_SLOTS, WORST_SLOT];
+  let next = 0;
+  const placed = ordered.slice(0, OTHER_SLOTS.length + 1).map((signal) => {
     const isWorst = signal.panelId === worstId;
-    const slot = isWorst ? WORST_SLOT : OTHER_SLOTS[(worstId ? i - 1 : i) % OTHER_SLOTS.length]!;
-    return { signal, isWorst, slot, x: slot.x, y: slot.y };
+    const slot = isWorst ? WORST_SLOT : free[next++]!;
+    return { signal, isWorst, x: slot.x, y: slot.y };
   });
   const worst = placed.find((p) => p.isWorst);
 
   return (
     <svg viewBox={`0 0 ${DIAL_W} ${DIAL_H}`} className="block h-auto w-full" role="img" aria-label={label}>
       <defs>
-        <radialGradient id="orbit-glow" cx="50%" cy="100%" r="60%">
-          <stop offset="0%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0.16 }} />
-          <stop offset="70%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0.04 }} />
+        <radialGradient id="orbit-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0.34 }} />
+          <stop offset="45%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0.2 }} />
+          <stop offset="75%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0.05 }} />
           <stop offset="100%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0 }} />
         </radialGradient>
+        <linearGradient id="orbit-arc" gradientUnits="userSpaceOnUse" x1={CENTER.x - GAUGE_R} y1="0" x2={CENTER.x + GAUGE_R} y2="0">
+          <stop offset="0%" style={{ stopColor: gaugeColor }} />
+          <stop offset="100%" style={{ stopColor: gaugeColor, stopOpacity: 0.6 }} />
+        </linearGradient>
+        <clipPath id="orbit-above-baseline">
+          <rect x="0" y="0" width={DIAL_W} height={CENTER.y} />
+        </clipPath>
       </defs>
 
       {/* Decorative backdrop — rings, spokes, tick arc. Never load-bearing data. */}
-      <g aria-hidden="true">
-        <circle cx={CENTER.x} cy={CENTER.y} r={RINGS[2]! + 10} fill="url(#orbit-glow)" />
-        {RINGS.map((r, i) => (
-          <circle
-            key={r}
-            cx={CENTER.x}
-            cy={CENTER.y}
-            r={r}
-            fill="none"
-            stroke="var(--color-line)"
-            strokeWidth="1"
-            strokeDasharray={i === 1 ? "2 6" : undefined}
-          />
+      <g aria-hidden="true" clipPath="url(#orbit-above-baseline)">
+        <circle cx={CENTER.x} cy={CENTER.y} r={GLOW_R} fill="url(#orbit-glow)" style={{ opacity: "var(--orbit-glow-strength, 1)" }} />
+        {RINGS.map((r) => (
+          <circle key={r} cx={CENTER.x} cy={CENTER.y} r={r} fill="none" stroke="var(--color-line-strong)" strokeOpacity="0.3" />
         ))}
-        {Array.from({ length: 61 }, (_, i) => {
-          const angle = 190 + (160 * i) / 60;
-          const major = i % 5 === 0;
-          const a = polar(CENTER.x, CENTER.y, RINGS[2]! + 22, angle);
-          const b = polar(CENTER.x, CENTER.y, RINGS[2]! + (major ? 38 : 31), angle);
-          return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-line-strong)" strokeWidth="1" />;
+        {Array.from({ length: 85 }, (_, i) => {
+          const angle = 180 + (180 * i) / 84;
+          const major = i % 7 === 0;
+          const a = polar(CENTER.x, CENTER.y, TICK_R.from, angle);
+          const b = polar(CENTER.x, CENTER.y, major ? TICK_R.major : TICK_R.minor, angle);
+          return (
+            <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-line-strong)" strokeOpacity={major ? 0.8 : 0.4} />
+          );
         })}
         {placed.map(({ signal, x, y }) => (
-          <line key={signal.panelId} x1={CENTER.x} y1={CENTER.y} x2={x} y2={y} stroke="var(--color-line)" strokeDasharray="2 5" />
+          <line key={signal.panelId} x1={CENTER.x} y1={CENTER.y} x2={x} y2={y} stroke="var(--color-line-strong)" strokeOpacity="0.45" strokeDasharray="2 5" />
         ))}
       </g>
 
@@ -156,52 +162,57 @@ function OrbitDial({
           y1={CENTER.y + ((worst.y - CENTER.y) / Math.hypot(worst.x - CENTER.x, worst.y - CENTER.y)) * (GAUGE_R + 8)}
           x2={worst.x}
           y2={worst.y}
-          stroke={LEVEL_COLOR[signalLevel(worst.signal)]}
+          stroke={LEVEL_FILL[signalLevel(worst.signal)]}
           strokeWidth="1.5"
         />
       )}
 
-      {/* The white half-disc the number sits in. */}
+      {/* The half-disc the number sits in, with the gauge and its halo inset. */}
       <path d={`M${CENTER.x - DISC_R},${CENTER.y} A${DISC_R},${DISC_R} 0 0 1 ${CENTER.x + DISC_R},${CENTER.y} Z`} fill="var(--color-surface)" />
-      <path d={gaugeArc(0, 1)} fill="none" stroke="var(--color-sunken)" strokeWidth="14" strokeLinecap="round" />
-      <path d={gaugeArc(0, Math.max(frac, 0.004))} fill="none" stroke={gaugeColor} strokeWidth="14" strokeLinecap="round" />
-      <circle cx={knob.x} cy={knob.y} r="6" fill="var(--color-ink)" stroke="var(--color-surface)" strokeWidth="2" />
-      {/* Sized to fit inside the arc: at this radius a 40-unit figure and its
-          caption clear the ring by a few units, where the old 46-unit one ran into it. */}
-      <text x={CENTER.x} y={CENTER.y - 46} textAnchor="middle" className="fill-ink font-medium" style={{ fontSize: 40 }}>
+      <path d={gaugeArc(0, 1)} fill="none" stroke="var(--color-sunken)" strokeWidth="16" />
+      <path d={gaugeArc(0, Math.max(frac, 0.004))} fill="none" className="orbit-gauge-sweep" pathLength={1} stroke={gaugeColor} strokeOpacity="0.22" strokeWidth="32" strokeLinecap="round" />
+      <path d={gaugeArc(0, Math.max(frac, 0.004))} fill="none" className="orbit-gauge-sweep" pathLength={1} stroke="url(#orbit-arc)" strokeWidth="16" strokeLinecap="round" />
+      <g className="orbit-gauge-knob" style={{ ["--sweep" as string]: `${-GAUGE_SWEEP * frac}deg` }}>
+        <circle cx={knob.x} cy={knob.y} r="7" fill="var(--color-ink)" stroke="var(--color-surface)" strokeWidth="2" />
+      </g>
+      <text x={CENTER.x} y={CENTER.y - 42} textAnchor="middle" className="fill-ink font-medium tracking-tight" style={{ fontSize: 50 }}>
         {pct.toFixed(1)}
-        <tspan className="fill-muted" style={{ fontSize: 18 }} dx="2">
+        <tspan className="fill-muted font-normal" style={{ fontSize: 20 }} dx="3">
           %
         </tspan>
       </text>
-      <text x={CENTER.x} y={CENTER.y - 20} textAnchor="middle" className="fill-muted" style={{ fontSize: 12 }}>
+      <text x={CENTER.x} y={CENTER.y - 18} textAnchor="middle" className="fill-muted" style={{ fontSize: 12 }}>
         devices reporting · {rangeLabel}
       </text>
 
       {placed.map(({ signal, isWorst, x, y }) => {
-        const level = signalLevel(signal);
         const reading = nodeReading(signal);
-        const color = LEVEL_COLOR[level];
+        const color = LEVEL_FILL[signalLevel(signal)];
+        const onRight = x > CENTER.x;
+        const gap = isWorst ? LABEL.worstGap : LABEL.gap;
         return (
           <g key={signal.panelId} transform={`translate(${x}, ${y})`}>
-            {isWorst && <circle r="26" fill={color} opacity="0.14" />}
-            {isWorst && <circle r="18" fill="none" stroke={color} strokeOpacity="0.5" />}
-            <circle r="17" fill="var(--color-surface)" stroke="var(--color-line)" />
-            <circle r="5.5" fill={color} />
-            <foreignObject x={-90} y={isWorst ? -76 : -66} width={180} height={46}>
-              <div
-                className={
-                  "mx-auto flex w-fit max-w-full flex-col items-center rounded-[10px] px-2.5 py-1 text-center leading-tight " +
-                  (isWorst ? "bg-ink text-canvas" : "border border-line bg-surface text-ink shadow-sm")
-                }
-                style={{ fontSize: 13 }}
-              >
-                <span className="max-w-full truncate font-medium">{signal.title}</span>
-                {reading && (
-                  <span className={"" + (isWorst ? "text-canvas/80" : "text-muted")} style={{ fontSize: 11 }}>
-                    {reading}
+            {isWorst ? (
+              <circle r="24" fill={color} fillOpacity="0.18" stroke={color} strokeOpacity="0.7" />
+            ) : (
+              <circle r="18" fill="var(--color-surface)" stroke="var(--color-line)" />
+            )}
+            <circle r={isWorst ? 8 : 5.5} fill={color} />
+            <foreignObject x={onRight ? gap : -gap - LABEL.width} y={-LABEL.height / 2} width={LABEL.width} height={LABEL.height}>
+              <div className={"flex h-full items-center " + (onRight ? "justify-start" : "justify-end")}>
+                <div
+                  className={
+                    "flex w-fit max-w-full flex-col rounded-[10px] px-2.5 py-1.5 leading-tight " +
+                    (isWorst ? "bg-ink text-canvas" : "border border-line bg-surface/90 text-ink shadow-sm")
+                  }
+                >
+                  <span className="line-clamp-2 text-[12.5px] font-medium" title={signal.title}>
+                    {signal.title}
                   </span>
-                )}
+                  {reading && (
+                    <span className={"mt-0.5 font-mono text-[11px] " + (isWorst ? "text-canvas/80" : "text-muted")}>{reading}</span>
+                  )}
+                </div>
               </div>
             </foreignObject>
           </g>
@@ -213,9 +224,9 @@ function OrbitDial({
 
 function Stat({ label, value, level }: { label: string; value: string; level?: Level }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-[12px] text-muted">{label}</span>
-      <span className="font-mono text-[22px] font-semibold tabular-nums" style={{ color: level ? LEVEL_STATUS_INK[level] : "var(--color-ink)" }}>
+    <div className="flex flex-col gap-1">
+      <span className="text-[12px] text-muted @7xl:whitespace-nowrap">{label}</span>
+      <span className="font-mono text-[22px] leading-none font-medium tabular-nums" style={{ color: level ? LEVEL_STATUS_INK[level] : "var(--color-ink)" }}>
         {value}
       </span>
     </div>
@@ -308,17 +319,22 @@ export function OrbitChrome() {
 
   // A container, not the viewport, decides the layout: the sidebar (or the
   // 64px rail) always leaves the page narrower than the window, and two
-  // absolutely placed 300px columns over the dial only fit when the page itself
+  // absolutely placed text columns over the dial only fit when the page itself
   // is wide. Below that the text stacks and the dial flows underneath.
+  const headline = pending ? `Reading ${trackedPanels.length} panel${trackedPanels.length === 1 ? "" : "s"}…` : summary.headline;
+  // The headline is computed, so it can be a few words or two sentences' worth;
+  // a long one steps down a size to stay within a few lines.
+  const headlineSize = headline.length > 40 ? "long" : "short";
+
   return (
     <section className="@container relative mb-6" aria-label="Fleet overview">
       {trackedPanels.map((spec) => (
         <OrbitSignalProbe key={spec.id} spec={spec} ctx={ctx} onSignal={handleSignal} onSettle={handleSettle} />
       ))}
 
-      <div className="relative flex flex-col @5xl:block @5xl:min-h-[470px]">
-        <div className="pointer-events-none order-3 mt-6 flex justify-center @5xl:absolute @5xl:inset-x-0 @5xl:bottom-0 @5xl:mt-0">
-          <div className="w-full max-w-[1000px]">
+      <div className="relative flex flex-col @6xl:block @6xl:min-h-[460px]">
+        <div className="pointer-events-none order-3 mt-6 flex justify-center @6xl:absolute @6xl:inset-x-0 @6xl:bottom-0 @6xl:mt-0">
+          <div className="w-full max-w-[1000px] @6xl:max-w-[900px]">
             {budget ? (
               <OrbitDial
                 pct={budget.reportingPct}
@@ -340,13 +356,19 @@ export function OrbitChrome() {
         </div>
 
         {/* Left column: breadcrumb, headline, actions, the three KPIs. */}
-        <div className="relative z-10 order-1 flex flex-col @5xl:absolute @5xl:inset-y-0 @5xl:left-0 @5xl:w-[300px] @5xl:justify-between">
+        <div className="relative z-10 order-1 flex flex-col @6xl:absolute @6xl:inset-y-0 @6xl:left-0 @6xl:w-[320px] @6xl:justify-between">
           <div>
             <p className="text-[12px] text-muted">
               {getFleet(fleetId)?.name ?? fleetId} / {deviceId ?? "all devices"} / {region ?? "all regions"}
             </p>
-            <h2 className="mt-3 max-w-[22ch] text-[30px] leading-[1.1] font-semibold tracking-tight text-balance text-ink @5xl:text-[32px]">
-              {pending ? `Reading ${trackedPanels.length} panel${trackedPanels.length === 1 ? "" : "s"}…` : summary.headline}
+            <h2
+              data-size={headlineSize}
+              className={
+                "mt-3 max-w-[26ch] leading-[1.12] font-medium tracking-tight text-balance text-ink " +
+                (headlineSize === "long" ? "text-[27px]" : "text-[36px]")
+              }
+            >
+              {headline}
             </h2>
             <p className="mt-3 text-[13px] leading-relaxed text-muted">
               {pending
@@ -357,9 +379,9 @@ export function OrbitChrome() {
               <button
                 type="button"
                 onClick={scrollToRootCause}
-                className="min-h-[36px] rounded-full bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90"
+                className="min-h-[36px] rounded-full bg-accent px-5 text-[13px] font-semibold text-accent-ink hover:opacity-90"
               >
-                Investigate <Icon name="arrowOut" className="ml-1 text-[12px]" />
+                Investigate <Icon name="send" className="ml-1.5 inline-block rotate-45 text-[12px]" />
               </button>
               {/* Hidden for now (SHOW_SHARE in app/featureFlags.ts); set it to true to bring it back. */}
               {SHOW_SHARE && (
@@ -374,7 +396,7 @@ export function OrbitChrome() {
               )}
             </div>
           </div>
-          <div className="mt-6 flex gap-6">
+          <div className="mt-6 flex items-end gap-8">
             <Stat label="Devices" value={budget ? String(budget.totalCount) : "—"} />
             <Stat label="Reporting" value={budget ? String(budget.totalCount - budget.staleCount) : "—"} />
             <Stat label="Panels watched" value={String(trackedPanels.length)} />
@@ -382,13 +404,13 @@ export function OrbitChrome() {
         </div>
 
         {/* Right column: two stat triplets, top and bottom, as in the mock. */}
-        <div className="relative z-10 order-2 mt-6 flex flex-col gap-6 @5xl:absolute @5xl:inset-y-0 @5xl:right-0 @5xl:mt-0 @5xl:w-[300px] @5xl:justify-between @5xl:py-0">
-          <div className="flex justify-between gap-4 @5xl:pt-14">
+        <div className="relative z-10 order-2 mt-6 flex flex-col gap-6 @6xl:absolute @6xl:inset-y-0 @6xl:right-0 @6xl:mt-0 @6xl:w-[300px] @6xl:justify-between @6xl:text-right @7xl:w-[360px]">
+          <div className="flex items-end justify-between gap-4 @6xl:justify-end @6xl:gap-7 @6xl:pt-8">
             <Stat label="Reporting target" value="99.5%" />
             <Stat label="Breaches" value={pending ? "—" : String(summary.breachingCount)} level={!pending && liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
             <Stat label="Silent devices" value={budget ? String(budget.staleCount) : "—"} level={budget ? reportingLevel(budget.reportingPct) : undefined} />
           </div>
-          <div className="flex justify-between gap-4">
+          <div className="flex items-end justify-between gap-4 @6xl:justify-end @6xl:gap-5">
             <Stat label="Average charge" value={pctText(avgSoc)} />
             <Stat label="Average battery health" value={pctText(avgSoh)} />
             <Stat label="Charging now" value={charging === null ? "—" : String(charging)} />
@@ -396,19 +418,17 @@ export function OrbitChrome() {
         </div>
       </div>
 
-      <div
-        id="orbit-root-cause"
-        className="card-edge mt-5 rounded-[var(--radius-panel)] px-5 py-4"
-        style={{ ["--card-fill" as string]: "linear-gradient(135deg, var(--color-accent-weak), var(--color-surface) 70%)" }}
-      >
-        <p className="mb-1 flex items-center gap-2 text-[13px] font-medium text-ink">
-          <Icon name="sparkle" className="text-accent-mark" />
+      <div id="orbit-root-cause" className="card-edge mt-5 rounded-[var(--radius-panel)] px-6 py-5">
+        <p className="mb-2 flex items-center gap-2 text-[13px] font-medium text-ink">
+          <span className="grid size-6 place-items-center rounded-full bg-accent-weak text-[11px]">
+            <Icon name="sparkle" className="text-accent-mark" />
+          </span>
           Root cause
           <span className="text-[12px] font-normal text-muted">
             · analysed {liveSignals.length} signal{liveSignals.length === 1 ? "" : "s"}
           </span>
         </p>
-        <p className="text-[14px] leading-relaxed text-ink">{summary.rootCause ?? "Nothing above a threshold right now."}</p>
+        <p className="max-w-[90ch] text-[16px] leading-relaxed text-ink">{summary.rootCause ?? "Nothing above a threshold right now."}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {(
             [
@@ -420,10 +440,7 @@ export function OrbitChrome() {
           )
             .filter((c): c is { text: string; level?: Level } => c !== null)
             .map((chip) => (
-              <span
-                key={chip.text}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/70 px-2.5 py-1 text-[12px] text-ink"
-              >
+              <span key={chip.text} className="inline-flex items-center gap-1.5 rounded-full bg-sunken px-3 py-1 text-[12px] text-ink">
                 {chip.level && <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: LEVEL_FILL[chip.level] }} />}
                 {chip.text}
               </span>
@@ -434,7 +451,7 @@ export function OrbitChrome() {
             <button
               type="button"
               onClick={() => scrollToPanel(worstSignal.title)}
-              className="min-h-[36px] rounded-full bg-ink px-4 text-[13px] font-medium text-canvas hover:opacity-90"
+              className="min-h-[36px] rounded-full bg-ink px-5 text-[13px] font-medium text-canvas hover:opacity-90"
             >
               Open {worstSignal.title}
             </button>

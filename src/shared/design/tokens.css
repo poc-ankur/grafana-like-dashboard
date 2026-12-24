@@ -76,6 +76,8 @@
   /* form */
   /* Scale: 4 inner marks, 8 controls, 12 cards, pill for chips and toggles only. */
   --radius-panel: 12px;
+  /* Dashboard panel cards only; page chrome keeps --radius-panel. */
+  --radius-card: 20px;
   --radius-control: 8px;
   --control-height: 38px;
   --spacing-panel: 18px;
