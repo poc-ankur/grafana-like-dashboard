@@ -35,6 +35,13 @@ turn when files under `src/` or `api/` changed with no accompanying test. See
 [docs/adr/0001](docs/adr/0001-ai-agent-workflow.md) for why, and
 [docs/](docs/README.md) for the full map.
 
+### Documentation
+
+- [Architecture](docs/architecture.md): the system with diagrams and screenshots,
+  and a proposed (not built) production design.
+- [How AI works](docs/how-ai-works.md): the assistant in plain English, and what
+  is sent to a model.
+
 ---
 
 ## What it is trying to prove
@@ -89,7 +96,7 @@ src/
                   palette, app-wide UI state (theme, demo faults), composition root
   features/
     auth/
-      data/       authStore — client-only mock sign-in, persisted to localStorage
+      data/       authStore — client-only mock sign-in, kept in local or session storage
       pages/      LoginPage (full-screen, outside the app shell)
     dashboards/
       data/       dashboardsStore — IndexedDB persistence, schema migrations
@@ -108,8 +115,8 @@ src/
     ai/
       data/       providers, repair, recorded fixtures, assistantStore and its
                   IndexedDB storage (its own key, separate from dashboards)
-      domain/     reading a request, follow-ups, moving the dashboard,
-                  the conversation (pure)
+      domain/     the model contract (intent.ts), reading a request,
+                  follow-ups, answers, the conversation (pure)
       pages/      AskBar (first message), AssistantDock (the side chat). It is
                   handed callbacks by dashboards/pages/AssistantHost and never
                   touches the dashboard store
@@ -125,8 +132,9 @@ src/
     time.ts  perf.ts
 api/
   assistant.ts    Vercel edge function; the API key lives here, never in the bundle
-  _lib/nlPanel.ts the endpoint's rules (origin, limits, prompt, sanitising),
-                  apart from the handler so each is unit-tested
+  _lib/           assistant.ts (origin, limits, prompt, reading the reply),
+                  providers.ts (OpenRouter and Anthropic), devServer.ts (serves
+                  the endpoint under `npm run dev`)
 .github/workflows/ci.yml   runs `npm run verify` on every pull request
 vercel.json     rewrites every app route to index.html (see Deploying)
 ```
@@ -145,13 +153,15 @@ exchanged, and nothing else in the app would change.
 
 ### PanelSpec — the single contract
 
-One Zod schema serves the editor, IndexedDB, the query layer and the model. The
-model returns *this object* and nothing else — no UI, no code, no numbers.
+One Zod schema serves the editor, IndexedDB, the query layer and the assistant.
+A model never writes this object: it names an intent, and the app checks the names
+and builds the panel.
 
 ```ts
-{ id, title, viz, query: { stream, field, scope, groupBy, aggregation },
-  options: { unit, decimals, thresholds, useCatalogThresholds },
-  layout: { x, y, w, h },
+{ id, title, viz,
+  query: { stream, field, extraFields, scope, groupBy, cohort, aggregation },
+  options: { unit, decimals, thresholds, useCatalogThresholds, map },
+  layouts: { orbit, ledger, topology, board },  // { x, y, w, h } or null
   meta: { createdBy, prompt, createdAt } }
 ```
 
@@ -164,7 +174,7 @@ edited by hand afterwards. AI output is a starting point, never a black box.
 No `Math.random()` in the data layer. A reading is a pure function of
 `(device, stream, field, timestamp)`, so any window can be queried directly, the
 same window always returns the same numbers, and a reported bug is reproducible.
-Telemetry is never persisted — only panel definitions are.
+Telemetry is never persisted — only dashboards and conversations are.
 
 ### Six states, not three
 
@@ -200,11 +210,17 @@ definition, two reading levels, drill-down for free.
 ### The AI pipeline
 
 ```
-prompt → provider → PanelDraft → Zod + catalog validation → repair → PanelSpec
+message → certain already? ─ yes ─────────────────────────────┐
+              │ no                                           │
+              ├→ model (if a key is set) → one intent ───────┤→ app checks names,
+              └→ built-in matching (no key, or a failure) ───┘  queries, replies
 ```
 
-- **Provider order**: serverless proxy (key hidden, rate-limited) → recorded
-  fixtures → local grammar. The demo works with no key, no network and no quota.
+- **The model only says what is wanted.** `/api/assistant` returns one intent
+  from a closed list. The app looks up everything it names and computes every
+  figure.
+- **Built-in matching** is recorded answers, then a local grammar. The assistant
+  works with no key, no network and no quota.
 - **Repairs are shown, not absorbed.** `battery.cell temp max` becomes a chip
   reading *Read "cell temp max" as battery.cell_temp_max_c*.
 - **Only a request for a new panel makes one.** "hello" and "delete the speed
@@ -214,8 +230,8 @@ prompt → provider → PanelDraft → Zod + catalog validation → repair → P
   so it returns chips rather than picking one. Choosing one keeps the rest of
   the request. Try the brief's own example,
   "show CPU usage" — this fleet has no CPU, and the honest answer is to ask.
-- Every provider goes through the *same* validation, so the recorded path cannot
-  be more permissive than the live one.
+- A new panel goes through the *same* validation (`draftToResult`) whether a
+  model or built-in matching read the request.
 
 ### Narration: computed numbers, computed words
 
@@ -353,7 +369,7 @@ lttb            point count, endpoints, ordering, spike preservation
 generator       determinism, range bounds, silence cutoff, aggregation sanity
 repair          edit distance, snapping, stream correction, refusal, ambiguity
 providers       draft validation, bogus viz fallback, clarification passthrough
-migrate         v1 → v4 upgrade (layouts, extraFields), schema validity
+migrate         older saved dashboards upgrade and stay schema-valid
 stats / narrate every number in a narration comes from the data, not the model
 registry        every chart type renders live + stale data without throwing
 topologyGraph   deterministic grouping, tidy-tree layout, health-level ranking
@@ -369,10 +385,13 @@ contrast        every token pair the chrome draws clears WCAG, both themes
 - The Map panel shows India only, on bundled outlines: no streets or place
   names, no geofences, no heatmap layer (ADR 0005). Outlines are credited to
   DataMeet (CC BY 4.0) and rebuilt with `scripts/build-india-outline.mjs`.
-- The serverless function is only live once `ANTHROPIC_API_KEY` is set on the
-  host; without it the demo uses the recorded and local providers. Its rate
-  limit is per function instance, so for a real cap add a Vercel Firewall rule
-  (see Deploying).
+- A model is used only once `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY` is set on
+  the host; without one the demo uses built-in matching. The rate limit is per
+  function instance, so for a real cap add a Vercel Firewall rule (see
+  Deploying).
+- "Silent" counts can differ between places: a device is stale after three missed
+  reports of the stream being shown, so a heartbeat count and a battery panel do
+  not agree.
 - Thresholds on snapshot visualizations colour values but have no marker line.
 - Perf numbers are instrumented and displayed, but no CI budget gate — and the
   frame p95 budget itself is not currently met at 24 panels (see Performance,

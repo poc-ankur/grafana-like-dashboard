@@ -90,11 +90,12 @@ logic where it lives; reserve Playwright for journeys that cross the whole app.
 
 `src/features/dashboards/domain/panelSpec.ts` is the single schema the panel
 editor writes, IndexedDB stores, the query layer reads, and the AI layer
-returns. Changing it means:
+builds from a model's intent. Changing it means:
 
 1. A migration in `src/features/dashboards/data/migrate.ts` plus a migration test.
 2. Checking every reader (editor, grid, query client, `repair.ts`, fixtures).
-3. Never trusting model output — it is `panelSpecSchema.parse`d, always.
+3. Never trusting model output — the reply goes through `parseIntent`, and the
+   panel built from it through `panelSpecSchema.parse`, always.
 
 ### 2.3 Honest data states
 
@@ -231,7 +232,9 @@ rationale is in [`docs/templates/definition-of-done.md`](docs/templates/definiti
 ## 8. What not to do
 
 - Do not add a backend, auth provider, or network call. The app is deliberately
-  client-only with a Worker-backed deterministic generator.
+  client-only with a Worker-backed deterministic generator. The one agreed
+  exception is `api/assistant.ts`
+  ([ADR 0006](docs/adr/0006-assistant-conversation.md)).
 - Do not introduce a component library or a CSS-in-JS runtime. Tailwind + tokens.
 - Do not replace uPlot. It was chosen for the 20+ panel performance target.
 - Do not weaken, disable, or route around the test-enforcement hook.

@@ -34,7 +34,7 @@ change to this file and the query client alone. Any feature that reaches past it
 has broken the only thing making this app backend-swappable.
 
 **`features/dashboards/domain/panelSpec.ts`** — the one contract. Written by the
-editor, stored in IndexedDB, read by the query layer, returned by the AI layer.
+editor, stored in IndexedDB, read by the query layer, built by the AI layer.
 A change here is a four-sided change and requires:
 
 1. A forward migration in `features/dashboards/data/migrate.ts`

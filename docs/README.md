@@ -4,6 +4,15 @@ Process documentation for humans and AI agents. The code-level instructions live
 in [`../CLAUDE.md`](../CLAUDE.md); this directory holds the role knowledge and
 the formats each role produces.
 
+## The system
+
+- [architecture.md](architecture.md) — architecture of the proof of concept, and a
+  proposed production design
+- [how-ai-works.md](how-ai-works.md) — the assistant in plain English
+
+Their pictures are in [`images/`](images/); each diagram has its `.svg` source
+beside it.
+
 ## Playbooks
 
 One per role. The matching subagent in [`../.claude/agents/`](../.claude/agents/)

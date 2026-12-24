@@ -32,8 +32,8 @@ could actually achieve here.
    handled, what the error response leaks, whether the response is schema-parsed
    before use, and whether an attacker-controlled prompt can make it emit
    something the client trusts.
-3. **Model output as data, never as instruction.** Output is `panelSpecSchema`
-   parsed. Verify the parse actually rejects — an unvalidated path from model
+3. **Model output as data, never as instruction.** Output is one intent,
+   parsed by `parseIntent`. Verify the parse actually rejects — an unvalidated path from model
    output to a rendered attribute or to persisted state is a genuine finding.
 4. **Client storage.** What goes into `localStorage` / `sessionStorage` /
    IndexedDB, whether anything sensitive would land there if a real backend
