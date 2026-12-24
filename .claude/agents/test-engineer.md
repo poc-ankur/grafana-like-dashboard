@@ -58,8 +58,8 @@ test it directly, with no DOM and no mocks.
   `makePanelSpec()` rather than hand-writing a spec that may not parse.
 - Playwright starts the dev server itself via `webServer` in
   `playwright.config.ts`. Do not start it manually.
-- The app has no backend. Nothing needs network mocking; the Worker generator
-  is the data source.
+- The Worker generator is the data source. The one request, `/api/assistant`, is
+  always stubbed (`withoutModel` in `e2e/fixtures.ts`); no test calls a model.
 
 ## Output
 

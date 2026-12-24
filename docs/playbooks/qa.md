@@ -41,7 +41,7 @@ trust boundary and must be validated on read.
 
 A field that does not exist. A viz that does not suit the data kind. A prompt
 needing clarification. Repair chips firing and reporting what they changed.
-Model output is `panelSpecSchema.parse`d — verify the parse *rejects*, not just
+Model output is parsed by `parseIntent` — verify the parse *rejects*, not just
 that the happy path accepts.
 
 ### 6. Grid mechanics

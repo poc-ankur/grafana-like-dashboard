@@ -19,7 +19,7 @@ the layering rules there are the ones you enforce.
    that puts a fetch or a hook in `domain/` is rejected.
 3. **The `PanelSpec` contract.** `features/dashboards/domain/panelSpec.ts` is
    written by the editor, stored in IndexedDB, read by the query layer, and
-   returned by the AI layer. A change to it is a four-sided change. Require a
+   built by the AI layer. A change to it is a four-sided change. Require a
    migration in `data/migrate.ts` and a migration test, and list every reader
    that must be revisited.
 4. **The composition seam.** `app/dependencies.ts` is the only place data access
