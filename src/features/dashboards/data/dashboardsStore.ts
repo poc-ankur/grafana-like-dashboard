@@ -72,6 +72,18 @@ export type DashboardNotice =
   | { kind: "dashboards-lost"; count: number; dropped: number; backedUp: boolean }
   | { kind: "edit-rejected" };
 
+/**
+ * The last destructive action the user can still take back. A delete remembers
+ * the dashboard it came from; a reset remembers the whole dashboard it replaced,
+ * or removed when that dashboard had no starting version to go back to.
+ */
+export type Undoable =
+  | { kind: "deleted"; dashboardId: string; removed: RemovedPanel }
+  | { kind: "reset"; before: Dashboard; removed: boolean };
+
+/** The guide bot's throwaway copy. While it is open nothing is written. */
+export const PRACTICE_ID = "practice";
+
 interface DashboardState {
   /** The active dashboard. */
   dashboard: Dashboard;
@@ -81,6 +93,12 @@ interface DashboardState {
   editingPanelId: string | null;
   /** What the user has to be told about their saved work, if anything. */
   notice: DashboardNotice | null;
+  /** What UndoToast offers to take back, if anything. */
+  undoable: Undoable | null;
+  /** What to put back when practice ends; null when not practising. */
+  practice: { dashboards: Dashboard[]; activeId: string } | null;
+  startPractice: () => void;
+  endPractice: () => void;
 
   hydrate: () => Promise<void>;
   dismissNotice: () => void;
@@ -88,6 +106,11 @@ interface DashboardState {
   updatePanel: (id: string, patch: Partial<PanelSpec>) => void;
   /** Returns what restorePanel needs to undo it, or null if nothing was deleted. */
   removePanel: (id: string) => RemovedPanel | null;
+  /** removePanel for the panel menu: also offers the undo on the page. The
+   *  assistant calls removePanel itself and offers its own in the conversation. */
+  deletePanel: (id: string) => void;
+  undo: () => void;
+  dismissUndo: () => void;
   /** Puts a deleted panel back on the active dashboard. False if it could not. */
   restorePanel: (removed: RemovedPanel) => boolean;
   duplicatePanel: (id: string) => void;
@@ -102,6 +125,11 @@ interface DashboardState {
 }
 
 export const useDashboard = create<DashboardState>((set, get) => {
+  /** Every write of the user's work goes through here, so practice cannot save. */
+  function save(list: Dashboard[], activeId: string): void {
+    if (!get().practice) persist(list, activeId);
+  }
+
   /**
    * The single write path every mutator funnels through. A dashboard that
    * fails `dashboardSchema` must never reach state or storage: if it did, the
@@ -130,8 +158,12 @@ export const useDashboard = create<DashboardState>((set, get) => {
       activeId: parsed.data.id,
       ...extra,
       notice: s.notice?.kind === "edit-rejected" ? null : s.notice,
+      // Putting back a whole dashboard would throw away this edit, so a reset
+      // can be undone only until the next one. A deleted panel goes back among
+      // whatever is there now, so its offer outlives edits to its dashboard.
+      undoable: s.undoable?.kind === "deleted" && s.undoable.dashboardId === parsed.data.id ? s.undoable : null,
     }));
-    persist(nextList, parsed.data.id);
+    save(nextList, parsed.data.id);
   }
 
   const initial = seedDashboards();
@@ -142,6 +174,38 @@ export const useDashboard = create<DashboardState>((set, get) => {
     hydrated: false,
     editingPanelId: null,
     notice: null,
+    undoable: null,
+    practice: null,
+
+    startPractice: () => {
+      const { practice, dashboards, activeId, dashboard } = get();
+      if (practice) return;
+      const name = `${dashboard.name.slice(0, 60)} (practice)`;
+      const copy: Dashboard = { ...dashboard, id: PRACTICE_ID, name };
+      set({ practice: { dashboards, activeId }, dashboards: [...dashboards, copy], dashboard: copy, activeId: PRACTICE_ID, editingPanelId: null, undoable: null });
+    },
+
+    endPractice: () => {
+      const { practice } = get();
+      if (!practice) return;
+      const dashboard = practice.dashboards.find((d) => d.id === practice.activeId) ?? practice.dashboards[0]!;
+      set({ practice: null, dashboards: practice.dashboards, activeId: dashboard.id, dashboard, editingPanelId: null, undoable: null });
+    },
+
+    dismissUndo: () => set({ undoable: null }),
+
+    undo: () => {
+      const { undoable, restorePanel } = get();
+      if (!undoable) return;
+      if (undoable.kind === "deleted") restorePanel(undoable.removed);
+      else commit(undoable.before, { editingPanelId: null });
+      set({ undoable: null });
+    },
+
+    deletePanel: (id) => {
+      const removed = get().removePanel(id);
+      if (removed) set({ undoable: { kind: "deleted", dashboardId: get().activeId, removed } });
+    },
 
     dismissNotice: () => set({ notice: null }),
 
@@ -335,10 +399,11 @@ export const useDashboard = create<DashboardState>((set, get) => {
     setEditing: (id) => set({ editingPanelId: id }),
 
     selectDashboard: (id) => {
+      if (id !== PRACTICE_ID) get().endPractice();
       const next = get().dashboards.find((d) => d.id === id);
       if (!next) return;
-      set({ dashboard: next, activeId: id, editingPanelId: null });
-      persist(get().dashboards, id);
+      set({ dashboard: next, activeId: id, editingPanelId: null, undoable: null });
+      save(get().dashboards, id);
     },
 
     // Restores the active dashboard to its seed. A dashboard with no seed (the
@@ -347,21 +412,24 @@ export const useDashboard = create<DashboardState>((set, get) => {
     // to the Fleet Overview *seed* instead would overwrite the user's
     // customised overview, because the two share the id "default".
     resetToSeed: () => {
-      const { activeId, dashboards } = get();
+      get().endPractice();
+      const { activeId, dashboards, dashboard: before } = get();
       const seed = seedById(activeId);
       if (seed) {
         commit(seed, { editingPanelId: null });
+        set({ undoable: { kind: "reset", before, removed: false } });
         return;
       }
       const remaining = dashboards.filter((d) => d.id !== activeId);
       const next = remaining.find((d) => d.id === "default") ?? remaining[0] ?? seedDashboards()[0]!;
       const list = remaining.length > 0 ? remaining : [next];
-      set({ dashboards: list, dashboard: next, activeId: next.id, editingPanelId: null });
-      persist(list, next.id);
+      set({ dashboards: list, dashboard: next, activeId: next.id, editingPanelId: null, undoable: { kind: "reset", before, removed: true } });
+      save(list, next.id);
     },
 
     /** 24 panels, for measuring the performance budget rather than asserting it. */
     loadStressDashboard: () => {
+      get().endPractice();
       const fields: Array<[string, string, PanelSpec["viz"]]> = [
         ["battery", "cell_temp_max_c", "timeseries"],
         ["battery", "soc_pct", "timeseries"],

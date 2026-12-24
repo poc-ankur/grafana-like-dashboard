@@ -13,6 +13,7 @@ import { offlinePanel, panelForAnswer } from "../domain/answer";
 import type { Place } from "../domain/control";
 import type { Reply, ResolvedSubject } from "../domain/conversation";
 import type { Intent } from "../domain/intent";
+import { appHelp } from "../../../shared/help/appHelp";
 import type { PanelChange } from "../domain/refine";
 import { detectRange } from "../domain/request";
 import { draftToResult, entriesForProject, toOption, withUnapplied } from "./providers";
@@ -137,6 +138,11 @@ export function carryOut(intent: Intent, prompt: string, ctx: RespondContext): R
 
     case "help":
       return help(fleetId);
+
+    case "guide": {
+      const answer = appHelp()?.byId(intent.id);
+      return answer ? { type: "guide", ...answer } : null;
+    }
 
     case "none":
       return notUnderstood(prompt, fleetId);

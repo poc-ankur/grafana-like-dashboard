@@ -8,6 +8,7 @@
  * The user can still change project afterwards.
  */
 
+import { helpTarget } from "../../../shared/help/targets";
 import { Select } from "../../../shared/ui/Select";
 import { useDashboard } from "../data/dashboardsStore";
 import { openDashboard } from "./openDashboard";
@@ -23,6 +24,7 @@ export function DashboardSwitcher() {
       </label>
       <Select
         id="dashboard-switcher"
+        {...helpTarget("dashboard")}
         value={activeId}
         onChange={(e) => openDashboard(e.target.value)}
       >

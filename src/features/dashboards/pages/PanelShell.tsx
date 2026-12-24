@@ -11,8 +11,9 @@ import { Chip } from "../../../shared/ui/Chip";
 import type { HTMLAttributes, ReactNode } from "react";
 import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow, TrackData } from "../../../shared/query/types";
 import { ago, clockHM } from "../../../shared/time";
-import { reportingLevel } from "../domain/orbitChrome";
 import { Icon } from "../../../shared/ui/Icon";
+import { helpTarget } from "../../../shared/help/targets";
+import { SilentCount } from "./SilentCount";
 
 /** Makes the header the grip the panel is dragged by. */
 export interface DragGrip {
@@ -177,6 +178,7 @@ export function PanelShell({
         (fill ? " h-full" : "")
       }
       aria-busy={result.status === "loading"}
+      data-panel-state={result.status}
     >
       {/* With an actions strip floating over the top-right corner, keep the
           header clear of the two icons that are always showing. */}
@@ -185,15 +187,17 @@ export function PanelShell({
         {...dragGrip?.listeners}
         title={dragGrip ? "Drag to move · or focus the panel and press Space" : undefined}
         className={
-          "mb-3 flex items-start justify-between gap-2" +
+          "panel-head mb-3 flex items-start justify-between gap-2" +
           (actions ? " pr-12" : "") +
           (dragGrip ? " cursor-grab touch-none select-none active:cursor-grabbing" : "")
         }
       >
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
+            {/* A mouse gets the grab cursor over the header; a finger gets this. */}
+            {dragGrip && <Icon name="grip" className="panel-grip shrink-0 text-[12px] text-muted" />}
             {ai && <AiBadge prompt={ai.prompt} />}
-            <h2 className="truncate text-[15px] font-medium text-ink @max-[260px]:text-[13px] @max-[260px]:line-clamp-2 @max-[260px]:whitespace-normal" title={title}>
+            <h2 className="panel-title truncate text-[15px] font-medium text-ink @max-[260px]:text-[13px] @max-[260px]:line-clamp-2 @max-[260px]:whitespace-normal" title={title}>
               {title}
             </h2>
           </div>
@@ -210,7 +214,7 @@ export function PanelShell({
           {refreshing && (
             <span
               aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent-mark"
+              className="panel-updating h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent-mark"
               title="Updating"
             />
           )}
@@ -287,46 +291,14 @@ export function PanelShell({
       </div>
 
       {result.status === "ok" && (
-        <footer className="mt-2 flex h-[22px] shrink-0 items-center justify-between gap-2">
-          {/* One line, always — a wrapping footer steals height from small panels,
-              which is how a stat tile ends up with its number cut in half. But
-              this is the line that keeps the product honest, so it is never
-              truncated: on a narrow panel it shortens to "N silent" (the count is
-              what matters) and the full sentence stays in the tooltip. */}
-          <p
-            // Amber for a few silent devices, red once a tenth or more are — the
-            // same reporting rule the Orbit dial and Ledger use.
-            className={
-              "shrink-0 text-[12px] whitespace-nowrap " +
-              (reportingLevel(100 * (1 - result.freshness.staleCount / Math.max(result.freshness.totalCount, 1))) === "crit" ? "text-crit-ink" : "text-warn-ink")
-            }
-            title={
-              result.freshness.staleCount > 0
-                ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices have sent nothing for over three reporting intervals. They are excluded from this panel, not drawn as zero.`
-                : undefined
-            }
-          >
-            {result.freshness.staleCount > 0 && (
-              <>
-                <span className="@max-[260px]:hidden">
-                  {result.freshness.staleCount}/{result.freshness.totalCount} not reporting
-                </span>
-                <span className="hidden @max-[260px]:inline @max-[110px]:hidden" aria-hidden="true">
-                  {result.freshness.staleCount} silent
-                </span>
-                {/* Only the very narrowest tiles (under ~110px of footer): the count
-                    alone, coloured by severity; the sentence is the tooltip. Wider
-                    tiles keep "N silent", since a bare number says nothing. */}
-                <span className="hidden items-center gap-1 @max-[110px]:inline-flex" aria-hidden="true">
-                  <Icon name="dot" className="text-[5px]" />
-                  {result.freshness.staleCount}
-                </span>
-              </>
-            )}
-          </p>
+        <footer className="relative mt-2 flex h-[22px] shrink-0 items-center justify-between gap-2">
+          {/* One line, always: a wrapping footer steals height from small panels,
+              which is how a stat tile ends up with its number cut in half. */}
+          <SilentCount freshness={result.freshness} />
           {onInvestigate && (
             <button
               type="button"
+              {...helpTarget("investigate")}
               onClick={onInvestigate}
               // Revealed on hover or focus where a pointer exists (twelve always-on Investigate
               // buttons across the stat row are noise); always shown on touch, and a
@@ -343,7 +315,10 @@ export function PanelShell({
               }
             >
               <span className="@max-[170px]:hidden">Investigate</span>
-              <Icon name="sparkle" className="hidden text-[11px] @max-[170px]:inline" />
+              {/* Hidden by a wrapper: the icon font's own display would win on the icon. */}
+              <span className="hidden @max-[170px]:inline">
+                <Icon name="sparkle" className="text-[11px]" />
+              </span>
             </button>
           )}
         </footer>

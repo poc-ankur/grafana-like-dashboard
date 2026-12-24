@@ -47,6 +47,7 @@ export function DeviceContextBar() {
         >
           <button
             type="button"
+            data-guide="back"
             onClick={() => setDevice(null)}
             className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[var(--radius-control)] border border-accent-mark bg-surface px-2.5 text-[13px] font-medium text-accent-text hover:bg-sunken"
           >

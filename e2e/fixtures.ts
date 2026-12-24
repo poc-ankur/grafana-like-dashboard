@@ -23,8 +23,21 @@ export async function withoutModel(page: Page): Promise<void> {
   await page.route('**/api/assistant', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not configured"}' }))
 }
 
+/**
+ * A browser that has been here before and wants no tips. The first-visit cards
+ * push the page down and a tip can cover part of it, so a test that is not about
+ * them must not meet them. Keys from src/app/guideStore.ts.
+ */
+async function asReturningUser(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem('byteprism.welcomeSeen', '1')
+    localStorage.setItem('byteprism.tipsOff', '1')
+  })
+}
+
 /** Signs in through the form and waits for the dashboard to be interactive. */
-export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
+export async function signIn(page: Page, path = '/dashboards', { firstVisit = false } = {}): Promise<void> {
+  if (!firstVisit) await asReturningUser(page)
   await withoutModel(page)
   await page.goto(path)
 

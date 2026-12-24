@@ -2,6 +2,8 @@
  *  reply types with the actions that belong to it. */
 
 import type { ReactNode } from "react";
+import { appHelp } from "../../../shared/help/appHelp";
+import { useAssistant } from "../data/assistantStore";
 import { getFleet } from "../../../shared/catalog/fleet";
 import { useScope } from "../../../shared/scope/scopeStore";
 import type { RangeKey } from "../../../shared/time";
@@ -50,6 +52,7 @@ interface Props {
 
 export function AssistantMessage(props: Props) {
   const { message, busy, actions } = props;
+  const explain = useAssistant((x) => x.explain);
   if (message.role === "user") {
     return (
       <li className="self-end max-w-[88%] rounded-[12px] rounded-br-[4px] bg-accent-weak px-3 py-2 text-[13px] leading-relaxed break-words text-ink">
@@ -82,6 +85,34 @@ export function AssistantMessage(props: Props) {
   if (reply.type === "answer") return <AnswerMessage id={message.id} reply={reply} busy={busy} latest={props.latest} actions={actions} />;
 
   if (reply.type === "preview") return <Preview {...props} id={message.id} reply={reply} />;
+
+  if (reply.type === "guide") {
+    const chip = "min-h-[36px] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-left text-[13px] text-ink hover:bg-sunken";
+    const { topicId, lessonId } = reply;
+    return (
+      <li className="rounded-[var(--radius-control)] bg-sunken p-3 text-[13px] leading-relaxed text-ink">
+        <p className="font-semibold">{reply.title}</p>
+        <p className="mt-1">{reply.text}</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {topicId && reply.canShow && (
+            <button type="button" className={chip} onClick={() => appHelp()?.show(topicId)}>
+              Show me
+            </button>
+          )}
+          {lessonId && (
+            <button type="button" className={chip} onClick={() => appHelp()?.start(lessonId)}>
+              Walk me through it
+            </button>
+          )}
+          {reply.more.map((m) => (
+            <button key={m.id} type="button" className={chip} onClick={() => void explain(m.id)}>
+              {m.title}
+            </button>
+          ))}
+        </div>
+      </li>
+    );
+  }
 
   if (reply.type === "moved") {
     return (
@@ -257,7 +288,7 @@ function Preview({ id, reply, live, busy, panelIds, actions }: Props & { id: str
             </button>
           </>
         ) : (
-          <button type="button" disabled={busy} onClick={() => actions.onAdd(id, reply)} className={primary}>
+          <button type="button" data-guide="add-preview" disabled={busy} onClick={() => actions.onAdd(id, reply)} className={primary}>
             Add to dashboard
             <span className="sr-only">: {spec.title}</span>
           </button>

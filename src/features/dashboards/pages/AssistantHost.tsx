@@ -6,6 +6,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useGuide } from "../../../app/guideStore";
+import { findHelpTarget } from "../../../shared/help/targets";
 import { useUi } from "../../../app/uiStore";
 import { arriveAt } from "../../../shared/ui/arrive";
 import { useDashboard } from "../data/dashboardsStore";
@@ -40,6 +42,7 @@ function showPanel(panelId: string, frames = SHOW_FRAMES) {
  *  stands for, so asking and clicking cannot come to differ. */
 const can: AssistantDockProps["can"] = {
   go: (place) => {
+    useGuide.getState().used("type-to-move");
     if (place.dashboardId !== useDashboard.getState().activeId) openDashboard(place.dashboardId);
     const scope = useScope.getState();
     if (place.fleetId !== scope.fleetId) scope.setFleet(place.fleetId);
@@ -59,13 +62,18 @@ const can: AssistantDockProps["can"] = {
   update: (id, { title, viz, query, options, meta }) => useDashboard.getState().updatePanel(id, { title, viz, query, options, meta }),
 };
 
+function added(spec: PanelSpec) {
+  useDashboard.getState().addPanel(spec);
+  // Only where panels can be moved: a narrow page stacks them.
+  if (findHelpTarget("move-panel")) useGuide.getState().noticed("panel-added");
+}
+
 export function AssistantHost({ overlay }: { overlay: boolean }) {
   const open = useUi((s) => s.assistantOpen);
   const dashView = useUi((s) => s.dashView);
   const close = useUi((s) => s.closeAssistant);
   const panels = useDashboard((s) => s.dashboard.panels);
   const editing = useDashboard((s) => s.editingPanelId !== null);
-  const addPanel = useDashboard((s) => s.addPanel);
   const activeId = useDashboard((s) => s.activeId);
   const saved = useDashboard((s) => s.dashboards);
   const dashboards = useMemo(() => saved.map((d) => ({ id: d.id, name: d.name, projectId: d.projectId ?? null })), [saved]);
@@ -104,7 +112,7 @@ export function AssistantHost({ overlay }: { overlay: boolean }) {
           overlay={overlay}
           covered={editing}
           renderPreview={renderPreview}
-          onAdd={addPanel}
+          onAdd={added}
           onEdit={setEditing}
           onShow={(id) => showPanel(id)}
         />

@@ -7,6 +7,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { appHelp } from "../shared/help/appHelp";
+import { useCoach } from "../features/guide/data/coachStore";
 import { FLEETS } from "../shared/catalog/fleet";
 import { RANGES } from "../shared/time";
 import { useDashboard } from "../features/dashboards/data/dashboardsStore";
@@ -14,6 +16,7 @@ import { useScope } from "../shared/scope/scopeStore";
 import { DASH_VIEWS } from "../features/dashboards/domain/panelSpec";
 import { DASH_VIEW_LABELS } from "../features/dashboards/views/labels";
 import { openDashboard } from "../features/dashboards/pages/openDashboard";
+import { useGuide } from "./guideStore";
 import { useUi } from "./uiStore";
 import { SHOW_AUTO_FIT } from "./featureFlags";
 
@@ -41,6 +44,8 @@ export function CommandPalette() {
   const requestAutoFit = useUi((s) => s.requestAutoFit);
   const setDashView = useUi((s) => s.setDashView);
   const openAssistant = useUi((s) => s.openAssistant);
+  const openHelp = useGuide((s) => s.openHelp);
+  const usedFeature = useGuide((s) => s.used);
   const resetToSeed = useDashboard((s) => s.resetToSeed);
   const loadStress = useDashboard((s) => s.loadStressDashboard);
   const dashboards = useDashboard((s) => s.dashboards);
@@ -48,6 +53,10 @@ export function CommandPalette() {
   const commands = useMemo<Command[]>(
     () => [
       { id: "ask", label: "Ask the assistant", hint: "ask a question or describe a panel", run: () => openAssistant() },
+      { id: "guide", label: "Walk me through the app", run: () => useCoach.getState().open() },
+      { id: "what-is", label: "What is this? Point at something", run: () => appHelp()?.pick() },
+      { id: "help", label: "Open help", hint: "how everything works", run: () => openHelp() },
+      { id: "shortcuts", label: "Show keyboard shortcuts", hint: "?", run: () => openHelp("shortcuts") },
       ...dashboards.map((d) => ({
         id: `dash-${d.id}`,
         label: `Open dashboard: ${d.name}`,
@@ -76,7 +85,7 @@ export function CommandPalette() {
       { id: "fault-error", label: "Demo: show every panel as failed", run: () => setForcedFault("error") },
       { id: "fault-none", label: "Demo: show panels normally again", run: () => setForcedFault(null) },
     ],
-    [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView, openAssistant],
+    [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView, openAssistant, openHelp],
   );
 
   const matches = useMemo(() => {
@@ -89,6 +98,7 @@ export function CommandPalette() {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        usedFeature("command-list");
         restoreTo.current = document.activeElement as HTMLElement;
         setOpen((v) => !v);
         setFilter("");
@@ -97,7 +107,7 @@ export function CommandPalette() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [usedFeature]);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();

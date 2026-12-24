@@ -12,6 +12,7 @@
  */
 
 import { z } from "zod";
+import { GUIDE_IDS } from "../../../shared/help/guideIds";
 import { getDevice } from "../../../shared/catalog/fleet";
 import { VIZ_IDS } from "../../../shared/charts/vizIds";
 import { RANGES, type RangeKey } from "../../../shared/time";
@@ -137,6 +138,8 @@ const intentSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("delete"), panel: word(80) }),
   z.object({ intent: z.literal("clarify"), options: z.array(option).max(20), ask: oneOf(QUESTIONS) }),
   z.object({ intent: z.literal("help") }),
+  // How to use the app. One id from a fixed list, never an explanation of its own.
+  z.object({ intent: z.literal("guide"), id: z.enum(GUIDE_IDS as [string, ...string[]]) }),
   z.object({ intent: z.literal("none") }),
 ]);
 export type Intent = z.infer<typeof intentSchema>;

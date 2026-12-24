@@ -9,6 +9,7 @@
 import { useRef, useState } from "react";
 import { useUi } from "../../../app/uiStore";
 import { useScope } from "../../../shared/scope/scopeStore";
+import { helpTarget } from "../../../shared/help/targets";
 import { Icon } from "../../../shared/ui/Icon";
 import { checkModel, useModelStatus } from "../data/modelStatus";
 import { questionsFor, suggestionsFor } from "../domain/suggestions";
@@ -55,6 +56,7 @@ export function AskBar() {
         </label>
         <input
           id="ask"
+          {...helpTarget("ask")}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Ask about your fleet or describe a panel"

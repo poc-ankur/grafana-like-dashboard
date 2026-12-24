@@ -14,3 +14,11 @@ export const DASH_VIEW_LABELS: Record<DashView, string> = {
   topology: "Topology",
   board: "Board",
 };
+
+/** What each view is best for, in one line: the names alone do not say. */
+export const DASH_VIEW_HINTS: Record<DashView, string> = {
+  orbit: "Is the fleet healthy?",
+  ledger: "What is near a limit?",
+  topology: "Which group is it?",
+  board: "Just the panels",
+};
