@@ -39,7 +39,7 @@ test('"Use demo account" signs in with one more tap', async ({ page }) => {
   await page.goto('/login')
   await page.getByRole('button', { name: 'Use demo account' }).click()
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
 })
 
 test.describe('product tour (desktop)', () => {
@@ -135,7 +135,7 @@ test.describe('theme handoff', () => {
     await expect(boot).toBeVisible()
     expect(await boot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(formCanvas)
 
-    await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   })
 

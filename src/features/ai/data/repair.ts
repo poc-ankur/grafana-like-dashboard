@@ -14,7 +14,9 @@
 import { catalogEntries, fieldExists, type CatalogEntry } from "../../dashboards/domain/panelSpec";
 
 export interface Repair {
-  what: "stream" | "field";
+  /** The last two correct nothing: they report a part of the request the panel
+   *  leaves out, and a reading the project never sends. */
+  what: "stream" | "field" | "cohort" | "unapplied" | "unavailable";
   from: string;
   to: string;
   note: string;
@@ -61,8 +63,59 @@ export function scoreEntry(entry: CatalogEntry, text: string): number {
   return best;
 }
 
-export function rankFields(text: string, limit = 4): CatalogEntry[] {
-  return catalogEntries()
+function entryWords(entry: CatalogEntry): Set<string> {
+  return new Set(normalise(`${entry.label} ${entry.stream} ${entry.field}`).split(" "));
+}
+
+function typoDistance(entry: CatalogEntry, needle: string): number {
+  return Math.min(editDistance(normalise(entry.field), needle), editDistance(normalise(entry.label), needle));
+}
+
+function isTypoOf(entry: CatalogEntry, needle: string): boolean {
+  const allowed = needle.length >= 8 ? 2 : needle.length >= 5 ? 1 : 0;
+  return allowed > 0 && typoDistance(entry, needle) <= allowed;
+}
+
+/**
+ * The only entry that has every word asked for (or, failing that, the closest
+ * one a typo away). "motor temperature" names one reading even though the
+ * controller's temperature scores close behind it; "temperature" names several.
+ * `extreme` settles a max/min pair of the same reading: "max cell temperature".
+ */
+export function onlyFullMatch(text: string, entries: CatalogEntry[], extreme?: "max" | "min"): CatalogEntry | null {
+  const needle = normalise(text);
+  if (!needle) return null;
+  const full = entries.filter((e) => {
+    const words = entryWords(e);
+    return needle.split(" ").every((w) => words.has(w));
+  });
+  if (full.length === 1) return full[0]!;
+  if (full.length > 1) {
+    const oneStream = full.every((e) => e.stream === full[0]!.stream);
+    const settled = extreme && oneStream ? full.filter((e) => entryWords(e).has(extreme)) : [];
+    return settled.length === 1 ? settled[0]! : null;
+  }
+  const typos = entries.filter((e) => isTypoOf(e, needle)).sort((a, b) => typoDistance(a, needle) - typoDistance(b, needle));
+  const [first, second] = typos;
+  if (!first || (second && typoDistance(second, needle) === typoDistance(first, needle))) return null;
+  return first;
+}
+
+/**
+ * Is this match good enough to act on? Ranking always has a winner, however
+ * poor, so the winner alone proves nothing. "strong" is most of the words, or a
+ * typo in one; "weak" is worth offering as a choice; "none" is not a match.
+ */
+export function matchStrength(entry: CatalogEntry, text: string): "strong" | "weak" | "none" {
+  const needle = normalise(text);
+  if (isTypoOf(entry, needle)) return "strong";
+  const words = entryWords(entry);
+  if (!needle.split(" ").some((w) => words.has(w))) return "none";
+  return scoreEntry(entry, text) >= 45 ? "strong" : "weak";
+}
+
+export function rankFields(text: string, limit = 4, entries: CatalogEntry[] = catalogEntries()): CatalogEntry[] {
+  return entries
     .map((entry) => ({ entry, score: scoreEntry(entry, text) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
@@ -125,8 +178,8 @@ export function repairField(stream: string, fieldKey: string): RepairOutcome {
  * catalog entries scoring nearly the same means the user said something like
  * "temperature" and there are three of them.
  */
-export function ambiguousMatches(text: string, within = 12): CatalogEntry[] {
-  const scored = catalogEntries()
+export function ambiguousMatches(text: string, within = 12, entries: CatalogEntry[] = catalogEntries()): CatalogEntry[] {
+  const scored = entries
     .map((entry) => ({ entry, score: scoreEntry(entry, text) }))
     .sort((a, b) => b.score - a.score);
 

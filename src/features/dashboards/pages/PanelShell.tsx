@@ -7,15 +7,25 @@
  * will ever be added.
  */
 
-import type { ReactNode } from "react";
-import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow } from "../../../shared/query/types";
-import { ago } from "../../../shared/time";
+import { Chip } from "../../../shared/ui/Chip";
+import type { HTMLAttributes, ReactNode } from "react";
+import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow, TrackData } from "../../../shared/query/types";
+import { ago, clockHM } from "../../../shared/time";
 import { reportingLevel } from "../domain/orbitChrome";
 import { Icon } from "../../../shared/ui/Icon";
 
+/** Makes the header the grip the panel is dragged by. */
+export interface DragGrip {
+  ref: (element: HTMLElement | null) => void;
+  listeners: HTMLAttributes<HTMLElement> | undefined;
+}
+
 interface PanelShellProps {
+  dragGrip?: DragGrip;
   title: string;
   subtitle?: string;
+  /** The raw stream.field and its catalog description, for the tooltip. */
+  subtitleDetail?: string;
   result: QueryResult;
   /** A later fetch is in flight for the data already on screen (live tick,
    *  filter change) — shows a quiet dot, never tears the panel down to a
@@ -24,13 +34,15 @@ interface PanelShellProps {
   /** Stretch the body to the panel's height, for panels inside the grid. */
   fill?: boolean;
   /** Rendered only in the ok state, so children never handle undefined data. */
-  children: (data: { series: Series[]; rows: SnapshotRow[]; freshness: Freshness }) => ReactNode;
+  children: (data: { series: Series[]; rows: SnapshotRow[]; freshness: Freshness; track?: TrackData }) => ReactNode;
+  /** Words for an empty reason this kind of panel explains differently. */
+  emptyCopy?: Partial<Record<EmptyReason, { title: string; body: string }>>;
   onClearFilters?: () => void;
   onWidenRange?: () => void;
-  onExplain?: () => void;
-  explaining?: boolean;
-  summary?: { text: string; source: "model" | "computed" } | null;
-  onDismissSummary?: () => void;
+  onInvestigate?: () => void;
+  /** Keep Investigate in sight rather than on hover: there is one panel to look
+   *  at, not a board of them. */
+  investigateShown?: boolean;
   /** Slot for the grid's drag handle and panel menu. */
   actions?: ReactNode;
   /** Set when the panel was made from a prompt. Provenance, not a state: it
@@ -57,7 +69,7 @@ function AiBadge({ prompt }: { prompt: string | null }) {
 const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "clear" | "widen" }> = {
   "no-devices": {
     title: "No devices match these filters",
-    body: "Nothing in scope reports this stream. Loosen a filter to bring devices back.",
+    body: "No device in this project matches the current filters. Loosen one to bring devices back.",
     action: "clear",
   },
   "no-data-in-range": {
@@ -66,10 +78,45 @@ const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "c
     action: "widen",
   },
   "never-reported": {
-    title: "This stream has never reported",
-    body: "The devices in scope have not sent this stream at all. Check the device, or pick another stream.",
+    title: "This project doesn't send this stream",
+    body: "None of the devices in scope has ever reported it (a truck stream on a scooter project, say). Switch project or pick another stream.",
   },
 };
+
+/**
+ * The words-only states: empty, error, and all-silent stale. A stat tile is
+ * ~136px wide and ~145px tall, too small for a heading plus a sentence of
+ * explanation, which used to overflow it. Centred, the overflow ran off both
+ * ends and cut the heading too. So below 260px the explanation is visually
+ * hidden but still read out, and the heading carries it as a tooltip.
+ * `justify-center-safe` keeps the heading on screen if anything still
+ * overflows.
+ */
+function StateMessage({
+  heading,
+  headingClassName,
+  explanation,
+  mono = false,
+  children,
+}: {
+  heading: ReactNode;
+  headingClassName: string;
+  explanation: string;
+  mono?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex h-full min-w-0 flex-col items-start justify-center-safe gap-1.5 py-2">
+      <p className={"text-[13px] font-medium " + headingClassName} title={explanation}>
+        {heading}
+      </p>
+      <p className={"max-w-[46ch] text-[12px] leading-relaxed text-muted @max-[260px]:sr-only" + (mono ? " font-mono" : "")}>
+        {explanation}
+      </p>
+      {children}
+    </div>
+  );
+}
 
 function Skeleton() {
   return (
@@ -90,16 +137,16 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 
   if (freshness.stale) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 text-[12px] text-warn-ink">
+      <Chip tone="warn" dot={false} className="shrink-0">
         <Icon name="clock" className="text-[10px]" />
-        stale · {label}
-      </span>
+        stale · last data {label}
+      </Chip>
     );
   }
 
   return (
-    <span className="@max-[300px]:hidden shrink-0 text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
-      {label}
+    <span className="@max-[300px]:hidden shrink-0" title={`Expected every ${freshness.expectedEverySec}s`}>
+      <Chip>{label}</Chip>
     </span>
   );
 }
@@ -107,36 +154,46 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 export function PanelShell({
   title,
   subtitle,
+  subtitleDetail,
   result,
   refreshing = false,
   fill = false,
   children,
+  emptyCopy,
   onClearFilters,
   onWidenRange,
-  onExplain,
-  explaining,
-  summary,
-  onDismissSummary,
+  onInvestigate,
+  investigateShown = false,
   actions,
   ai,
+  dragGrip,
 }: PanelShellProps) {
   const body = fill ? "min-h-0 flex-1 overflow-hidden @container" : "@container";
 
   return (
     <section
       className={
-        "card-edge group @container relative flex flex-col rounded-[var(--radius-panel)] p-[var(--spacing-panel)]" +
+        "panel-card group @container relative flex flex-col rounded-[var(--radius-card)] p-[var(--spacing-panel)]" +
         (fill ? " h-full" : "")
       }
       aria-busy={result.status === "loading"}
     >
       {/* With an actions strip floating over the top-right corner, keep the
-          header clear of the one icon that is always showing. */}
-      <header className={"mb-2.5 flex items-start justify-between gap-2" + (actions ? " pr-8" : "")}>
+          header clear of the two icons that are always showing. */}
+      <header
+        ref={dragGrip?.ref}
+        {...dragGrip?.listeners}
+        title={dragGrip ? "Drag to move · or focus the panel and press Space" : undefined}
+        className={
+          "mb-3 flex items-start justify-between gap-2" +
+          (actions ? " pr-12" : "") +
+          (dragGrip ? " cursor-grab touch-none select-none active:cursor-grabbing" : "")
+        }
+      >
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
             {ai && <AiBadge prompt={ai.prompt} />}
-            <h2 className="truncate text-[14px] font-semibold text-ink @max-[260px]:line-clamp-2 @max-[260px]:whitespace-normal" title={title}>
+            <h2 className="truncate text-[15px] font-medium text-ink @max-[260px]:text-[13px] @max-[260px]:line-clamp-2 @max-[260px]:whitespace-normal" title={title}>
               {title}
             </h2>
           </div>
@@ -144,7 +201,7 @@ export function PanelShell({
               truncated lines is worse than one, and the full string is
               still one hover away. */}
           {subtitle && (
-            <p className="@max-[200px]:hidden mt-0.5 truncate font-mono text-[12px] text-muted" title={subtitle}>
+            <p className="@max-[200px]:hidden mt-0.5 truncate text-[12px] text-muted" title={subtitleDetail ? `${subtitle}\n${subtitleDetail}` : subtitle}>
               {subtitle}
             </p>
           )}
@@ -166,9 +223,7 @@ export function PanelShell({
         {result.status === "loading" && <Skeleton />}
 
         {result.status === "empty" && (
-          <div className="flex h-full min-w-0 flex-col items-start justify-center gap-1.5 py-2">
-            <p className="text-[13px] font-medium text-ink">{EMPTY_COPY[result.reason].title}</p>
-            <p className="max-w-[46ch] text-[12px] leading-relaxed text-muted">{EMPTY_COPY[result.reason].body}</p>
+          <StateMessage heading={emptyCopy?.[result.reason]?.title ?? EMPTY_COPY[result.reason].title} headingClassName="text-ink" explanation={emptyCopy?.[result.reason]?.body ?? EMPTY_COPY[result.reason].body}>
             {EMPTY_COPY[result.reason].action === "clear" && onClearFilters && (
               <button
                 type="button"
@@ -187,16 +242,21 @@ export function PanelShell({
                 Widen to the next range
               </button>
             )}
-          </div>
+          </StateMessage>
         )}
 
         {result.status === "error" && (
-          <div className="flex h-full flex-col items-start justify-center gap-1.5 py-2">
-            <p className="flex items-center gap-1.5 text-[13px] font-medium text-crit-ink">
-              <Icon name="error" className="text-[14px]" />
-              Query failed
-            </p>
-            <p className="max-w-[46ch] font-mono text-[12px] leading-relaxed text-muted">{result.error.message}</p>
+          <StateMessage
+            heading={
+              <>
+                <Icon name="error" className="text-[14px]" />
+                Query failed
+              </>
+            }
+            headingClassName="flex items-center gap-1.5 text-crit-ink"
+            explanation={result.error.message}
+            mono
+          >
             <button
               type="button"
               onClick={result.retry}
@@ -204,10 +264,26 @@ export function PanelShell({
             >
               Retry
             </button>
-          </div>
+          </StateMessage>
         )}
 
-        {result.status === "ok" && children({ series: result.series, rows: result.rows, freshness: result.freshness })}
+        {result.status === "ok" && !result.track && result.series.length === 0 && result.rows.length === 0 ? (
+          // The stale state with nothing to draw: every device in scope was
+          // A map is not such a case: it still shows each device where it was.
+          // silent for the whole window. Said in words, so it cannot be read
+          // as an empty chart or a quiet fleet.
+          <StateMessage
+            heading={
+              result.freshness.totalCount === 1
+                ? "This device has been silent for the whole window"
+                : `All ${result.freshness.totalCount} devices in scope have been silent for the whole window`
+            }
+            headingClassName="text-warn-ink"
+            explanation={`Last data ${clockHM(result.freshness.lastAt)} (${ago(result.freshness.lastAt)}). Nothing is drawn rather than a line they did not send.`}
+          />
+        ) : (
+          result.status === "ok" && children({ series: result.series, rows: result.rows, freshness: result.freshness, track: result.track })
+        )}
       </div>
 
       {result.status === "ok" && (
@@ -226,7 +302,7 @@ export function PanelShell({
             }
             title={
               result.freshness.staleCount > 0
-                ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices are not reporting and are excluded from this panel`
+                ? `${result.freshness.staleCount} of ${result.freshness.totalCount} devices have sent nothing for over three reporting intervals. They are excluded from this panel, not drawn as zero.`
                 : undefined
             }
           >
@@ -248,42 +324,29 @@ export function PanelShell({
               </>
             )}
           </p>
-          {onExplain && (
+          {onInvestigate && (
             <button
               type="button"
-              onClick={onExplain}
-              disabled={explaining}
-              // Revealed on hover or focus where a pointer exists (twelve always-on Explain
+              onClick={onInvestigate}
+              // Revealed on hover or focus where a pointer exists (twelve always-on Investigate
               // buttons across the stat row are noise); always shown on touch, and a
               // keyboard user reaches it, which reveals it.
               // In the narrowest tiles the footer is ~75px wide: the silent-device count
-              // plus a 63px text button cannot share the line (the button ran off the
+              // plus a text button cannot share the line (the button ran off the
               // panel and under the resize grip). There it collapses to an icon, and
               // the aria-label keeps the accessible name.
-              aria-label={explaining ? "Reading…" : "Explain"}
-              className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink focus-visible:opacity-100 disabled:opacity-60 @max-[170px]:inline-flex @max-[170px]:size-[22px] @max-[170px]:items-center @max-[170px]:justify-center @max-[170px]:p-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+              aria-label={`Investigate ${title}`}
+              title="Investigate in the assistant"
+              className={
+                "shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[12px] text-muted hover:text-ink focus-visible:opacity-100 @max-[170px]:inline-flex @max-[170px]:size-[22px] @max-[170px]:items-center @max-[170px]:justify-center @max-[170px]:p-0" +
+                (investigateShown ? "" : " [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100")
+              }
             >
-              <span className="@max-[170px]:hidden">{explaining ? "Reading…" : "Explain"}</span>
+              <span className="@max-[170px]:hidden">Investigate</span>
               <Icon name="sparkle" className="hidden text-[11px] @max-[170px]:inline" />
             </button>
           )}
         </footer>
-      )}
-
-      {summary && (
-        <div className="mt-2 rounded-[8px] bg-sunken p-2.5">
-          <p className="text-[12px] leading-relaxed text-ink">{summary.text}</p>
-          <div className="mt-1.5 flex items-center justify-between">
-            <span className="text-[12px] text-muted">
-              {summary.source === "model" ? "phrased by model · figures computed" : "computed locally"}
-            </span>
-            {onDismissSummary && (
-              <button type="button" onClick={onDismissSummary} className="text-[12px] text-muted hover:text-ink">
-                Dismiss
-              </button>
-            )}
-          </div>
-        </div>
       )}
     </section>
   );

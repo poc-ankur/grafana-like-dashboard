@@ -15,14 +15,18 @@ import { ScopeBar } from '../../scope/pages/ScopeBar'
 import { useUrlSync } from '../../scope/useUrlSync'
 import { useDashViewUrlSync } from '../../../app/useDashViewUrlSync'
 import { AskBar } from '../../ai/pages/AskBar'
+import { AssistantHost } from './AssistantHost'
 import { PanelEditor } from './PanelEditor'
 import { DashboardNotice } from './DashboardNotice'
+import { DashboardSwitcher } from './DashboardSwitcher'
+import { useOpenDashboardProject } from './useOpenDashboardProject'
 import { useDashboard } from '../data/dashboardsStore'
 import { useScope } from '../../../shared/scope/scopeStore'
 import { useUi } from '../../../app/uiStore'
 import { SHOW_SHARE } from '../../../app/featureFlags'
 import { DASH_VIEW_PAGES } from '../views'
 import { Icon } from '../../../shared/ui/Icon'
+import { useMediaQuery } from '../../../shared/ui/useMediaQuery'
 import { busyQueryCount } from '../../../shared/query/queryClient'
 import { snapshot, startMeasuring, type PerfSnapshot } from '../../../shared/perf'
 
@@ -72,17 +76,21 @@ function PerfReadout() {
 
   return (
     <p className="font-mono text-[12px] text-muted">
-      {panelCount} panels · frame p50 {perf.frameP50}ms · p95{' '}
-      <span className={budget ? 'text-ok-ink' : 'text-warn-ink'}>{perf.frameP95}ms</span> · query p95 {perf.queryP95}ms ·{' '}
-      {perf.longTasks} long tasks
+      {panelCount} panels · typical screen update {perf.frameP50}ms · slowest 5%{' '}
+      <span className={budget ? 'text-ok-ink' : 'text-warn-ink'}>{perf.frameP95}ms</span> · slowest 5% of data loads {perf.queryP95}ms ·{' '}
+      {perf.longTasks} freezes
     </p>
   )
 }
 
 /** Share copies the current URL (scope, range and view all live in it);
- *  New panel hands focus to the ask bar, the fast route to a panel. */
+ *  Assistant opens the side chat where it left off; New panel opens it ready
+ *  for a new one. They sit in the sticky bar, so both stay in reach. */
 function HeaderActions() {
   const [copied, setCopied] = useState(false)
+  const assistantOpen = useUi((s) => s.assistantOpen)
+  const openAssistant = useUi((s) => s.openAssistant)
+  const closeAssistant = useUi((s) => s.closeAssistant)
   const pill =
     'min-h-[var(--control-height)] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3.5 text-[13px] text-ink hover:bg-sunken'
   return (
@@ -105,8 +113,17 @@ function HeaderActions() {
       )}
       <button
         type="button"
+        className={pill}
+        aria-expanded={assistantOpen}
+        onClick={() => (assistantOpen ? closeAssistant() : openAssistant())}
+      >
+        <Icon name="sparkle" className="mr-1.5 text-[12px]" />
+        Assistant
+      </button>
+      <button
+        type="button"
         className="min-h-[var(--control-height)] rounded-[var(--radius-control)] bg-accent px-3.5 text-[13px] font-medium text-accent-ink hover:opacity-90"
-        onClick={() => document.getElementById('ask')?.focus()}
+        onClick={() => openAssistant({ newPanel: true })}
       >
         <Icon name="add" className="mr-1.5 text-[12px]" />
         New panel
@@ -118,12 +135,18 @@ function HeaderActions() {
 export function DashboardPage() {
   const hydrated = useDashboard((s) => s.hydrated)
   const dashboardName = useDashboard((s) => s.dashboard.name)
+  const dashboardDescription = useDashboard((s) => s.dashboard.description)
   const dashView = useUi((s) => s.dashView)
   const editing = useDashboard((s) => s.editingPanelId !== null)
-  const addPanel = useDashboard((s) => s.addPanel)
+  const assistantOpen = useUi((s) => s.assistantOpen)
+  // Under this width a docked chat would squeeze the grid below the 640px it
+  // needs to stay a grid, so the chat covers the page instead.
+  const overlay = useMediaQuery('(max-width: 1179px)')
+  const full = useUi((s) => s.assistantExpanded) && assistantOpen && !overlay
+  const docked = assistantOpen && !overlay && !full
   useUrlSync()
   useDashViewUrlSync()
-
+  useOpenDashboardProject()
 
   const ActiveView = DASH_VIEW_PAGES[dashView]
 
@@ -133,7 +156,13 @@ export function DashboardPage() {
     // it to scroll the panel being edited up into view). The 360px matches the
     // sheet's width in PanelEditor; the grid measures itself, so it reflows into
     // the free area and no panel ever sits under the sheet.
-    <div className={"min-h-full bg-canvas text-ink" + (editing ? " md:pr-[360px] max-md:pb-[92svh]" : "")} data-dash-view={dashView}>
+    <>
+    <div
+      className={'min-h-full bg-canvas text-ink' + (docked ? ' pr-[380px]' : editing ? ' md:pr-[360px] max-md:pb-[92svh]' : '')}
+      data-dash-view={dashView}
+      // Behind a chat that covers it, the page is out of reach as well as sight.
+      inert={(full || (assistantOpen && overlay)) && !editing}
+    >
       <LiveTicker />
 
       <a
@@ -150,7 +179,9 @@ export function DashboardPage() {
         <div className="min-w-0">
           <p className="text-[12px] font-medium text-muted">Dashboards</p>
           <h1 className="mt-0.5 text-[24px] leading-tight font-semibold tracking-[-0.01em]">{dashboardName}</h1>
+          {dashboardDescription && <p className="mt-1 max-w-[80ch] text-[13px] text-muted">{dashboardDescription}</p>}
         </div>
+        <DashboardSwitcher />
         <span className="flex-1" />
         <p className="hidden text-[12px] text-muted lg:block">
           <kbd className="rounded border border-line px-1 py-0.5 font-mono">Ctrl</kbd>
@@ -163,12 +194,16 @@ export function DashboardPage() {
 
       <DashboardNotice />
 
-      <div className="px-5 pt-4">
-        <AskBar onAddPanel={addPanel} />
-      </div>
+      {!assistantOpen && (
+        <div className="px-5 pt-4">
+          <AskBar />
+        </div>
+      )}
 
       <main id="dashboard" className="p-5">
-        {hydrated ? (
+        {/* Not drawn behind the full view: panels nobody can see would go on
+            asking for data every few seconds, ahead of the answers. */}
+        {full ? null : hydrated ? (
           <ActiveView />
         ) : (
           <p className="py-10 text-center text-[13px] text-muted">Restoring your dashboard…</p>
@@ -179,12 +214,13 @@ export function DashboardPage() {
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4 text-[12px] text-muted">
         <p className="max-w-[70ch] leading-relaxed">
-          Telemetry is generated deterministically in a Worker — the same window always returns the same numbers, and
-          nothing is persisted. Devices that stop reporting are excluded from aggregates and labelled, never drawn as
-          live.
+          This is demo data, made in your browser. The same time window always shows the same numbers, and no
+          readings are saved. Devices that stop reporting are labelled and left out of totals, never shown as live.
         </p>
         <PerfReadout />
       </footer>
     </div>
+    <AssistantHost overlay={overlay} />
+    </>
   )
 }

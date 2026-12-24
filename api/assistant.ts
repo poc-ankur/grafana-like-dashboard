@@ -1,16 +1,18 @@
 /**
- * Serverless proxy for natural-language panel creation.
+ * Serverless proxy for the assistant: says what a message asks for.
  *
  * Deploy target: Vercel. The API key (OpenRouter's or Anthropic's, see
  * ./_lib/providers.ts) lives in this function's environment and never reaches
  * the bundle. The rules that keep this door narrow (same-origin
  * only, small strict bodies, server-built catalog, timeouts, limits) live in
- * ./_lib/nlPanel.ts, where they are tested; this file only wires them to a
+ * ./_lib/assistant.ts, where they are tested; this file only wires them to a
  * request.
  *
- * The model is given the catalog and asked for a small JSON draft. It is not
- * asked for UI, for code, or for numbers. Everything it returns is trimmed here
- * and validated client-side against the live catalog before a panel appears.
+ * The model is given the catalog and asked for one intent. It is not asked for
+ * UI, for code, or for numbers. What it returns is reduced to a known shape here,
+ * and everything it names is looked up in the browser before anything happens.
+ *
+ * A GET answers whether a model is set up, and nothing about which.
  */
 
 import {
@@ -21,8 +23,8 @@ import {
   buildSystemPrompt,
   isSameOrigin,
   parseBody,
-  sanitizeDraft,
-} from "./_lib/nlPanel";
+  readModelReply,
+} from "./_lib/assistant";
 import { buildUpstreamRequest, extractText, parseReplyBody, resolveUpstream } from "./_lib/providers";
 
 export const config = { runtime: "edge" };
@@ -34,15 +36,16 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
 
 export default async function handler(request: Request): Promise<Response> {
-  if (request.method !== "POST") return json({ error: "method not allowed" }, 405, { allow: "POST" });
+  if (request.method !== "POST" && request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET, POST" });
 
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
   const upstreamConfig = resolveUpstream(env);
   if (!upstreamConfig) {
-    // No key configured: the client falls through to recorded fixtures and the
-    // local grammar, which is a working demo rather than an error.
+    // No key configured: the app uses built-in matching, which is a working
+    // demo rather than an error.
     return json({ error: "not configured" }, 503);
   }
+  if (request.method === "GET") return json({ configured: true }, 200, { "cache-control": "no-store" });
 
   // Cheap refusals first, so a bad caller never reaches the limiter or the model.
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
@@ -58,7 +61,7 @@ export default async function handler(request: Request): Promise<Response> {
   const limited = limiter.check(ip);
   if (!limited.ok) return json({ error: limited.reason }, 429, { "retry-after": String(limited.retryAfterSec) });
 
-  const outgoing = buildUpstreamRequest(upstreamConfig, SYSTEM, body.prompt);
+  const outgoing = buildUpstreamRequest(upstreamConfig, SYSTEM, JSON.stringify(body.request));
 
   // Free models are often busy or sloppy, and a second try frequently works, so
   // a busy answer (429/5xx) or a reply with no usable JSON is retried once. A
@@ -67,16 +70,13 @@ export default async function handler(request: Request): Promise<Response> {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const tried = await askModel(upstreamConfig, outgoing);
     if (tried.ok) {
-      const draft = sanitizeDraft(tried.text);
-      if (draft) return json(draft);
-      // A short preview of what came back instead, so "why" can be answered from
-      // the server's own log (the key and the prompt are never in it).
-      const preview = tried.text.replace(/\s+/g, " ").slice(0, 160);
-      console.error(`[nl-panel] ${upstreamConfig.provider} reply had no usable JSON (${tried.text.length} characters, model ${upstreamConfig.model}), attempt ${attempt}: ${preview || "(empty)"}`);
+      const intent = readModelReply(tried.text);
+      if (intent) return json(intent);
+      console.error(`[assistant] ${upstreamConfig.provider} reply held no known intent (${tried.text.length} characters, model ${upstreamConfig.model}), attempt ${attempt}`);
       failure = { status: 502, error: "unparseable model output" };
       continue;
     }
-    console.error(`[nl-panel] ${upstreamConfig.provider} ${tried.why} (model ${upstreamConfig.model}), attempt ${attempt}`);
+    console.error(`[assistant] ${upstreamConfig.provider} ${tried.why} (model ${upstreamConfig.model}), attempt ${attempt}`);
     failure = { status: tried.status, error: tried.error };
     if (!tried.retryable) break;
   }
@@ -87,7 +87,7 @@ type Asked = { ok: true; text: string } | { ok: false; status: 502 | 504; error:
 
 /** One call to the model service. Its own status and body are never passed on
  *  (they can name the key or the account); only a plain failure and a reason for
- *  the server's log. The client answers any failure by using its local grammar. */
+ *  the server's log. The client answers any failure with built-in matching. */
 async function askModel(config: NonNullable<ReturnType<typeof resolveUpstream>>, outgoing: ReturnType<typeof buildUpstreamRequest>): Promise<Asked> {
   let upstream: Response;
   try {

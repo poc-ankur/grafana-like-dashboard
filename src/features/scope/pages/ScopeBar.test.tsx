@@ -48,7 +48,7 @@ describe('ScopeBar', () => {
 
     await pickDevice('ZYPP-DEL-0001')
     await userEvent.click(screen.getByRole('combobox', { name: 'Device' }))
-    await userEvent.click(screen.getByRole('option', { name: 'All devices (fleet scope)' }))
+    await userEvent.click(screen.getByRole('option', { name: 'All devices' }))
 
     expect(useScope.getState().deviceId).toBeNull()
     expect(useScope.getState().scope).toBe('fleet')
@@ -58,7 +58,7 @@ describe('ScopeBar', () => {
     useScope.setState({ deviceId: 'ZYPP-DEL-0001', scope: 'device' })
     render(<ScopeBar />)
 
-    await userEvent.selectOptions(screen.getByLabelText('Fleet'), 'lectrix-blr')
+    await userEvent.selectOptions(screen.getByLabelText('Project'), 'lectrix-blr')
 
     expect(useScope.getState().fleetId).toBe('lectrix-blr')
     // A device from the old fleet must not survive the switch — it would query
@@ -82,7 +82,8 @@ describe('ScopeBar', () => {
   })
 
   // A fleet with one region has nothing to narrow by; the control would be a
-  // dead choice. (Every seeded fleet has exactly one region.)
+  // dead choice. (The scooter projects have one region each; the truck and
+  // storage projects have several, and show it — see below.)
   it('hides the region control for a fleet with a single region', () => {
     render(<ScopeBar />)
     expect(screen.queryByLabelText('Region')).not.toBeInTheDocument()
@@ -150,9 +151,44 @@ describe('ScopeBar', () => {
 
     useUi.setState({ forcedFault: 'error' })
     rerender(<ScopeBar />)
-    expect(screen.getByText(/Forced: error/)).toBeInTheDocument()
+    expect(screen.getByText(/Demo mode: error/)).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: /Forced: error/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Demo mode: error/ }))
     expect(useUi.getState().forcedFault).toBeNull()
+  })
+})
+
+describe('ScopeBar — Bytebeam projects', () => {
+  beforeEach(() => {
+    useScope.setState({ scope: 'fleet', fleetId: 'zypp-del', deviceId: null, region: null, range: '6h', live: true, tick: 0 })
+  })
+
+  it('calls the tenant selector "Project" and gives each its device count', () => {
+    render(<ScopeBar />)
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveDisplayValue('Metro Delivery 2W · 1200 devices')
+    expect(screen.getByRole('option', { name: 'Long-haul Trucks · 320 devices' })).toBeInTheDocument()
+  })
+
+  it('labels the truck project as an assumed tenant, never a customer', () => {
+    useScope.setState({ fleetId: 'haul-trk' })
+    render(<ScopeBar />)
+    expect(screen.getByText('Assumed tenant · not a Bytebeam customer')).toBeVisible()
+  })
+
+  it('shows no assumed-tenant label on a project the research backs', () => {
+    render(<ScopeBar />)
+    expect(screen.queryByText(/Assumed tenant/)).toBeNull()
+  })
+
+  it("marks Bytebeam's own platform project as internal", () => {
+    useScope.setState({ fleetId: 'platform' })
+    render(<ScopeBar />)
+    expect(screen.getByText('Internal · Bytebeam platform')).toBeVisible()
+  })
+
+  it('lists the truck corridors as regions', () => {
+    useScope.setState({ fleetId: 'haul-trk' })
+    render(<ScopeBar />)
+    expect(screen.getByRole('option', { name: 'Mumbai–Pune' })).toBeInTheDocument()
   })
 })

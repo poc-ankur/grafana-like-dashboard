@@ -26,7 +26,7 @@ interface Tile {
 }
 
 const TILES: Tile[] = [
-  { label: "Fleet SOC", stream: "battery", field: "soc_pct", aggregation: "avg", unit: "%", decimals: 0 },
+  { label: "Average charge", stream: "battery", field: "soc_pct", aggregation: "avg", unit: "%", decimals: 0 },
   { label: "Pack voltage", stream: "battery", field: "pack_voltage_v", aggregation: "avg", unit: "V", decimals: 1 },
   { label: "Peak cell temperature", stream: "battery", field: "cell_temp_max_c", aggregation: "max", unit: "°C", decimals: 1 },
   { label: "Average speed", stream: "vehicle", field: "speed_kmph", aggregation: "avg", unit: "km/h", decimals: 0 },

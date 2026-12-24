@@ -1,7 +1,7 @@
 /**
  * Scope bar.
  *
- * One row that every panel obeys: fleet, device, region, time range. Grafana
+ * One row that every panel obeys: project, device, region, time range. Grafana
  * splits this across a time picker, a template-variable config screen and
  * per-panel overrides; here the controls are visible chips and there is nowhere
  * else to look.
@@ -14,7 +14,7 @@
  */
 
 import { useMemo, type ReactNode } from "react";
-import { devicesIn, FLEETS, getDevice } from "../../../shared/catalog/fleet";
+import { devicesIn, FLEETS, getDevice, getFleet } from "../../../shared/catalog/fleet";
 import { RANGES } from "../../../shared/time";
 import { Select } from "../../../shared/ui/Select";
 import { SearchSelect } from "../../../shared/ui/SearchSelect";
@@ -51,6 +51,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
 
   const fleetDevices = devicesIn(fleetId);
   const regions = useMemo(() => [...new Set(fleetDevices.map((d) => d.region))], [fleetDevices]);
+  const project = getFleet(fleetId);
 
   // Every device in the fleet is searchable (the list used to stop at the first
   // 40, which left most of them unreachable). The scoped device is always in the
@@ -71,16 +72,32 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
     // the command palette, and shows below only while it is actually in force.
     <div className="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur">
     <div className="flex flex-wrap items-center gap-2 px-5 py-2.5">
+      {/* Bytebeam's word for a tenant's device group is "project"; the id
+          stays fleetId in the store and URL so links keep working. */}
       <label className="sr-only" htmlFor="fleet">
-        Fleet
+        Project
       </label>
       <Select id="fleet" value={fleetId} onChange={(e) => setFleet(e.target.value)}>
         {FLEETS.map((f) => (
           <option key={f.id} value={f.id}>
-            {f.name} · {f.size}
+            {f.name} · {f.size} devices
           </option>
         ))}
       </Select>
+      {project?.assumed && (
+        // Never let an invented tenant read as a real customer.
+        <span
+          className="inline-flex min-h-[28px] items-center rounded-full border border-warn/40 bg-warn/10 px-2.5 text-[12px] text-warn-ink"
+          title="No public source shows Bytebeam serving truck fleets. This project is a plausible tenant invented for the demo."
+        >
+          Assumed tenant · not a Bytebeam customer
+        </span>
+      )}
+      {project?.internal && (
+        <span className="inline-flex min-h-[28px] items-center rounded-full border border-line-strong px-2.5 text-[12px] text-muted">
+          Internal · Bytebeam platform
+        </span>
+      )}
 
       <SearchSelect
         id="device"
@@ -88,7 +105,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
         options={deviceOptions}
         value={deviceId}
         onChange={setDevice}
-        clearLabel="All devices (fleet scope)"
+        clearLabel="All devices"
         className="w-[15.5rem]"
       />
 
@@ -140,9 +157,9 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
           type="button"
           onClick={() => setForcedFault(null)}
           className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full bg-warn/15 px-3 text-[12px] text-warn-ink"
-          title="Demo control: every panel is being forced into one state. Click to clear."
+          title="Demo mode: every panel is showing one test state. Click to turn it off."
         >
-          Forced: {FAULT_LABEL[forcedFault]}
+          Demo mode: {FAULT_LABEL[forcedFault]}
           <Icon name="close" className="text-[10px]" />
           <span className="sr-only">Clear the forced panel state</span>
         </button>
@@ -150,7 +167,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
 
       <span
         className="hidden rounded-full bg-accent-weak px-2.5 py-1 text-[12px] text-ink xl:inline"
-        title="Fleet scope aggregates; device scope shows raw series"
+        title="All devices are combined; a single device shows its own readings"
       >
         {scope} scope
       </span>

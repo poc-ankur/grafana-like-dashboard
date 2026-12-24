@@ -125,8 +125,8 @@ retry — never `waitForTimeout`.
    false green in this repo.
 6. **Never weaken a test to get green.** No `.skip`, no loosened assertion, no
    widened tolerance. A failure means the source is wrong until proven otherwise.
-7. **No network mocking.** There is no backend. The Worker generator is the
-   data source.
+7. **No real network.** The Worker generator is the data source. The one request,
+   `/api/assistant`, is always stubbed (`withoutModel` in `e2e/fixtures.ts`).
 
 ## When the hook blocks you
 

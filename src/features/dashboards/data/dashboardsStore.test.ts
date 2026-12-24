@@ -10,7 +10,7 @@
  * on what actually gets written, not just on in-memory state.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const store: Record<string, unknown> = {};
 vi.mock("idb-keyval", () => ({
@@ -23,7 +23,11 @@ vi.mock("idb-keyval", () => ({
 
 const { useDashboard } = await import("./dashboardsStore");
 const { SCHEMA_VERSION } = await import("./migrate");
-const { dashboardSchema, makePanel } = await import("../domain/panelSpec");
+const { dashboardSchema, makePanel, readableMin } = await import("../domain/panelSpec");
+const { seedDashboards } = await import("./seed");
+const { handle } = await import("../../../shared/query/worker/query.worker");
+const { buildPanelRequest } = await import("../domain/panelQuery");
+const { getFleet } = await import("../../../shared/catalog/fleet");
 
 function freshDashboard() {
   return useDashboard.getState().dashboard;
@@ -45,9 +49,10 @@ describe("invalid edits are rejected, not persisted", () => {
     expect(freshDashboard()).toEqual(before);
     // ...and nothing invalid reached storage either.
     await vi.waitFor(() => {
-      const persisted = store["byteprism.dashboard"] as { version: number; dashboard: unknown } | undefined;
+      const persisted = store["byteprism.dashboard"] as { version: number; dashboards: unknown[] } | undefined;
       expect(persisted).toBeDefined();
-      expect(dashboardSchema.safeParse(persisted!.dashboard).success).toBe(true);
+      expect(persisted!.dashboards.length).toBeGreaterThan(0);
+      for (const d of persisted!.dashboards) expect(dashboardSchema.safeParse(d).success).toBe(true);
     });
   });
 
@@ -268,7 +273,8 @@ describe("a saved dashboard that cannot be read is recovered, never silently los
     const a = goodPanel("Keep A");
     const b = goodPanel("Keep B");
     const damaged = { ...goodPanel("Broken"), viz: "not-a-chart" };
-    const original = { version: SCHEMA_VERSION, dashboard: { id: "default", name: "Mine", panels: [a, damaged, b] } };
+    const mine = { id: "mine", name: "Mine", projectId: "haul-trk", panels: [a, damaged, b] };
+    const original = { version: SCHEMA_VERSION, dashboards: [mine], activeId: "mine" };
     store["byteprism.dashboard"] = original;
 
     await useDashboard.getState().hydrate();
@@ -276,12 +282,27 @@ describe("a saved dashboard that cannot be read is recovered, never silently los
     const state = useDashboard.getState();
     expect(state.dashboard.panels.map((p) => p.title)).toEqual(["Keep A", "Keep B"]);
     expect(state.dashboard.name).toBe("Mine");
+    // Salvage rebuilds from id, name and panels; the project comes back too.
+    expect(state.dashboard.projectId).toBe("haul-trk");
     expect(state.notice).toEqual({ kind: "salvaged", kept: 2, dropped: 1, backedUp: true });
     // The untouched original is what the user can download.
     expect((store["byteprism.dashboard.backup"] as { original: unknown }).original).toEqual(original);
     // The salvaged board, not the damaged one, is what is saved from now on.
-    const saved = store["byteprism.dashboard"] as { dashboard: { panels: unknown[] } };
-    expect(saved.dashboard.panels).toHaveLength(2);
+    const saved = store["byteprism.dashboard"] as { dashboards: Array<{ id: string; panels: unknown[] }> };
+    expect(saved.dashboards.find((d) => d.id === "mine")!.panels).toHaveLength(2);
+  });
+
+  it("salvages a damaged pre-v5 save into Fleet Overview's slot", async () => {
+    const damaged = { ...goodPanel("Broken"), viz: "not-a-chart" };
+    store["byteprism.dashboard"] = { version: 4, dashboard: { id: "default", name: "Fleet overview", panels: [goodPanel("Keep A"), damaged] } };
+
+    await useDashboard.getState().hydrate();
+
+    const state = useDashboard.getState();
+    expect(state.dashboard.id).toBe("default");
+    expect(state.dashboard.panels.map((p) => p.title)).toEqual(["Keep A"]);
+    expect(state.notice).toEqual({ kind: "salvaged", kept: 1, dropped: 1, backedUp: true });
+    expect(state.dashboards.map((d) => d.id)).toEqual(seedDashboards().map((d) => d.id));
   });
 
   it("starts from the starter board, with a backup and a notice, when nothing is salvageable", async () => {
@@ -367,8 +388,184 @@ describe("seed layouts per view", () => {
   it("board carries every chart type of the Prism Board mock", () => {
     useDashboard.getState().resetToSeed();
     const vizOnBoard = new Set(freshDashboard().panels.filter((p) => p.layouts.board).map((p) => p.viz));
-    for (const viz of ["stat", "gauge", "timeseries", "bar", "donut", "heatmap", "geoScatter", "treemap", "funnel", "stateTimeline", "histogram", "boxPlot", "bubbleScatter", "radar", "energyBridge", "table", "rangeBars", "calendar", "uptimeStrip"]) {
+    for (const viz of ["stat", "gauge", "timeseries", "bar", "donut", "heatmap", "map", "treemap", "funnel", "stateTimeline", "histogram", "boxPlot", "bubbleScatter", "radar", "energyBridge", "table", "rangeBars", "calendar", "uptimeStrip"]) {
       expect(vizOnBoard.has(viz as never), viz).toBe(true);
     }
+  });
+});
+
+describe("several dashboards (v5)", () => {
+  beforeEach(() => {
+    useDashboard.setState({ dashboards: seedDashboards(), activeId: "default", dashboard: seedDashboards()[0]! });
+  });
+
+  it("seeds the six Bytebeam views, each opening on a real project", () => {
+    const seeds = seedDashboards();
+    expect(seeds.map((d) => d.name)).toEqual(["Fleet Overview", "Battery Health", "Truck Operations", "National Freight", "OTA Rollout", "Platform Health & Ingest"]);
+    for (const d of seeds) {
+      expect(dashboardSchema.safeParse(d).success, d.name).toBe(true);
+      expect(getFleet(d.projectId!), d.name).toBeDefined();
+      expect(d.description, d.name).toBeTruthy();
+    }
+  });
+
+  it("lays out every new seed dashboard with no overlaps and no panel below its readable size", () => {
+    const overlaps = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
+      a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const d of seedDashboards().slice(1)) {
+      const boxes = d.panels.map((p) => ({ title: p.title, viz: p.viz, ...p.layouts.board! }));
+      for (const b of boxes) {
+        const min = readableMin(b.viz);
+        expect(b.w >= min.w && b.h >= min.h, `${d.name}: ${b.title} is ${b.w}x${b.h}, below ${min.w}x${min.h}`).toBe(true);
+      }
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          expect(overlaps(boxes[i]!, boxes[j]!), `${d.name}: ${boxes[i]!.title} overlaps ${boxes[j]!.title}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("says on the truck dashboard itself that the tenant is assumed", () => {
+    expect(seedDashboards().find((d) => d.id === "truck-operations")!.description).toMatch(/assumed tenant/i);
+  });
+
+  it("answers every seed panel with data on its own project — no seed panel is born empty or broken", () => {
+    // A fixed afternoon in IST, so the answer cannot depend on the hour the
+    // suite runs (a seed on the overnight project would go stale at night).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 11, 20, 9, 30));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = Date.now();
+    for (const d of seedDashboards()) {
+      for (const p of d.panels) {
+        const out = handle(buildPanelRequest(p, { fleetId: d.projectId!, deviceId: null, region: null, range: "6h", now }), null);
+        expect(out.status, `${d.name} / ${p.title}`).toBe("ok");
+      }
+    }
+    // Every seed panel through the real Worker logic: slow, and the point.
+  }, 30_000);
+
+  it("switches dashboards, keeping each one's own panels, and remembers the choice", async () => {
+    useDashboard.getState().selectDashboard("ota-rollout");
+    const state = useDashboard.getState();
+    expect(state.activeId).toBe("ota-rollout");
+    expect(state.dashboard.name).toBe("OTA Rollout");
+    await vi.waitFor(() => expect((store["byteprism.dashboard"] as { activeId: string }).activeId).toBe("ota-rollout"));
+  });
+
+  it("edits only the active dashboard", () => {
+    useDashboard.getState().selectDashboard("battery-health");
+    const target = freshDashboard().panels[0]!;
+    useDashboard.getState().updatePanel(target.id, { title: "Renamed" });
+    const lists = useDashboard.getState().dashboards;
+    expect(lists.find((d) => d.id === "battery-health")!.panels[0]!.title).toBe("Renamed");
+    expect(lists.find((d) => d.id === "default")!.panels.some((p) => p.title === "Renamed")).toBe(false);
+  });
+
+  it("puts a deleted panel back exactly, and saves it", async () => {
+    const before = freshDashboard();
+    const removed = useDashboard.getState().removePanel(before.panels[3]!.id);
+    expect(freshDashboard().panels).toHaveLength(before.panels.length - 1);
+    expect(useDashboard.getState().restorePanel(removed!)).toBe(true);
+    expect(freshDashboard()).toEqual(before);
+    const saved = store["byteprism.dashboard"] as { dashboards: Array<{ id: string }> };
+    expect(saved.dashboards.find((d) => d.id === before.id)).toEqual(before);
+    expect(useDashboard.getState().removePanel("nope")).toBeNull();
+  });
+
+  it("ignores an unknown dashboard id", () => {
+    useDashboard.getState().selectDashboard("nope");
+    expect(useDashboard.getState().activeId).toBe("default");
+  });
+
+  it("resets the active dashboard to its own seed", () => {
+    useDashboard.getState().selectDashboard("truck-operations");
+    const first = freshDashboard().panels[0]!;
+    useDashboard.getState().removePanel(first.id);
+    useDashboard.getState().resetToSeed();
+    expect(freshDashboard().panels.map((p) => p.title)).toEqual(seedDashboards()[2]!.panels.map((p) => p.title));
+  });
+
+  it("folds a pre-v5 saved dashboard into Fleet Overview's slot instead of listing it twice", async () => {
+    const v4 = structuredClone(seedDashboards()[0]!) as Record<string, unknown> & { panels: Array<Record<string, unknown>> };
+    delete v4.projectId;
+    delete v4.description;
+    v4.name = "Fleet overview";
+    v4.panels = v4.panels.slice(0, 2).map((p) => {
+      const query = { ...(p.query as Record<string, unknown>) };
+      delete query.cohort;
+      return { ...p, query };
+    });
+    store["byteprism.dashboard"] = { version: 4, dashboard: v4 };
+
+    await useDashboard.getState().hydrate();
+
+    const state = useDashboard.getState();
+    expect(state.dashboards.map((d) => d.id)).toEqual(seedDashboards().map((d) => d.id));
+    expect(state.dashboard.id).toBe("default");
+    expect(state.dashboard.name).toBe("Fleet Overview");
+    expect(state.dashboard.projectId).toBe("zypp-del");
+    expect(state.dashboard.panels).toHaveLength(2);
+    expect(state.dashboard.panels[0]!.query.cohort).toBeNull();
+    expect((store["byteprism.dashboard"] as { version: number; dashboards: unknown[] }).dashboards).toHaveLength(6);
+  });
+
+  it("keeps the good dashboards when one stored v5 dashboard fails validation", async () => {
+    const seeds = seedDashboards();
+    store["byteprism.dashboard"] = { version: SCHEMA_VERSION, dashboards: [seeds[0], { nonsense: true }, seeds[3]], activeId: "ota-rollout" };
+
+    await useDashboard.getState().hydrate();
+
+    const state = useDashboard.getState();
+    expect(state.activeId).toBe("ota-rollout");
+    // The broken one is skipped and every seed the list lacked comes back.
+    expect(new Set(state.dashboards.map((d) => d.id))).toEqual(new Set(seeds.map((d) => d.id)));
+  });
+});
+
+describe("reset on a dashboard with no seed", () => {
+  beforeEach(() => {
+    useDashboard.setState({ dashboards: seedDashboards(), activeId: "default", dashboard: seedDashboards()[0]! });
+  });
+
+  it("never overwrites Fleet Overview: it removes the seedless dashboard and opens the user's overview untouched", () => {
+    // Regression: reset on the stress dashboard fell back to the Fleet
+    // Overview seed, whose id is "default" — so commit() replaced the user's
+    // customised overview and left the stress dashboard in the list.
+    const custom = freshDashboard().panels[0]!;
+    useDashboard.getState().updatePanel(custom.id, { title: "My customised panel" });
+    useDashboard.getState().loadStressDashboard();
+    expect(useDashboard.getState().activeId).toBe("stress");
+
+    useDashboard.getState().resetToSeed();
+
+    const state = useDashboard.getState();
+    expect(state.dashboards.some((d) => d.id === "stress")).toBe(false);
+    expect(state.activeId).toBe("default");
+    expect(state.dashboard.panels.find((p) => p.id === custom.id)!.title).toBe("My customised panel");
+  });
+});
+
+describe("a stored dashboard that cannot be read at all, among others that can", () => {
+  it("loads the others, backs the original up, and says how many could not be read", async () => {
+    // Regression: a dashboard that failed validation was skipped on load and
+    // then deleted by the next save. Now the whole original is backed up
+    // before anything is overwritten, and the user is told.
+    useDashboard.setState({ notice: null });
+    const seeds = seedDashboards();
+    const broken = { id: "mine", name: "Broken", panels: "not a list" };
+    const original = { version: SCHEMA_VERSION, dashboards: [seeds[0], broken], activeId: "default" };
+    store["byteprism.dashboard"] = original;
+
+    await useDashboard.getState().hydrate();
+
+    const state = useDashboard.getState();
+    expect(state.dashboards.some((d) => d.id === "mine")).toBe(false);
+    expect(state.dashboards.map((d) => d.id)).toEqual(seeds.map((d) => d.id));
+    expect(state.notice).toEqual({ kind: "dashboards-lost", count: 1, dropped: 0, backedUp: true });
+    expect((store["byteprism.dashboard.backup"] as { original: unknown }).original).toEqual(original);
   });
 });

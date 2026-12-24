@@ -70,8 +70,18 @@ describe("draftToResult", () => {
   });
 
   it("asks instead of guessing when the field does not exist", () => {
-    const out = draftToResult({ stream: "motor", field: "cpu usage" }, "show cpu usage", "model");
+    const out = draftToResult({ stream: "motor", field: "cabin humidity" }, "show cabin humidity", "model");
     expect(out.kind).toBe("clarify");
+  });
+
+  it("moves cpu usage to the uplink agent stream and says so, rather than onto a motor field", () => {
+    const out = draftToResult({ stream: "motor", field: "cpu usage" }, "show cpu usage", "model");
+    expect(out.kind).toBe("panel");
+    if (out.kind === "panel") {
+      expect(out.spec.query.stream).toBe("uplink_system_stats");
+      expect(out.spec.query.field).toBe("cpu_pct");
+      expect(out.repairs.map((r) => r.what)).toContain("stream");
+    }
   });
 
   it("passes a model's own clarification through when every option is real", () => {
@@ -119,6 +129,33 @@ describe("draftToResult", () => {
   it("refuses a text field rather than inventing a numeric value for it", () => {
     const out = draftToResult({ stream: "logs", field: "message" }, "log message", "local");
     expect(out.kind).toBe("refuse");
-    if (out.kind === "refuse") expect(out.reason).toMatch(/text field/i);
+    if (out.kind === "refuse") expect(out.reason).toMatch(/is text, not a number/i);
+  });
+});
+
+describe("draftToResult — cohort from the model", () => {
+  it("normalises a cohort the model wrote loosely, and says so", () => {
+    const out = draftToResult({ title: "Cohort B failures", stream: "action_status", field: "failed", aggregation: "sum", cohort: "cohort b" }, "cohort b failures", "model");
+    expect(out.kind).toBe("panel");
+    if (out.kind === "panel") {
+      expect(out.spec.query.cohort).toBe("B");
+      expect(out.repairs.some((r) => r.what === "cohort")).toBe(true);
+    }
+  });
+
+  it("drops a cohort that does not exist, says so, and does not keep a title that claims it", () => {
+    // Regression: "Z" was dropped silently while the title still said "Cohort Z".
+    const out = draftToResult({ title: "Cohort Z failures", stream: "action_status", field: "failed", aggregation: "sum", cohort: "Z" }, "cohort z failures", "model");
+    expect(out.kind).toBe("panel");
+    if (out.kind === "panel") {
+      expect(out.spec.query.cohort).toBeNull();
+      expect(out.repairs.find((r) => r.what === "cohort")?.note).toMatch(/Z/);
+      expect(out.spec.title).not.toMatch(/cohort z/i);
+    }
+  });
+
+  it("passes a well-formed cohort through without a repair", () => {
+    const out = draftToResult({ title: "B", stream: "action_status", field: "failed", cohort: "B" }, "b", "model");
+    if (out.kind === "panel") expect(out.repairs).toEqual([]);
   });
 });

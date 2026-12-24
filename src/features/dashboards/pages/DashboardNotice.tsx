@@ -27,6 +27,12 @@ function messageFor(notice: Notice): string {
       return notice.backedUp
         ? "Your saved dashboard could not be read, so we started a fresh one. Your original is saved as a backup."
         : "Your saved dashboard could not be read, so we started a fresh one. We could not save a backup, so your stored copy was left as it was.";
+    case "dashboards-lost": {
+      const lead = `${plural(notice.count, "saved dashboard", "saved dashboards")} could not be read and ${notice.count === 1 ? "is" : "are"} not shown. Your other dashboards loaded.`;
+      return notice.backedUp
+        ? `${lead} Your original is saved as a backup.`
+        : `${lead} We could not save a backup, so your stored copy was left as it was.`;
+    }
     case "edit-rejected":
       return "That change was not applied because it would have made the panel invalid. Nothing was changed or saved.";
   }

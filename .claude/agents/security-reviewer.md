@@ -14,7 +14,7 @@ decision, not a vulnerability to re-report every time.
 
 Client-only. No backend, no real credentials, no PII. `authStore.ts` is a
 documented mock that accepts any email/password and stores an identifier in
-`localStorage` or `sessionStorage`. `api/nl-panel.ts` is the only server-shaped
+`localStorage` or `sessionStorage`. `api/assistant.ts` is the only server-shaped
 surface. Telemetry is generated locally in a Worker.
 
 So the real risks are narrow. Find those, and judge severity by what an attacker
@@ -27,13 +27,13 @@ could actually achieve here.
    interpolated into an `href`, `src`, `style`, or an SVG attribute. React
    escapes text, so the findings here are the places that bypass it — grep for
    them specifically rather than assuming.
-2. **The `api/` surface.** `api/nl-panel.ts`: input validation and size limits,
+2. **The `api/` surface.** `api/assistant.ts`: input validation and size limits,
    whether a prompt reaches a model provider, how a provider key would be
    handled, what the error response leaks, whether the response is schema-parsed
    before use, and whether an attacker-controlled prompt can make it emit
    something the client trusts.
-3. **Model output as data, never as instruction.** Output is `panelSpecSchema`
-   parsed. Verify the parse actually rejects — an unvalidated path from model
+3. **Model output as data, never as instruction.** Output is one intent,
+   parsed by `parseIntent`. Verify the parse actually rejects — an unvalidated path from model
    output to a rendered attribute or to persisted state is a genuine finding.
 4. **Client storage.** What goes into `localStorage` / `sessionStorage` /
    IndexedDB, whether anything sensitive would land there if a real backend

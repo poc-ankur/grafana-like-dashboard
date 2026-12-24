@@ -11,7 +11,8 @@ import type { ChartProps } from "./shared";
 import { formatValue } from "../../time";
 import { groupRows, layoutTreemap } from "./helpers";
 
-const SERIES_TOKENS = ["--color-series-1", "--color-series-2", "--color-series-3", "--color-series-4"];
+/** Strongest for the largest share. All three keep ink text readable. */
+const RAMP = ["--color-ramp-3", "--color-ramp-2", "--color-ramp-1"];
 
 export function TreemapBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, "rows" | "groupBy" | "unit" | "decimals">) {
   const groups = groupRows(rows, groupBy)
@@ -41,15 +42,15 @@ export function TreemapBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
               y={r.y}
               width={Math.max(r.w - 0.4, 0)}
               height={Math.max(r.h - 0.4, 0)}
-              fill={`var(${SERIES_TOKENS[i % 4]})`}
-              fillOpacity={0.85}
+              rx={0.8}
+              fill={`var(${RAMP[i % RAMP.length]})`}
             >
               <title>
                 {r.key}: {formatValue(r.value, unit, decimals)} ({Math.round((r.value / total) * 100)}%)
               </title>
             </rect>
             {r.w > 14 && r.h > 8 && (
-              <text x={r.x + 1.5} y={r.y + 5} className="fill-accent-ink" style={{ font: "3px var(--font-sans)" }}>
+              <text x={r.x + 1.5} y={r.y + 5} className="fill-ink" style={{ font: "3px var(--font-sans)" }}>
                 {r.key}
               </text>
             )}

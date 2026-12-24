@@ -9,14 +9,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useDashboard } from "../data/dashboardsStore";
-import { STREAMS, getStream } from "../../../shared/catalog/streams";
-import type { PanelSpec } from "../domain/panelSpec";
+import { STREAMS, getField, getStream, mqttTopic } from "../../../shared/catalog/streams";
+import { COHORT_LABELS, COHORTS } from "../../../shared/catalog/fleet";
+import { AGGREGATION_LABELS } from "../../../shared/query/labels";
+import { isCoordinate, mapOptions, type MapOptions, type PanelSpec } from "../domain/panelSpec";
 import { VizPicker } from "./VizPicker";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { Icon } from "../../../shared/ui/Icon";
 
 const AGGREGATIONS = ["avg", "min", "max", "sum", "count", "last", "p95"] as const;
-const GROUPINGS = ["", "fleet", "region", "model", "firmware", "device"] as const;
+const GROUPINGS = ["", "fleet", "region", "model", "firmware", "cohort", "device"] as const;
 
 const field =
   "w-full min-h-[40px] rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 text-[13px] text-ink";
@@ -97,7 +99,11 @@ export function PanelEditor() {
 
   const apply = () => setEditing(null);
 
+  const mapSettings = mapOptions(spec);
+  const patchMap = (next: Partial<MapOptions>) => patch({ options: { ...spec.options, map: { ...mapSettings, ...next } } });
+
   const stream = getStream(spec.query.stream);
+  const fieldSpec = getField(spec.query.stream, spec.query.field);
 
   return (
     <div
@@ -131,7 +137,7 @@ export function PanelEditor() {
       <div className="flex shrink-0 items-start justify-between gap-2 px-5 pt-5 pb-3">
         <div>
           <h2 className="text-[15px] font-semibold text-ink">Edit panel</h2>
-          <p className="mt-0.5 text-[12px] text-muted">Changes apply live. Escape restores.</p>
+          <p className="mt-0.5 text-[12px] text-muted">Changes show straight away. Press Escape to undo them.</p>
         </div>
         <div className="flex items-center gap-1">
           {/* Only on a small screen, where the sheet can be grown for the longer fields. */}
@@ -165,6 +171,31 @@ export function PanelEditor() {
 
       <VizPicker key={spec.id} value={spec.viz} onChange={(viz) => patch({ viz })} />
 
+      {spec.viz === "map" && (
+        <div>
+          <label className={label} htmlFor="panel-map-colour">Colour markers by</label>
+          <select
+            id="panel-map-colour"
+            className={field}
+            value={mapSettings.colorBy}
+            onChange={(e) => {
+              const colorBy = e.target.value as "health" | "value";
+              const stuck = colorBy === "value" && isCoordinate(spec.query.stream, spec.query.field);
+              patch({
+                query: stuck ? { ...spec.query, field: "hdop" } : spec.query,
+                options: { ...spec.options, map: { ...mapSettings, colorBy } },
+              });
+            }}
+          >
+            <option value="health">Device health</option>
+            <option value="value">A reading</option>
+          </select>
+          <p className="mt-1 text-[12px] leading-snug text-muted">Positions always come from each device's GPS.</p>
+        </div>
+      )}
+
+      {!(spec.viz === "map" && mapSettings.colorBy === "health") && (
+      <>
       <div className="grid grid-cols-2 gap-2.5">
         <div>
           <label className={label} htmlFor="panel-stream">Stream</label>
@@ -175,10 +206,18 @@ export function PanelEditor() {
             onChange={(e) => {
               const next = getStream(e.target.value);
               patch({
-                query: { ...spec.query, stream: e.target.value, field: next?.fields[0]?.key ?? spec.query.field, extraFields: [] },
+                query: {
+                  ...spec.query,
+                  stream: e.target.value,
+                  field: next?.fields.find((f) => spec.viz !== "map" || !isCoordinate(next.name, f.key))?.key ?? spec.query.field,
+                  extraFields: [],
+                  // A platform-computed stream is always a device count.
+                  aggregation: next?.derived ? "sum" : spec.query.aggregation,
+                },
               });
             }}
           >
+            {/* Label only: the stream name is in the topic under Technical details. */}
             {STREAMS.map((s) => (
               <option key={s.name} value={s.name}>{s.label}</option>
             ))}
@@ -191,13 +230,62 @@ export function PanelEditor() {
             className={field}
             value={spec.query.field}
             onChange={(e) => patch({ query: { ...spec.query, field: e.target.value } })}
+            aria-describedby="panel-field-about"
           >
-            {(stream?.fields ?? []).map((f) => (
-              <option key={f.key} value={f.key}>{f.label}</option>
-            ))}
+            {(stream?.fields ?? [])
+              .filter((f) => spec.viz !== "map" || !isCoordinate(spec.query.stream, f.key))
+              .map((f) => (
+                <option key={f.key} value={f.key}>{f.label}{f.unit ? ` (${f.unit})` : ""}</option>
+              ))}
           </select>
         </div>
       </div>
+      {/* The plain sentence is for everyone, so it is what the field picker
+          announces. Source, interval and MQTT topic help only someone who knows
+          Bytebeam's pipeline, so they wait behind a disclosure. */}
+      <div className="-mt-1 text-[12px] leading-snug text-muted">
+        {fieldSpec?.description && <p id="panel-field-about">{fieldSpec.description}</p>}
+        {stream && (
+          <details className="mt-1">
+            <summary className="w-fit cursor-pointer rounded-sm hover:text-ink">Technical details</summary>
+            <p className="mt-1">{stream.description}</p>
+            <p className="mt-0.5 break-all font-mono">{stream.derived ? "Computed by the platform." : mqttTopic(stream.name)}</p>
+          </details>
+        )}
+      </div>
+
+      </>
+      )}
+
+      {spec.viz === "map" && (
+        <>
+          <div>
+            <label className={label} htmlFor="panel-map-size">Marker size by</label>
+            <select
+              id="panel-map-size"
+              className={field}
+              value={mapSettings.size ? `${mapSettings.size.stream}.${mapSettings.size.field}` : ""}
+              onChange={(e) => {
+                const [s, f] = e.target.value.split(".");
+                patchMap({ size: s && f ? { stream: s, field: f } : null });
+              }}
+            >
+              <option value="">Same size for all</option>
+              {STREAMS.map((s) => (
+                <optgroup key={s.name} label={s.label}>
+                  {s.fields.filter((f) => f.kind === "numeric" && s.name !== "gps").map((f) => (
+                    <option key={f.key} value={`${s.name}.${f.key}`}>{f.label}{f.unit ? ` (${f.unit})` : ""}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          <label className="flex items-center gap-2 text-[13px] text-ink">
+            <input type="checkbox" checked={mapSettings.cluster} onChange={(e) => patchMap({ cluster: e.target.checked })} />
+            Group nearby devices
+          </label>
+        </>
+      )}
 
       {VIZ_REGISTRY[spec.viz].fieldArity !== 1 && (
         <div>
@@ -251,20 +339,25 @@ export function PanelEditor() {
         </div>
       )}
 
+      {/* A map draws each device where it is, so there is nothing to aggregate. */}
+      {spec.viz !== "map" && (
       <div className="grid grid-cols-2 gap-2.5">
         <div>
           <label className={label} htmlFor="panel-agg">Aggregation</label>
           <select
             id="panel-agg"
             className={field}
-            value={spec.query.aggregation}
+            value={stream?.derived ? "sum" : spec.query.aggregation}
+            disabled={stream?.derived === true}
             onChange={(e) => patch({ query: { ...spec.query, aggregation: e.target.value as PanelSpec["query"]["aggregation"] } })}
           >
             {AGGREGATIONS.map((a) => (
-              <option key={a} value={a}>{a}</option>
+              <option key={a} value={a}>{AGGREGATION_LABELS[a]}</option>
             ))}
           </select>
-          <p className="mt-1 text-[12px] leading-snug text-muted">Used in fleet scope; ignored for a single device.</p>
+          <p className="mt-1 text-[12px] leading-snug text-muted">
+            {stream?.derived ? "Always a device count for this stream." : "Used when showing all devices; ignored for a single device."}
+          </p>
         </div>
         <div>
           <label className={label} htmlFor="panel-group">Group by</label>
@@ -283,6 +376,24 @@ export function PanelEditor() {
         </div>
       </div>
 
+      )}
+
+      <div>
+        <label className={label} htmlFor="panel-cohort">Cohort</label>
+        <select
+          id="panel-cohort"
+          className={field}
+          value={spec.query.cohort ?? ""}
+          onChange={(e) => patch({ query: { ...spec.query, cohort: (e.target.value || null) as PanelSpec["query"]["cohort"] } })}
+        >
+          <option value="">All cohorts</option>
+          {COHORTS.map((c) => (
+            <option key={c} value={c}>{COHORT_LABELS[c]}</option>
+          ))}
+        </select>
+        <p className="mt-1 text-[12px] leading-snug text-muted">The rollout group a device belongs to. Pins this panel to one cohort, whatever is picked at the top.</p>
+      </div>
+
       <div>
         <label className={label} htmlFor="panel-scope">Scope</label>
         <select
@@ -291,8 +402,8 @@ export function PanelEditor() {
           value={spec.query.scope}
           onChange={(e) => patch({ query: { ...spec.query, scope: e.target.value as PanelSpec["query"]["scope"] } })}
         >
-          <option value="inherit">Follow the scope bar</option>
-          <option value="fleet">Always fleet</option>
+          <option value="inherit">Follow the filters at the top</option>
+          <option value="fleet">Always all devices</option>
         </select>
       </div>
 
@@ -304,7 +415,7 @@ export function PanelEditor() {
             checked={spec.options.useCatalogThresholds}
             onChange={(e) => patch({ options: { ...spec.options, useCatalogThresholds: e.target.checked } })}
           />
-          Use the stream's defaults
+          Use the default limits
         </label>
 
         <div className="mt-2.5 flex flex-col gap-2">
@@ -320,8 +431,8 @@ export function PanelEditor() {
                   patch({ options: { ...spec.options, thresholds: next } });
                 }}
               >
-                <option value="warn">warn</option>
-                <option value="crit">crit</option>
+                <option value="warn">Warning</option>
+                <option value="crit">Critical</option>
               </select>
               <input
                 aria-label="Threshold value"

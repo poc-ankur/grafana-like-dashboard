@@ -35,6 +35,14 @@ describe('StateTimelineBody', () => {
     }
   })
 
+  it('stripes a fault band, so trouble is not told apart by colour alone', () => {
+    const series = [makeSeries({ points: [[1_700_000_000_000, 0], [1_700_000_060_000, 3]] })]
+    render(<StateTimelineBody series={series} stream="vehicle" field="mode" />)
+    const [ride, fault] = Array.from(screen.getByRole('img', { name: 'mode over time' }).children) as HTMLElement[]
+    expect(ride!.querySelector('[data-stripes]')).toBeNull()
+    expect(fault!.querySelector('[data-stripes]')).not.toBeNull()
+  })
+
   it('renders nothing for an empty series rather than an empty, misleading chart', () => {
     const { container } = render(<StateTimelineBody series={[]} stream="vehicle" field="mode" />)
     expect(container).toBeEmptyDOMElement()

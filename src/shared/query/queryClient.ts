@@ -201,7 +201,7 @@ export function query(request: QueryRequest, signal?: AbortSignal, options: Quer
       if (faults.forced !== "error" && faults.errorRate > 0 && Math.random() < faults.errorRate) {
         finish({
           status: "error",
-          error: { code: "worker-fault", message: "Upstream query failed" },
+          error: { code: "worker-fault", message: "The data could not be loaded" },
           tookMs: 0,
         });
         return;

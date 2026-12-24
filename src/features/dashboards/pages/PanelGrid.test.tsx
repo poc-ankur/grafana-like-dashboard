@@ -32,10 +32,17 @@ vi.mock("idb-keyval", () => ({
   set: vi.fn(() => Promise.resolve()),
 }));
 
+/** Edit, Duplicate, Remove and Delete live behind each panel's three dots. */
+async function choose(item: string, title: string) {
+  await userEvent.click(screen.getByRole("button", { name: `More options for ${title}` }));
+  await userEvent.click(screen.getByRole("menuitem", { name: item }));
+}
+
 function resetDashboard(): void {
   const a = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
   const b = makePanel({ title: "Fleet SOC", viz: "stat", stream: "battery", field: "soc_pct", layout: { x: 6, y: 0, w: 3, h: 5 } });
-  useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [a, b] } }));
+  // The store outlives each test, so what one test was editing is cleared too.
+  useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [a, b] }, editingPanelId: null, hydrated: false }));
 }
 
 beforeEach(() => {
@@ -131,7 +138,7 @@ describe("PanelGrid — spotlight while the editor is open", () => {
     const [a, b] = useDashboard.getState().dashboard.panels;
     act(() => useDashboard.setState({ editingPanelId: a!.id }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Edit Fleet SOC" }));
+    await choose("Edit Fleet SOC", "Fleet SOC");
 
     expect(useDashboard.getState().editingPanelId).toBe(b!.id);
     expect(frame(/^Fleet SOC, row/)).toHaveClass("ring-[3px]");
@@ -157,7 +164,7 @@ describe("PanelGrid — remove from this view / show here (ADR 0002, P9)", () =>
   // what is the exception, not the rule.
   it("puts the 'hidden from this view' disclosure after the grid, not above it", async () => {
     render(<PanelGrid view="board" />);
-    await userEvent.click(screen.getByRole("button", { name: "Remove Pack temperature from this view" }));
+    await choose("Remove Pack temperature from this view", "Pack temperature");
 
     const disclosure = screen.getByText("1 panel hidden from this view").closest("details")!;
     const remainingPanel = screen.getByRole("group", { name: /^Fleet SOC, row/ });
@@ -168,7 +175,7 @@ describe("PanelGrid — remove from this view / show here (ADR 0002, P9)", () =>
     render(<PanelGrid view="board" />);
     const panelId = useDashboard.getState().dashboard.panels[0]!.id;
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove Pack temperature from this view" }));
+    await choose("Remove Pack temperature from this view", "Pack temperature");
 
     expect(screen.queryByText("Pack temperature", { selector: "h3, [role=heading]" })).not.toBeInTheDocument();
     expect(screen.getByText("1 panel hidden from this view")).toBeInTheDocument();
@@ -181,7 +188,7 @@ describe("PanelGrid — remove from this view / show here (ADR 0002, P9)", () =>
   it("'Show here' restores it to this view, and the disclosure clears once nothing is hidden", async () => {
     render(<PanelGrid view="board" />);
     const panelId = useDashboard.getState().dashboard.panels[0]!.id;
-    await userEvent.click(screen.getByRole("button", { name: "Remove Pack temperature from this view" }));
+    await choose("Remove Pack temperature from this view", "Pack temperature");
 
     const disclosure = screen.getByText("1 panel hidden from this view").closest("details")!;
     await userEvent.click(within(disclosure).getByRole("button", { name: "Show Pack temperature here" }));
@@ -194,7 +201,7 @@ describe("PanelGrid — remove from this view / show here (ADR 0002, P9)", () =>
     render(<PanelGrid view="board" />);
     const before = useDashboard.getState().dashboard.panels.length;
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove Pack temperature from this view" }));
+    await choose("Remove Pack temperature from this view", "Pack temperature");
 
     expect(useDashboard.getState().dashboard.panels).toHaveLength(before);
   });
@@ -215,7 +222,7 @@ describe("PanelGrid — drag preview (drop slot)", () => {
 
   function beginDrag(name: string) {
     const frame = screen.getByRole("group", { name: new RegExp(`^${name}, row`) });
-    const handle = within(frame).getByRole("button", { name: "Drag to move panel" });
+    const handle = within(frame).getByRole("heading", { level: 2 });
     fireEvent.pointerDown(handle, { button: 0, isPrimary: true, clientX: 0, clientY: 0, pointerId: 1 });
     return handle;
   }
@@ -272,7 +279,7 @@ describe("PanelGrid — drag preview (drop slot)", () => {
 describe("PanelGrid — resize handle placement", () => {
   // The grip sits just in from the corner, but must stay inside the panel's
   // 18px padding strip (6px inset + 12px box): insetting it further put it on
-  // top of the footer's "Explain" button in compact tiles.
+  // top of the footer's "Investigate" button in compact tiles.
   it("insets the resize grip from the corner without entering the panel's content area", () => {
     render(<PanelGrid view="board" />);
     const frame = screen.getByRole("group", { name: /^Fleet SOC, row/ });
@@ -316,44 +323,46 @@ describe("PanelGrid — expand a panel (every view)", () => {
     expect(screen.queryByRole("dialog", { name: /expanded view/ })).not.toBeInTheDocument();
   });
 
-  it("Expand sits in the same strip as the hover icons — Expand always showing, the others fading in", () => {
+  it("shows two controls on every panel, always: Expand and the three dots", () => {
     render(<PanelGrid view="board" />);
     const expand = screen.getByRole("button", { name: "Expand Pack temperature" });
-    const edit = screen.getByRole("button", { name: "Edit Pack temperature" });
+    const more = screen.getByRole("button", { name: "More options for Pack temperature" });
+    expect(expand.parentElement).toContainElement(more);
+    for (let node: HTMLElement | null = more; node; node = node.parentElement) expect(node).not.toHaveClass("opacity-0");
+    expect(screen.queryByRole("button", { name: "Drag to move panel" })).not.toBeInTheDocument();
+  });
+});
 
-    const strip = expand.parentElement!;
-    expect(strip).toContainElement(edit);
-    // The editing icons live in a wrapper that is hidden until hover/focus; Expand is outside it.
-    expect(edit.parentElement).toHaveClass("opacity-0");
-    expect(expand.parentElement).not.toHaveClass("opacity-0");
-    // Same size and spacing as its neighbours, so the icons read as one set.
-    expect(expand).toHaveClass("rounded", "p-1", "text-muted");
-    expect(edit).toHaveClass("rounded", "p-1", "text-muted");
+describe("PanelGrid — drag by the header", () => {
+  const header = () => screen.getByRole("heading", { level: 2, name: "Pack temperature" }).closest("header")!;
+
+  it("offers a grab cursor on the header, but not on a narrow screen where panels cannot move", () => {
+    const { unmount } = render(<PanelGrid view="board" />);
+    expect(header()).toHaveClass("cursor-grab", "active:cursor-grabbing");
+    unmount();
+
+    const spy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(500);
+    render(<PanelGrid view="board" />);
+    expect(header()).not.toHaveClass("cursor-grab");
+    spy.mockRestore();
   });
 
-  it("a two-column tile drops its editing icons under Expand instead of covering its title; a wide panel keeps them in the row", () => {
-    const tile = makePanel({ title: "Compact tile", viz: "stat", stream: "battery", field: "soc_pct", layout: { x: 9, y: 0, w: 2, h: 5 } });
-    useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [...prev.dashboard.panels, tile] } }));
+  it("pressing on a header button does not start a drag", () => {
     render(<PanelGrid view="board" />);
-
-    const tileEdit = screen.getByRole("button", { name: "Edit Compact tile" });
-    expect(tileEdit.parentElement).toHaveClass("absolute", "top-full");
-    // Expand itself stays on the title row, in the always-visible part of the strip.
-    expect(screen.getByRole("button", { name: "Expand Compact tile" }).parentElement).not.toHaveClass("opacity-0");
-
-    const wideEdit = screen.getByRole("button", { name: "Edit Pack temperature" });
-    expect(wideEdit.parentElement).not.toHaveClass("top-full");
+    const more = screen.getByRole("button", { name: "More options for Pack temperature" });
+    fireEvent.pointerDown(more, { button: 0, isPrimary: true, clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(document, { clientX: 200, clientY: 0, isPrimary: true, pointerId: 1 });
+    expect(screen.queryByTestId("drop-slot")).not.toBeInTheDocument();
   });
 
-  // Regression: the strip used group-focus-within, so a mouse click (or focus
-  // returning to Expand after the dialog closed) left a panel's edit / copy /
-  // delete icons showing until you clicked elsewhere — they looked "always on".
-  // Only keyboard focus (:focus-visible) or hover may reveal them now.
-  it("reveals the editing icons on hover or keyboard focus only — a mouse-focused button no longer pins them open", () => {
+  // Regression: keys pressed on a button inside a panel bubbled to the panel's
+  // own handler, so Space lifted the panel instead of pressing the button.
+  it("Space on a header button presses it rather than lifting the panel", async () => {
     render(<PanelGrid view="board" />);
-    const wrapper = screen.getByRole("button", { name: "Edit Pack temperature" }).parentElement!;
-    expect(wrapper).toHaveClass("opacity-0", "group-hover:opacity-100", "group-has-[:focus-visible]:opacity-100");
-    expect(wrapper.className).not.toContain("focus-within");
+    screen.getByRole("button", { name: "More options for Pack temperature" }).focus();
+    await userEvent.keyboard(" ");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /^Pack temperature, row/ })).not.toHaveAccessibleName(/lifted/);
   });
 });
 

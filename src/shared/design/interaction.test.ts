@@ -109,6 +109,24 @@ describe("focus ring on form fields", () => {
   });
 });
 
+describe("Orbit gauge load sweep", () => {
+  it("draws the arc from empty and turns the knob along with it, over the same time", () => {
+    expect(css).toMatch(/@keyframes orbit-gauge-sweep \{\s*from \{\s*stroke-dashoffset: 1;/);
+    expect(css).toMatch(/@keyframes orbit-gauge-knob \{\s*from \{\s*transform: rotate\(var\(--sweep\)\);/);
+    const arc = ruleFor(".orbit-gauge-sweep {");
+    const knob = ruleFor(".orbit-gauge-knob {");
+    const timing = /900ms var\(--ease-out\) backwards/;
+    expect(arc).toMatch(timing);
+    expect(knob).toMatch(timing);
+    expect(knob).toContain("transform-origin: 500px 440px");
+  });
+
+  it("waits while the boot screen covers the app, so the sweep is not spent unseen", () => {
+    const rule = ruleFor(".app-shell[inert] .orbit-gauge-sweep,");
+    expect(rule).toMatch(/animation-play-state:\s*paused/);
+  });
+});
+
 // Regression: the window scrolled as well as the app's own area (two scrollbars).
 // An absolutely positioned screen-reader live region at the bottom of the content
 // had no positioned ancestor, so the area's overflow could not clip it and it

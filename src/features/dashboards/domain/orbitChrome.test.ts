@@ -48,7 +48,7 @@ describe("summarizeOrbit", () => {
     const summary = summarizeOrbit(signals);
     expect(summary.headline).toBe("Steady, with one warm spot: Pack temperature.");
     expect(summary.worstPanelId).toBe("hot");
-    expect(summary.rootCause).toContain("Pack temperature crossed the crit line of 60.0 °C");
+    expect(summary.rootCause).toContain("Pack temperature crossed the critical limit of 60.0 °C");
     expect(summary.rootCause).toContain("peaking at 72.0 °C");
   });
 

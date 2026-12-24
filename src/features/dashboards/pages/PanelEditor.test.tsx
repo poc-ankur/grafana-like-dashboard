@@ -5,12 +5,13 @@
  * grows a second scroll area that competes with the page's.
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makePanelSpec } from '../../../test/factories'
 import { useDashboard } from '../data/dashboardsStore'
 import { PanelEditor } from './PanelEditor'
+import { makePanel } from '../domain/panelSpec'
 
 // Edits persist through idb-keyval; jsdom has no IndexedDB.
 vi.mock('idb-keyval', () => ({ get: vi.fn().mockResolvedValue(undefined), set: vi.fn().mockResolvedValue(undefined), del: vi.fn().mockResolvedValue(undefined) }))
@@ -163,5 +164,154 @@ describe('PanelEditor layout', () => {
       expect(scrollTo).not.toHaveBeenCalled()
       frame.remove()
     })
+  })
+})
+
+/* The metric picker: the Bytebeam catalog as an engineer reads it — streams by
+ * label and stream name, fields with units, a description and MQTT topic under
+ * the picker, and a per-panel cohort filter. Its own block, so its panel and
+ * setup shadow the layout tests' above. */
+describe("PanelEditor — metric picker", () => {
+  const spec = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c", aggregation: "max" });
+
+  beforeEach(() => {
+    const dashboard = { id: "default", name: "Fleet Overview", panels: [spec] };
+    useDashboard.setState({ dashboard, dashboards: [dashboard], activeId: "default", editingPanelId: spec.id });
+  });
+
+  const current = () => useDashboard.getState().dashboard.panels[0]!;
+
+  describe("PanelEditor metric picker", () => {
+    it("lists each stream by its plain label, leaving the stream name to Technical details", () => {
+      render(<PanelEditor />);
+      const stream = screen.getByRole("combobox", { name: "Stream" });
+      expect(stream).toHaveDisplayValue("Battery");
+      expect(screen.getByRole("option", { name: "Device shadow" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Firmware update status" })).toBeInTheDocument();
+    });
+
+    it("shows each field with its unit", () => {
+      render(<PanelEditor />);
+      expect(screen.getByRole("combobox", { name: "Field" })).toHaveDisplayValue("Max cell temperature (°C)");
+      expect(screen.getByRole("option", { name: "Cell imbalance (mV)" })).toBeInTheDocument();
+    });
+
+    // One plain sentence describes the field; the stream's source, interval and
+    // MQTT topic are for people who know Bytebeam, so they sit behind a
+    // collapsed "Technical details" rather than in every user's way.
+    it("describes the chosen field in one plain sentence, wired to the field picker", () => {
+      render(<PanelEditor />);
+      const fieldPicker = screen.getByRole("combobox", { name: "Field" });
+      expect(fieldPicker).toHaveAccessibleDescription("Temperature of the hottest part of the battery. Warning at 55 °C, critical at 62 °C.");
+    });
+
+    it("keeps the stream source and MQTT topic under a collapsed Technical details", async () => {
+      render(<PanelEditor />);
+      const details = screen.getByText("Technical details").closest("details");
+      expect(details).not.toBeNull();
+      expect(details).not.toHaveAttribute("open");
+      expect(within(details!).getByText(/Battery management system \(BMS\) signals/)).not.toBeVisible();
+
+      await userEvent.click(screen.getByText("Technical details"));
+      expect(details).toHaveAttribute("open");
+      expect(within(details!).getByText("/tenants/{tenant_id}/devices/{device_id}/events/battery/jsonarray")).toBeVisible();
+    });
+
+    it("updates the description when the field changes", async () => {
+      render(<PanelEditor />);
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Field" }), "pack_voltage_v");
+      expect(screen.getByRole("combobox", { name: "Field" })).toHaveAccessibleDescription(/^Battery voltage\./);
+    });
+
+    it("says a derived stream is computed by the platform rather than naming a topic", async () => {
+      render(<PanelEditor />);
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stream" }), "connectivity");
+      expect(screen.getByRole("combobox", { name: "Field" })).toHaveDisplayValue("Devices online (devices)");
+      expect(screen.getByText("Computed by the platform.")).toBeInTheDocument();
+      expect(screen.queryByText(/\/tenants\//)).toBeNull();
+    });
+
+    it("pins a panel to one rollout cohort, and back to all", async () => {
+      render(<PanelEditor />);
+      const cohort = screen.getByRole("combobox", { name: "Cohort" });
+      expect(cohort).toHaveDisplayValue("All cohorts");
+      await userEvent.selectOptions(cohort, "B");
+      expect(current().query.cohort).toBe("B");
+      expect(cohort).toHaveDisplayValue("Cohort B · phase 1");
+      await userEvent.selectOptions(cohort, "");
+      expect(current().query.cohort).toBeNull();
+    });
+
+    it("offers cohort as a grouping", async () => {
+      render(<PanelEditor />);
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Group by" }), "cohort");
+      expect(current().query.groupBy).toBe("cohort");
+    });
+  });
+
+  describe("PanelEditor — platform-computed streams", () => {
+    it("does not offer an aggregation choice the Worker would ignore", async () => {
+      render(<PanelEditor />);
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stream" }), "connectivity");
+      const aggregation = screen.getByRole("combobox", { name: "Aggregation" });
+      expect(aggregation).toBeDisabled();
+      expect(aggregation).toHaveDisplayValue("total");
+      expect(current().query.aggregation).toBe("sum");
+    });
+  });
+});
+
+describe('PanelEditor for a map', () => {
+  const map = makePanelSpec({ title: 'Positions', viz: 'map', stream: 'gps', field: 'hdop' })
+  beforeEach(() => {
+    const { dashboard } = useDashboard.getState()
+    useDashboard.setState({ dashboard: { ...dashboard, panels: [map] }, editingPanelId: map.id })
+  })
+  const panel = () => useDashboard.getState().dashboard.panels[0]!
+
+  it('colours by health without asking for a field, and offers no aggregation', () => {
+    render(<PanelEditor />)
+    expect(screen.getByRole('combobox', { name: 'Colour markers by' })).toHaveValue('health')
+    expect(screen.queryByRole('combobox', { name: 'Field' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Aggregation' })).not.toBeInTheDocument()
+  })
+
+  it('asks for the reading once colouring by one', async () => {
+    render(<PanelEditor />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Colour markers by' }), 'value')
+    expect(screen.getByRole('combobox', { name: 'Field' })).toBeInTheDocument()
+    expect(panel().options.map?.colorBy).toBe('value')
+  })
+
+  it('saves marker size and clustering', async () => {
+    render(<PanelEditor />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Marker size by' }), 'battery.soc_pct')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Group nearby devices' }))
+    expect(panel().options.map).toMatchObject({ size: { stream: 'battery', field: 'soc_pct' }, cluster: false })
+  })
+})
+
+// Regression: a map offered latitude and longitude as marker colours.
+describe('PanelEditor map colour choices', () => {
+  const show = (field: string, colorBy: 'health' | 'value') => {
+    const map = makePanelSpec({ title: 'Positions', viz: 'map', stream: 'gps', field, map: { colorBy } })
+    const { dashboard } = useDashboard.getState()
+    useDashboard.setState({ dashboard: { ...dashboard, panels: [map] }, editingPanelId: map.id })
+    render(<PanelEditor />)
+  }
+  const query = () => useDashboard.getState().dashboard.panels[0]!.query
+
+  it('never offers a coordinate as the colour', () => {
+    show('hdop', 'value')
+    const field = screen.getByRole('combobox', { name: 'Field' })
+    expect(within(field).queryByRole('option', { name: /Latitude|Longitude/ })).not.toBeInTheDocument()
+  })
+
+  it('moves a saved coordinate off when a reading is chosen', async () => {
+    show('lat', 'value')
+    const colour = screen.getByRole('combobox', { name: 'Colour markers by' })
+    expect(colour).toHaveValue('health')
+    await userEvent.selectOptions(colour, 'value')
+    expect(query().field).toBe('hdop')
   })
 })

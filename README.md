@@ -35,6 +35,13 @@ turn when files under `src/` or `api/` changed with no accompanying test. See
 [docs/adr/0001](docs/adr/0001-ai-agent-workflow.md) for why, and
 [docs/](docs/README.md) for the full map.
 
+### Documentation
+
+- [Architecture](docs/architecture.md): the system with diagrams and screenshots,
+  and a proposed (not built) production design.
+- [How AI works](docs/how-ai-works.md): the assistant in plain English, and what
+  is sent to a model.
+
 ---
 
 ## What it is trying to prove
@@ -58,16 +65,17 @@ absence.
 
 | Brief | Where it is |
 | --- | --- |
-| 4+ panel types | 19: line, bar, single stat, table, state timeline, gauge, histogram, donut, box plot, heatmap, range bars, uptime strip, health funnel, treemap, calendar, energy bridge, bubble scatter, radar, geo scatter — one registry, `shared/charts/registry.ts` |
+| 4+ panel types | 19: line, bar, single stat, table, state timeline, gauge, histogram, donut, box plot, heatmap, range bars, uptime strip, health funnel, treemap, calendar, energy bridge, bubble scatter, radar, map — one registry, `shared/charts/registry.ts` |
 | Four dashboard layout styles | Orbit, Ledger, Topology, Board — same panels and data, switchable from the sidebar, each with its own computed chrome and its own accent colour (`features/dashboards/views/`); see [docs/ui-revamp-plan.md](docs/ui-revamp-plan.md) |
 | Add / edit / delete / drag / resize, in every style | Panel menu, side-sheet editor, custom grid on dnd-kit; "remove from this view" and delete are distinct, both reversible |
 | Layout survives refresh | IndexedDB, schema-versioned with migrations — one layout per panel per view style |
 | Time range + filter driving all panels | Scope bar: fleet, device, region, range — all URL-encoded |
-| Natural-language panel creation | Ask bar, with repair chips and a clarification path |
+| Natural-language panel creation | Ask bar opens a side chat: preview, refine by follow-up, then Add; what could not be applied is always listed. It also moves the dashboard ("last 7 days", "open Truck Operations") and deletes panels on confirmation, each with Undo. A full view keeps the last 50 conversations |
+| Questions about the data | "Which scooters have the hottest battery?" is answered in the chat, with the devices behind it, the scope and time it was asked, and how many silent devices were left out. Every figure is computed by the app, and an old answer recomputes to the same figures |
 | Loading / empty / error states | Six states, including three distinct empties and stale |
 | Modern look, own style, light + dark | Token file, both themes selected not flipped |
 | Responsive, keyboard friendly | 12/4-column reflow, full keyboard grid, Ctrl-K palette |
-| *AI summary / anomaly highlighting* | "Explain" on every panel; outliers ringed on the chart |
+| *AI summary / anomaly highlighting* | "Investigate" on every panel explains it in the chat, where it can be questioned further; outliers ringed on the chart |
 | *Simulated live updates* | One shared ticker for the page |
 | *Alert thresholds* | Per-panel or inherited from the stream catalog |
 | *Smooth at 20+ panels* | 24-panel stress dashboard + an in-app perf readout |
@@ -88,7 +96,7 @@ src/
                   palette, app-wide UI state (theme, demo faults), composition root
   features/
     auth/
-      data/       authStore — client-only mock sign-in, persisted to localStorage
+      data/       authStore — client-only mock sign-in, kept in local or session storage
       pages/      LoginPage (full-screen, outside the app shell)
     dashboards/
       data/       dashboardsStore — IndexedDB persistence, schema migrations
@@ -105,23 +113,28 @@ src/
                   (the scope store itself is in shared/scope: dashboards and
                   the ask bar both read it, so it belongs to neither)
     ai/
-      data/       providers, repair, recorded fixtures
-      pages/      AskBar (hands the panel to its page; never touches the
-                  dashboard store)
+      data/       providers, repair, recorded fixtures, assistantStore and its
+                  IndexedDB storage (its own key, separate from dashboards)
+      domain/     the model contract (intent.ts), reading a request,
+                  follow-ups, answers, the conversation (pure)
+      pages/      AskBar (first message), AssistantDock (the side chat). It is
+                  handed callbacks by dashboards/pages/AssistantHost and never
+                  touches the dashboard store
   shared/
     charts/       registry.ts (the chart-kind vocabulary, 19 types),
                   types/ (one Body component per chart kind), UplotChart
     query/        types (the contract), queryClient, useQuery,
                   worker/ (prng, generator, lttb, query.worker)
     catalog/      streams.ts (field vocabulary), fleet.ts (seeded devices)
-    analytics/     stats, narrate — shared by every panel's "Explain" and by
+    analytics/     stats, narrate — shared by the assistant's answers and by
                   Orbit/Ledger's chrome, so a figure can't disagree between them
     design/        tokens.css, contrast.ts (WCAG maths used by contrast.test.ts)
     time.ts  perf.ts
 api/
-  nl-panel.ts     Vercel edge function; the API key lives here, never in the bundle
-  _lib/nlPanel.ts the endpoint's rules (origin, limits, prompt, sanitising),
-                  apart from the handler so each is unit-tested
+  assistant.ts    Vercel edge function; the API key lives here, never in the bundle
+  _lib/           assistant.ts (origin, limits, prompt, reading the reply),
+                  providers.ts (OpenRouter and Anthropic), devServer.ts (serves
+                  the endpoint under `npm run dev`)
 .github/workflows/ci.yml   runs `npm run verify` on every pull request
 vercel.json     rewrites every app route to index.html (see Deploying)
 ```
@@ -140,13 +153,15 @@ exchanged, and nothing else in the app would change.
 
 ### PanelSpec — the single contract
 
-One Zod schema serves the editor, IndexedDB, the query layer and the model. The
-model returns *this object* and nothing else — no UI, no code, no numbers.
+One Zod schema serves the editor, IndexedDB, the query layer and the assistant.
+A model never writes this object: it names an intent, and the app checks the names
+and builds the panel.
 
 ```ts
-{ id, title, viz, query: { stream, field, scope, groupBy, aggregation },
-  options: { unit, decimals, thresholds, useCatalogThresholds },
-  layout: { x, y, w, h },
+{ id, title, viz,
+  query: { stream, field, extraFields, scope, groupBy, cohort, aggregation },
+  options: { unit, decimals, thresholds, useCatalogThresholds, map },
+  layouts: { orbit, ledger, topology, board },  // { x, y, w, h } or null
   meta: { createdBy, prompt, createdAt } }
 ```
 
@@ -159,7 +174,7 @@ edited by hand afterwards. AI output is a starting point, never a black box.
 No `Math.random()` in the data layer. A reading is a pure function of
 `(device, stream, field, timestamp)`, so any window can be queried directly, the
 same window always returns the same numbers, and a reported bug is reproducible.
-Telemetry is never persisted — only panel definitions are.
+Telemetry is never persisted — only dashboards and conversations are.
 
 ### Six states, not three
 
@@ -195,24 +210,34 @@ definition, two reading levels, drill-down for free.
 ### The AI pipeline
 
 ```
-prompt → provider → PanelDraft → Zod + catalog validation → repair → PanelSpec
+message → certain already? ─ yes ─────────────────────────────┐
+              │ no                                           │
+              ├→ model (if a key is set) → one intent ───────┤→ app checks names,
+              └→ built-in matching (no key, or a failure) ───┘  queries, replies
 ```
 
-- **Provider order**: serverless proxy (key hidden, rate-limited) → recorded
-  fixtures → local grammar. The demo works with no key, no network and no quota.
+- **The model only says what is wanted.** `/api/assistant` returns one intent
+  from a closed list. The app looks up everything it names and computes every
+  figure.
+- **Built-in matching** is recorded answers, then a local grammar. The assistant
+  works with no key, no network and no quota.
 - **Repairs are shown, not absorbed.** `battery.cell temp max` becomes a chip
   reading *Read "cell temp max" as battery.cell_temp_max_c*.
+- **Only a request for a new panel makes one.** "hello" and "delete the speed
+  panel" get an answer in words, and a weak match gets a question. Parts a panel
+  cannot honour ("from Delhi", "yesterday") are listed as not applied.
 - **Ambiguity produces a question.** "show me temperature" matches three fields,
-  so it returns chips rather than picking one. Try the brief's own example,
+  so it returns chips rather than picking one. Choosing one keeps the rest of
+  the request. Try the brief's own example,
   "show CPU usage" — this fleet has no CPU, and the honest answer is to ask.
-- Every provider goes through the *same* validation, so the recorded path cannot
-  be more permissive than the live one.
+- A new panel goes through the *same* validation (`draftToResult`) whether a
+  model or built-in matching read the request.
 
-### Narration: computed numbers, generated words
+### Narration: computed numbers, computed words
 
 The Worker computes trend, min/max, variance, z-score outliers, threshold
-crossings and stale counts. The model only phrases them, so a figure in a
-summary cannot be hallucinated. The same computed stats drive the rings on the
+crossings and stale counts, and `shared/analytics/narrate.ts` writes the sentence
+from them. No model is involved, so a figure in a summary cannot be hallucinated. The same computed stats drive the rings on the
 chart and the screen-reader description, so the visual flag, the sentence and
 the alt text can never disagree.
 
@@ -283,7 +308,7 @@ from a README.
 
 ## Deploying to Vercel
 
-The app is a static single-page app plus one edge function (`api/nl-panel.ts`),
+The app is a static single-page app plus one edge function (`api/assistant.ts`),
 which fits Vercel's free Hobby plan and a GitHub-connected project with no
 extra services.
 
@@ -293,8 +318,8 @@ extra services.
   is a 404. `src/app/deploy.test.ts` guards this.
 - **Asset paths.** `vite.config.ts` sets `base: '/'`, so scripts still load
   from a nested path such as `/a/b`.
-- **AI endpoint (optional).** Without a key the ask bar uses its recorded
-  prompts and local grammar, and no model is called. To use a real model, set
+- **AI endpoint (optional).** Without a key the assistant uses its
+  built-in matching, and no model is called. To use a real model, set
   one key as an environment variable (Vercel: Project, Settings, Environment
   Variables; locally: a `.env.local` file, copied from `.env.example`, which git
   ignores):
@@ -309,14 +334,19 @@ extra services.
   the free tier then simply runs out, instead of billing. Under `npm run dev` the
   same handler is served by a dev-only Vite plugin (`api/_lib/devServer.ts`), so
   restart the dev server after changing `.env.local`. The endpoint accepts only
-  same-site browser calls, bodies under 4 kB and 400-character prompts, builds
-  the catalog itself, times out the upstream call, trims what comes back, and
-  sends the model service nothing but the prompt and the catalog. If the model
-  call fails for any reason, the ask bar falls back to the local grammar.
-- **Real rate limiting.** The in-code limit (10 a minute per IP, 400 a day) lives
+  same-site browser calls and bodies under 16 kB, builds the catalog itself,
+  times out the upstream call, and returns one of a few known intents. If the
+  call fails for any reason, built-in matching answers and the reply says so.
+- **What a model is sent.** The last eight messages, the current panel's setup,
+  the panel titles, the project and the time range. Readings are not sent, and
+  device ids are taken out of messages and titles first, in the browser and again
+  in the endpoint. The chat says this whenever a model is set up. The model only
+  picks what to do: the app computes every figure, and a saved panel changes only
+  on a click. `src/features/ai/data/model.test.ts` checks the real request.
+- **Real rate limiting.** The in-code limit (20 a minute per IP, 400 a day) lives
   in one function instance's memory, so a cold start resets it. For a cap that
   holds, add a rule in the Vercel dashboard: *Firewall → Rate Limiting*, path
-  `/api/nl-panel`, free plan. No code change.
+  `/api/assistant`, free plan. No code change.
 - **CI.** `.github/workflows/ci.yml` runs `npm run verify` on every pull request
   and push to `master` on GitHub's free runners.
 
@@ -339,7 +369,7 @@ lttb            point count, endpoints, ordering, spike preservation
 generator       determinism, range bounds, silence cutoff, aggregation sanity
 repair          edit distance, snapping, stream correction, refusal, ambiguity
 providers       draft validation, bogus viz fallback, clarification passthrough
-migrate         v1 → v4 upgrade (layouts, extraFields), schema validity
+migrate         older saved dashboards upgrade and stay schema-valid
 stats / narrate every number in a narration comes from the data, not the model
 registry        every chart type renders live + stale data without throwing
 topologyGraph   deterministic grouping, tidy-tree layout, health-level ranking
@@ -352,12 +382,16 @@ contrast        every token pair the chrome draws clears WCAG, both themes
 
 ## Known gaps
 
-- Map panels (Locate / Track Devices) are not built — half a day plus tile
-  hosting, and the brief does not ask for them.
-- The serverless function is only live once `ANTHROPIC_API_KEY` is set on the
-  host; without it the demo uses the recorded and local providers. Its rate
-  limit is per function instance, so for a real cap add a Vercel Firewall rule
-  (see Deploying).
+- The Map panel shows India only, on bundled outlines: no streets or place
+  names, no geofences, no heatmap layer (ADR 0005). Outlines are credited to
+  DataMeet (CC BY 4.0) and rebuilt with `scripts/build-india-outline.mjs`.
+- A model is used only once `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY` is set on
+  the host; without one the demo uses built-in matching. The rate limit is per
+  function instance, so for a real cap add a Vercel Firewall rule (see
+  Deploying).
+- "Silent" counts can differ between places: a device is stale after three missed
+  reports of the stream being shown, so a heartbeat count and a battery panel do
+  not agree.
 - Thresholds on snapshot visualizations colour values but have no marker line.
 - Perf numbers are instrumented and displayed, but no CI budget gate — and the
   frame p95 budget itself is not currently met at 24 panels (see Performance,

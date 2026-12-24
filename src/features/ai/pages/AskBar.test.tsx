@@ -1,48 +1,51 @@
-/**
- * Ask bar — the one route to a panel by sentence. Behaviour under test is what
- * the UI audit changed: one unambiguous submit button ("Generate panel", not a
- * second "Add panel"), and suggestion chips that appear only while the bar is
- * in use so they are not permanent clutter above the first chart.
- */
+/** Ask bar — the first message of a conversation, handed to the side chat. */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUi } from '../../../app/uiStore'
+import { useScope } from '../../../shared/scope/scopeStore'
+import { useModelStatus } from '../data/modelStatus'
 import { AskBar } from './AskBar'
 
+const box = () => screen.getByRole('textbox', { name: 'Ask about your fleet or describe a panel' })
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{"configured":true}')))
+  useModelStatus.setState({ on: null })
+  useScope.setState({ fleetId: 'zypp-del', range: '6h' })
+  useUi.setState({ assistantOpen: false, assistantRequest: null })
+})
+
 describe('AskBar', () => {
-  it('names its submit button "Generate panel" and keeps it disabled until something is asked', async () => {
-    render(<AskBar onAddPanel={vi.fn()} />)
-    const submit = screen.getByRole('button', { name: 'Generate panel' })
-    expect(submit).toBeDisabled()
-
-    await userEvent.type(screen.getByLabelText('Describe a panel to add'), 'motor temperature')
-    expect(submit).toBeEnabled()
+  it('opens the assistant with what was typed', async () => {
+    render(<AskBar />)
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
+    await userEvent.type(box(), '  motor temperature {Enter}')
+    expect(useUi.getState()).toMatchObject({ assistantOpen: true, assistantRequest: { prompt: 'motor temperature' } })
   })
 
-  it('does not call itself "Add panel": that is the header\'s "New panel"', () => {
-    render(<AskBar onAddPanel={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'Add panel' })).not.toBeInTheDocument()
+  it('does nothing for an empty message', async () => {
+    render(<AskBar />)
+    await userEvent.type(box(), '   {Enter}')
+    expect(useUi.getState().assistantOpen).toBe(false)
   })
 
-  it('shows suggestion chips only once the bar is focused', async () => {
-    render(<AskBar onAddPanel={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: /show battery temperature/ })).not.toBeInTheDocument()
-
-    await userEvent.click(screen.getByLabelText('Describe a panel to add'))
-    expect(screen.getByRole('button', { name: /show battery temperature/ })).toBeInTheDocument()
+  it('shows suggestions only once focused, and only ones this project can answer', async () => {
+    useScope.setState({ fleetId: 'platform' })
+    render(<AskBar />)
+    expect(screen.queryByRole('list', { name: 'Suggestions' })).not.toBeInTheDocument()
+    await userEvent.click(box())
+    await userEvent.click(within(screen.getByRole('list', { name: 'Suggestions' })).getAllByRole('button')[0]!)
+    expect(useUi.getState().assistantRequest?.prompt).toBeTruthy()
   })
 
-  // The ask bar hands the panel to its page instead of writing to the dashboard
-  // store itself: features do not import each other's data.
-  it('offers a generated panel to onAddPanel', async () => {
-    const onAddPanel = vi.fn()
-    render(<AskBar onAddPanel={onAddPanel} />)
-
-    await userEvent.type(screen.getByLabelText('Describe a panel to add'), 'show battery temperature for the last 6 hours')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate panel' }))
-
-    await vi.waitFor(() => expect(onAddPanel).toHaveBeenCalledOnce())
-    expect(onAddPanel.mock.calls[0]![0]).toMatchObject({ viz: expect.any(String), query: { stream: 'battery' } })
+  // Enter sends the first message at once, so this is the last chance to say it.
+  it('says what a model is sent before anything is sent', async () => {
+    render(<AskBar />)
+    expect(fetch).not.toHaveBeenCalled()
+    await userEvent.click(box())
+    expect(await screen.findByText('Your messages and panel setup are sent to the AI model. Readings are not.')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/assistant')
   })
 })

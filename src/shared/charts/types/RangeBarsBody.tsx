@@ -85,7 +85,8 @@ export function RangeBarsBody({
             );
           }
           // From the zero line up (or down, for a negative value).
-          return <rect key={b.t} x={cx - slot * 0.2} y={Math.min(avgY, baseline)} width={slot * 0.4} height={Math.max(Math.abs(baseline - avgY), 0.5)} fill={color} />;
+          const height = b.avg === 0 ? 0 : Math.max(Math.abs(baseline - avgY), 0.5);
+          return <rect key={b.t} x={cx - slot * 0.2} y={Math.min(avgY, baseline)} width={slot * 0.4} height={height} rx={Math.min(slot * 0.2, 1)} ry={Math.min(height / 2, 1.5)} fill={color} />;
         })}
       </svg>
       </div>

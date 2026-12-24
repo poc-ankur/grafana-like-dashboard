@@ -43,6 +43,8 @@ function fakeDevice(overrides: Partial<Device>): Device {
     model: "EV-2W-A1",
     firmware: "2.5.0",
     health: "dead",
+    deviceClass: "two_wheeler",
+    cohort: "A",
     silentForSec: 0,
     ...overrides,
   };
@@ -57,7 +59,7 @@ describe("text fields are refused, never faked as numbers", () => {
     expect(res.status).toBe("error");
     if (res.status === "error") {
       expect(res.error.code).toBe("bad-request");
-      expect(res.error.message).toMatch(/text field/i);
+      expect(res.error.message).toMatch(/is text, not a number/i);
     }
   });
 
@@ -286,7 +288,9 @@ describe("fleet-scope grouped series", () => {
 });
 
 describe("device-scope empty reason", () => {
-  it("a device that reported hours ago, outside a narrow window, is 'no-data-in-range' not 'never-reported'", () => {
+  // Was "no-data-in-range". A device silent for the whole window is the stale
+  // state (user decision, 2026-12-23): staleness is a state, never an absence.
+  it("a device that went silent hours before a narrow window reads as stale — not empty, and not never-reported", () => {
     vi.mocked(selectDevices).mockReturnValueOnce([fakeDevice({ id: "DEAD-1", health: "dead", silentForSec: 8 * 3600 })]);
 
     const res = handle(
@@ -301,9 +305,10 @@ describe("device-scope empty reason", () => {
       null,
     );
 
-    expect(res.status).toBe("empty");
-    if (res.status === "empty") {
-      expect(res.reason).toBe("no-data-in-range");
+    expect(res.status).toBe("ok");
+    if (res.status === "ok") {
+      expect(res.series).toEqual([]);
+      expect(res.freshness).toMatchObject({ stale: true, staleCount: 1, totalCount: 1 });
     }
   });
 });
@@ -389,6 +394,123 @@ describe("extra fields — bubbleScatter, radar, geoScatter (ADR 0002)", () => {
       null,
     );
     expect(res.status).toBe("error");
-    if (res.status === "error") expect(res.error.message).toMatch(/text field/i);
+    if (res.status === "error") expect(res.error.message).toMatch(/is text, not a number/i);
+  });
+});
+
+describe("Bytebeam projects, streams and cohorts", () => {
+  const window = { from: NOW - 3_600_000, to: NOW };
+
+  it("answers never-reported — not an ordinary empty — for a stream the project's devices do not send", () => {
+    const out = handle({ stream: "tpms", fields: ["tyre_pressure_min_kpa"], fleetId: "zypp-del", aggregation: "avg", ...window }, null);
+    expect(out).toMatchObject({ status: "empty", reason: "never-reported" });
+  });
+
+  it("answers never-reported under device scope too, for a diesel truck asked for its traction pack", () => {
+    const diesel = selectDevices({ fleetId: "haul-trk" }).find((d) => d.powertrain === "diesel")!;
+    const out = handle({ stream: "ev_powertrain", fields: ["pack_soc_pct"], deviceId: diesel.id, ...window }, null);
+    expect(out).toMatchObject({ status: "empty", reason: "never-reported" });
+  });
+
+  it("aggregates a powertrain stream over only the trucks that send it", () => {
+    const out = handle({ stream: "ev_powertrain", fields: ["pack_soc_pct"], fleetId: "haul-trk", aggregation: "avg", ...window }, null);
+    if (out.status !== "ok") throw new Error(out.status);
+    const electric = selectDevices({ fleetId: "haul-trk" }).filter((d) => d.powertrain === "electric").length;
+    expect(out.freshness.totalCount).toBe(electric);
+  });
+
+  it("filters to one cohort", () => {
+    const out = handle({ mode: "snapshot", stream: "action_status", fields: ["failed"], fleetId: "zypp-del", cohort: "B", ...window }, null);
+    if (out.status !== "ok") throw new Error(out.status);
+    expect(out.rows.length).toBeGreaterThan(0);
+    for (const row of out.rows) expect(row.cohort).toBe("B");
+  });
+
+  it("splits by cohort, one series per cohort", () => {
+    const out = handle({ stream: "action_status", fields: ["completed"], fleetId: "zypp-del", aggregation: "sum", groupBy: "cohort", ...window }, null);
+    if (out.status !== "ok") throw new Error(out.status);
+    expect(out.series.map((s) => s.key).sort()).toEqual(["A", "B", "C", "D"]);
+  });
+
+  it("reads the platform-computed connectivity stream as fresh and excluding nobody", () => {
+    const out = handle({ stream: "connectivity", fields: ["devices_offline"], fleetId: "pilot-pnq", aggregation: "avg", ...window }, null);
+    if (out.status !== "ok") throw new Error(out.status);
+    expect(out.freshness.stale).toBe(false);
+    expect(out.freshness.staleCount).toBe(0);
+    // Always a count: the request's "avg" is not applied to a device tally.
+    expect(Number.isInteger(out.series[0]!.points.at(-1)![1])).toBe(true);
+    expect(out.series[0]!.label).toBe("of 40 devices");
+  });
+
+  it("serves the platform project's own streams", () => {
+    const out = handle({ stream: "platform_ingest", fields: ["messages_per_sec"], fleetId: "platform", aggregation: "sum", groupBy: "device", ...window }, null);
+    if (out.status !== "ok") throw new Error(out.status);
+    expect(out.series.length).toBeGreaterThan(1);
+    expect(out.series.every((s) => s.key.startsWith("INGEST-"))).toBe(true);
+  });
+});
+
+describe("review regressions", () => {
+  const window = { from: NOW - 3_600_000, to: NOW };
+
+  it("answers never-reported for a cohort panel on a project that does not send the stream, whatever the cohort", () => {
+    // Regression: the cohort filter ran before the sends() check, so the
+    // platform project (all cohort A) answered "no-devices" for cohort B.
+    const out = handle({ stream: "action_status", fields: ["failed"], fleetId: "platform", cohort: "B", aggregation: "sum", ...window }, null);
+    expect(out).toMatchObject({ status: "empty", reason: "never-reported" });
+  });
+
+  it("answers no-devices when the project sends the stream but nobody is in the cohort", () => {
+    vi.mocked(selectDevices).mockReturnValueOnce([fakeDevice({ id: "ONLY-A", cohort: "A", health: "live", silentForSec: 5 })]);
+    const out = handle({ stream: "battery", fields: ["soc_pct"], fleetId: "zypp-del", cohort: "B", aggregation: "avg", ...window }, null);
+    expect(out).toMatchObject({ status: "empty", reason: "no-devices" });
+  });
+
+  it("reads a project silent for the whole window as stale, carrying the silent count — not as an empty", () => {
+    vi.mocked(selectDevices).mockReturnValueOnce([
+      fakeDevice({ id: "NIGHT-1", health: "dead", silentForSec: 3 * 3600 }),
+      fakeDevice({ id: "NIGHT-2", health: "dead", silentForSec: 4 * 3600 }),
+    ]);
+    const out = handle({ stream: "battery", fields: ["soc_pct"], fleetId: "zypp-del", aggregation: "avg", ...window }, null);
+    if (out.status !== "ok") throw new Error(`expected the stale state, got ${out.status}`);
+    expect(out.series).toEqual([]);
+    expect(out.freshness).toMatchObject({ stale: true, staleCount: 2, totalCount: 2, lastAt: NOW - 3 * 3_600_000 });
+  });
+
+  it("still answers no-data-in-range for a past window the devices simply had no rows in", () => {
+    // action_status has no rows before the rollout existed; these devices are
+    // reporting now, so this is a quiet window, not silence.
+    const twoDaysAgo = NOW - 48 * 3_600_000;
+    const out = handle({ stream: "action_status", fields: ["failed"], fleetId: "zypp-del", aggregation: "sum", from: twoDaysAgo - 3_600_000, to: twoDaysAgo }, null);
+    expect(out).toMatchObject({ status: "empty", reason: "no-data-in-range" });
+  });
+});
+
+describe("review nits", () => {
+  it("never invents a snapshot reading inside a device's overnight gap", async () => {
+    const { overnightStart } = await import("./reporting");
+    // A window ending in last night's small hours, read from today.
+    const night = Date.UTC(2023, 10, 13, 21, 30); // 03:00 IST
+    const out = handle({ mode: "snapshot", stream: "battery", fields: ["soc_pct"], fleetId: "lectrix-blr", from: night - 3_600_000, to: night }, null);
+    if (out.status !== "ok") throw new Error(out.status);
+    expect(out.rows.length).toBeGreaterThan(0);
+    for (const row of out.rows) {
+      const device = selectDevices({ deviceId: row.deviceId })[0]!;
+      const gap = overnightStart(device, night);
+      if (gap !== null) expect(row.lastAt).toBeLessThanOrEqual(gap);
+      expect(row.stale).toBe(true);
+    }
+  });
+
+  it("only reads devices that carry every requested column, not just the first", () => {
+    // Trucks send the shadow's status but not its scooter-only SOC column.
+    const out = handle({ mode: "snapshot", stream: "device_shadow", fields: ["status", "soc_pct"], fleetId: "haul-trk", from: NOW - 3_600_000, to: NOW }, null);
+    expect(out).toMatchObject({ status: "empty", reason: "never-reported" });
+  });
+
+  it("returns every device for a distribution snapshot, not a 200-device sample", () => {
+    const out = handle({ mode: "snapshot", stream: "device_shadow", fields: ["status"], fleetId: "zypp-del", from: NOW - 3_600_000, to: NOW, seriesLimit: 5000 }, null);
+    if (out.status !== "ok") throw new Error(out.status);
+    expect(out.rows).toHaveLength(1200);
   });
 });

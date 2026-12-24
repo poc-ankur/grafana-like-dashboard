@@ -30,6 +30,13 @@ describe('ViewSwitcher', () => {
     expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it("brings the dashboard back from behind the assistant's full view", async () => {
+    useUi.setState({ assistantOpen: true, assistantExpanded: true })
+    render(<ViewSwitcher />)
+    await userEvent.click(screen.getByRole('button', { name: 'Ledger' }))
+    expect(useUi.getState()).toMatchObject({ dashView: 'ledger', assistantOpen: true, assistantExpanded: false })
+  })
+
   it('marks only the selected view as current and styles it as selected', () => {
     render(<ViewSwitcher />)
     const board = screen.getByRole('button', { name: 'Board' })

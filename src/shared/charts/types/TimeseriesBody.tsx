@@ -2,6 +2,7 @@
  *  inline in Panel.tsx; extracted so it fits the same registry as every
  *  other type (see ../registry.ts). */
 
+import { SERIES_DASH, SERIES_TOKENS, STALE_DASH } from "../seriesStyle";
 import type { ChartProps } from "./shared";
 import { UplotChart } from "../UplotChart";
 
@@ -25,20 +26,19 @@ export function TimeseriesBody({
         <ul className="mt-2.5 flex shrink-0 flex-wrap gap-x-4 gap-y-1.5">
           {series.map((s, i) => (
             <li key={s.key} className="flex items-center gap-1.5 text-[12px] text-muted">
-              <span
-                aria-hidden="true"
-                className="inline-block h-0.5 w-3 rounded-full"
-                style={
-                  s.stale
-                    ? {
-                        // Matches the chart's own dash pattern for this
-                        // series, so the legend swatch isn't the one place
-                        // staleness is colour-only.
-                        backgroundImage: "repeating-linear-gradient(90deg, var(--color-stale) 0 3px, transparent 3px 5px)",
-                      }
-                    : { background: `var(--color-series-${(i % 4) + 1})` }
-                }
-              />
+              {/* The same colour and dash as the line it names, so neither
+                  staleness nor series identity is colour-only here. */}
+              <svg aria-hidden="true" width="28" height="4" className="shrink-0">
+                <line
+                  x1="0"
+                  x2="28"
+                  y1="2"
+                  y2="2"
+                  strokeWidth="2"
+                  stroke={s.stale ? "var(--color-stale)" : `var(${SERIES_TOKENS[i % 4]})`}
+                  strokeDasharray={(s.stale ? STALE_DASH : SERIES_DASH[i % 4]!).join(" ") || undefined}
+                />
+              </svg>
               {s.label}
               {s.stale && " (stale)"}
             </li>

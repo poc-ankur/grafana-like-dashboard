@@ -9,9 +9,12 @@
  * inside a 16ms frame.
  */
 
-import { getField, getStream } from "../../catalog/streams";
+import { getField, getStream, sends } from "../../catalog/streams";
+import { AGGREGATION_LABELS } from "../labels";
 import { selectDevices, type Device } from "../../catalog/fleet";
-import { aggregateSeries, deviceSeries, lastSeenAt, sampleEnum, sampleField } from "./generator";
+import { aggregateSeries, deviceSeries, lastSeenAt, sampleValue } from "./generator";
+import { lastReadingBy } from "./reporting";
+import { handleTrack } from "./track";
 import { lttb } from "./lttb";
 import type {
   Freshness,
@@ -32,6 +35,8 @@ function groupKey(device: Device, groupBy: QueryRequest["groupBy"]): string {
       return device.model;
     case "firmware":
       return device.firmware;
+    case "cohort":
+      return device.cohort;
     case "device":
       return device.id;
     case "fleet":
@@ -47,15 +52,17 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
   const took = () => Math.round((performance.now() - started) * 10) / 10;
 
   if (fault === "error") {
-    return { status: "error", error: { code: "worker-fault", message: "Injected fault (demo control)" }, tookMs: took() };
+    return { status: "error", error: { code: "worker-fault", message: "This error was triggered by a demo control." }, tookMs: took() };
   }
   if (fault === "empty") {
     return { status: "empty", reason: "no-data-in-range", tookMs: took() };
   }
 
+  if (request.mode === "track") return handleTrack(request, took);
+
   const stream = getStream(request.stream);
   if (!stream) {
-    return { status: "error", error: { code: "bad-request", message: `Unknown stream "${request.stream}"` }, tookMs: took() };
+    return { status: "error", error: { code: "bad-request", message: `This panel uses data that doesn't exist: "${request.stream}"` }, tookMs: took() };
   }
   const fieldKey = request.fields[0];
   const field = fieldKey ? getField(request.stream, fieldKey) : undefined;
@@ -73,12 +80,12 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
     // rather than silently coerced.
     return {
       status: "error",
-      error: { code: "bad-request", message: `"${field.label}" is a text field and has no numeric value to chart.` },
+      error: { code: "bad-request", message: `"${field.label}" is text, not a number, so it can't be charted.` },
       tookMs: took(),
     };
   }
 
-  // bubbleScatter, radar and geoScatter ask for more than one field (ADR
+  // bubbleScatter and radar ask for more than one field (ADR
   // 0002) — validated the same way as the primary field, so an unknown or
   // text extra field is refused rather than silently sampled as zero.
   const extraFieldKeys = request.fields.slice(1);
@@ -89,11 +96,11 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
       return { status: "error", error: { code: "bad-request", message: `Unknown field "${extraFieldKeys[i]}" on ${request.stream}` }, tookMs: took() };
     }
     if (extra.kind === "text") {
-      return { status: "error", error: { code: "bad-request", message: `"${extra.label}" is a text field and has no numeric value to chart.` }, tookMs: took() };
+      return { status: "error", error: { code: "bad-request", message: `"${extra.label}" is text, not a number, so it can't be charted.` }, tookMs: took() };
     }
   }
 
-  const devices = selectDevices({
+  const selected = selectDevices({
     fleetId: request.fleetId,
     deviceId: request.deviceId,
     region: request.region,
@@ -102,11 +109,31 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
   });
 
   // Three different empties, three different fixes. The UI needs to tell them apart.
+  if (selected.length === 0) {
+    return { status: "empty", reason: "no-devices", tookMs: took() };
+  }
+  // Devices exist, but none of them sends this stream (a tpms panel on a
+  // scooter project, a reefer panel on a truck with no reefer). That is not
+  // "nothing in this window" — this data has never existed for them.
+  // Every requested column, not just the first: a scatter's second axis
+  // must not be sampled for devices that never carry that column.
+  const senders = selected.filter((d) => sends(d, stream, field) && extraFields.every((extra) => sends(d, stream, extra)));
+  if (senders.length === 0) {
+    return { status: "empty", reason: "never-reported", tookMs: took() };
+  }
+  // The cohort is a panel setting, applied only after we know the project
+  // sends this stream at all — otherwise a project that never sends it, but
+  // happens to have nobody in the cohort, would answer "no devices match".
+  const devices = request.cohort ? senders.filter((d) => d.cohort === request.cohort) : senders;
   if (devices.length === 0) {
     return { status: "empty", reason: "no-devices", tookMs: took() };
   }
+  // A platform-computed stream counts every device in scope, reporting or
+  // not, so nothing is excluded and nothing it reports is ever stale.
+  const derived = stream.derived === true;
 
-  const now = Date.now();
+  // Never later than the clock: that would invent readings.
+  const now = Math.min(request.asOf ?? Infinity, Date.now());
   const maxPoints = request.maxPoints ?? 400;
   const series: Series[] = [];
   const rows: SnapshotRow[] = [];
@@ -122,24 +149,19 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
     // capped table actually renders — a 200-row limit on a 1,200-device fleet
     // must not make the "X not reporting" count look smaller than it is.
     for (const device of devices) {
-      const seen = Math.min(lastSeenAt(device, now), request.to);
-      if (now - seen > stream.cadenceSec * 3000) staleTotal++;
+      const seen = lastReadingBy(device, request.to, now);
+      if (!derived && now - seen > stream.cadenceSec * 3000) staleTotal++;
     }
 
     for (const device of devices.slice(0, limit)) {
-      const seen = Math.min(lastSeenAt(device, now), request.to);
-      const stale = now - seen > stream.cadenceSec * 3000;
+      const seen = derived ? Math.min(now, request.to) : lastReadingBy(device, request.to, now);
+      const stale = !derived && now - seen > stream.cadenceSec * 3000;
       rows.push({
         deviceId: device.id,
-        value:
-          field.kind === "enum"
-            ? sampleEnum(device, request.stream, field, seen)
-            : sampleField(device, request.stream, field, seen, now),
+        value: sampleValue(device, request.stream, field, seen, now),
         extraValues:
           extraFields.length > 0
-            ? extraFields.map((extra) =>
-                extra!.kind === "enum" ? sampleEnum(device, request.stream, extra!, seen) : sampleField(device, request.stream, extra!, seen, now),
-              )
+            ? extraFields.map((extra) => sampleValue(device, request.stream, extra!, seen, now))
             : undefined,
         lastAt: seen,
         stale,
@@ -147,6 +169,7 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
         model: device.model,
         firmware: device.firmware,
         region: device.region,
+        cohort: device.cohort,
       });
     }
     if (rows.length === 0) {
@@ -156,10 +179,12 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
     // Device scope: raw cadence, then shape-preserving downsample.
     const device = devices[0]!;
     const raw = deviceSeries(device, request.stream, fieldKey, request.from, request.to, now);
+    // Counted whether or not the window holds any points: a device silent for
+    // the whole window is exactly the stale case, not an absence.
+    const silentFor = (now - lastSeenAt(device, now)) / 1000;
+    const stale = !derived && silentFor > stream.cadenceSec * 3;
+    if (stale) staleTotal = 1;
     if (raw && raw.points.length > 0) {
-      const silentFor = (now - lastSeenAt(device, now)) / 1000;
-      const stale = silentFor > stream.cadenceSec * 3;
-      if (stale) staleTotal = 1;
       series.push({
         key: device.id,
         label: device.id,
@@ -178,8 +203,10 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
     // groups actually get drawn — capping the legend to the top N groups (or a
     // group being entirely silent and so producing no points) must not make
     // the fleet look healthier than it is.
-    for (const device of devices) {
-      if (now - lastSeenAt(device, now) > stream.cadenceSec * 3000) staleTotal++;
+    if (!derived) {
+      for (const device of devices) {
+        if (now - lastSeenAt(device, now) > stream.cadenceSec * 3000) staleTotal++;
+      }
     }
 
     const groups = new Map<string, Device[]>();
@@ -205,35 +232,36 @@ export function handle(request: QueryRequest, fault: WorkerRequestMessage["fault
       if (!agg || agg.points.length === 0) continue;
       series.push({
         key,
-        label: key === "all" ? `${aggregation} across ${members.length}` : key,
+        label: key === "all" ? (derived ? `of ${members.length} devices` : `${AGGREGATION_LABELS[aggregation]} across ${members.length}`) : key,
         points: agg.points as Point[],
         lastAt: agg.lastAt,
         // A group reads as stale only when every one of its members is —
         // partial silence is already visible via staleCount/deviceCount, and
         // drawing the whole line stale would hide the data that is still live.
-        stale: agg.staleCount === members.length,
+        stale: !derived && agg.staleCount === members.length,
         deviceCount: members.length,
         staleCount: agg.staleCount,
       });
     }
   }
 
-  if (series.length === 0 && rows.length === 0) {
-    // Every selected device has a bounded reporting history in this generator
-    // (even a "dead" device went silent at most ~12h ago — see fleet.ts's
-    // silenceFor) — there is no device that has genuinely never reported.
-    // A window this narrow finding nothing is always "not within this window",
-    // never "never reported"; that reason is kept for a real backend that can
-    // actually distinguish a device that has truly never phoned home.
+  if (series.length === 0 && rows.length === 0 && staleTotal < devices.length) {
+    // Every device left here sends this stream (the never-reported case was
+    // answered above) and at least one is still reporting, so finding nothing
+    // means this window genuinely held no rows.
     return { status: "empty", reason: "no-data-in-range", tookMs: took() };
   }
+  // Nothing to draw and every device silent (a project parked overnight, a
+  // dead device on a short range): that is the stale state, carrying the
+  // silent count and the age of the last reading — never an empty, which
+  // would hide that the devices went quiet. Falls through with no series.
 
   // Freshness is a property of the devices, not of the chart's bucket size.
   // An aggregate bucket can legitimately end a minute before "now" on a 6h
   // window without anything being wrong — judging staleness on the last bucket
   // would flag every healthy fleet panel as stale.
-  let newestReading = 0;
-  for (const device of devices) {
+  let newestReading = derived ? now : 0;
+  for (const device of derived ? [] : devices) {
     const seen = lastSeenAt(device, now);
     if (seen > newestReading) newestReading = seen;
   }

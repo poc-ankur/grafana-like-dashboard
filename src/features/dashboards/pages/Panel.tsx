@@ -2,43 +2,61 @@
  * Panel — one PanelSpec, rendered.
  *
  * Builds the query from the spec plus the current scope, picks the right body,
- * and offers the narration. Every visualization goes through the same shell,
+ * and offers Investigate. Every visualization goes through the same shell,
  * so the six states and the freshness badge are implemented once.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { PanelShell } from "./PanelShell";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { PanelShell, type DragGrip } from "./PanelShell";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { useQuery } from "../../../shared/query/useQuery";
 import { HIGH_PRIORITY } from "../../../shared/query/queryClient";
 import type { QueryRequest, QueryResult } from "../../../shared/query/types";
-import { getField } from "../../../shared/catalog/streams";
-import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
-import { RANGES, resolveRange } from "../../../shared/time";
+import { getField, getStream } from "../../../shared/catalog/streams";
+import { AGGREGATION_LABELS } from "../../../shared/query/labels";
+import { effectiveThresholds, mapOptions, unitFor, type PanelSpec } from "../domain/panelSpec";
+import { useMapQueries } from "./useMapQueries";
+import { buildPanelRequest } from "../domain/panelQuery";
+import { RANGES, type RangeKey } from "../../../shared/time";
 import { useScope } from "../../../shared/scope/scopeStore";
 import { useUi } from "../../../app/uiStore";
 import { computeStats } from "../../../shared/analytics/stats";
-import { narrate, narrateLocally } from "../../../shared/analytics/narrate";
+
+const MAP_EMPTY = {
+  "never-reported": {
+    title: "No GPS from this project",
+    body: "None of the devices in scope has a location to show. Switch to a project with vehicles.",
+  },
+};
 
 interface PanelProps {
   spec: PanelSpec;
   /** Panels inside the grid get their height from the grid, not from the spec. */
   fill?: boolean;
-  /** Drag handle and panel menu, supplied by the grid. */
+  /** Expand and the panel menu, supplied by the grid. */
   actions?: ReactNode;
+  /** Set where the panel can be moved by dragging its header. */
+  dragGrip?: DragGrip;
   /** Reports each result, so a host (the expanded view) can describe it. */
   onResult?: (result: QueryResult) => void;
   /** The expanded view is what the user is looking at right now, so its
    *  queries go ahead of the page's other panels. */
   urgent?: boolean;
+  /** Runs just before the assistant opens: the expanded view closes itself,
+   *  since the chat would open underneath it. */
+  onLeave?: () => void;
+  /** Drawn in the assistant, not on the dashboard. It may look at a range of its
+   *  own, and offers nothing that would change the dashboard behind it. */
+  preview?: { range: RangeKey | null };
 }
 
-export function Panel({ spec, fill = false, actions, onResult, urgent = false }: PanelProps) {
+export function Panel({ spec, fill = false, actions, dragGrip, onResult, urgent = false, onLeave, preview }: PanelProps) {
   const queryOptions = urgent ? HIGH_PRIORITY : undefined;
   const fleetId = useScope((s) => s.fleetId);
   const deviceId = useScope((s) => s.deviceId);
   const region = useScope((s) => s.region);
-  const range = useScope((s) => s.range);
+  const dashboardRange = useScope((s) => s.range);
+  const range = preview?.range ?? dashboardRange;
   const now = useScope((s) => s.now);
   const setRange = useScope((s) => s.setRange);
   const setRegion = useScope((s) => s.setRegion);
@@ -47,49 +65,24 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
   const dashView = useUi((s) => s.dashView);
   const forcedFault = useUi((s) => s.forcedFault);
 
-  const [summary, setSummary] = useState<{ text: string; source: "model" | "computed" } | null>(null);
-  const [summarising, setSummarising] = useState(false);
+  const openAssistant = useUi((s) => s.openAssistant);
 
   const fieldSpec = getField(spec.query.stream, spec.query.field);
   const unit = unitFor(spec);
   const thresholds = useMemo(() => effectiveThresholds(spec), [spec]);
   const vizDef = VIZ_REGISTRY[spec.viz];
-  const snapshot = vizDef.mode === "snapshot";
 
   // A panel pinned to a scope ignores the bar; "inherit" follows it. This is
   // what lets one dashboard definition be read at two levels.
   const effectiveDevice = spec.query.scope === "fleet" ? undefined : (deviceId ?? undefined);
 
-  const request = useMemo<QueryRequest>(() => {
-    const { from, to } = resolveRange(range, now);
-    return {
-      mode: snapshot ? "snapshot" : "timeseries",
-      stream: spec.query.stream,
-      fields: [spec.query.field, ...spec.query.extraFields],
-      fleetId,
-      deviceId: effectiveDevice,
-      region: region ?? undefined,
-      from,
-      to,
-      aggregation: effectiveDevice ? undefined : spec.query.aggregation,
-      groupBy: effectiveDevice ? undefined : (spec.query.groupBy ?? undefined),
-      maxPoints: spec.viz === "stat" || spec.viz === "gauge" ? 90 : 360,
-      seriesLimit: snapshot ? 200 : 6,
-    };
-  }, [
-    snapshot,
-    spec.query.stream,
-    spec.query.field,
-    spec.query.extraFields,
-    spec.query.aggregation,
-    spec.query.groupBy,
-    fleetId,
-    effectiveDevice,
-    region,
-    range,
-    spec.viz,
-    now,
-  ]);
+  // One request builder for the whole app (domain/panelQuery.ts), so the
+  // panel and Orbit's chrome can never ask different questions of one spec.
+  // `now` comes from the scope store's live ticker, so each tick re-asks.
+  const request = useMemo<QueryRequest>(
+    () => buildPanelRequest(spec, { fleetId, deviceId, region, range, now }),
+    [spec, fleetId, deviceId, region, range, now],
+  );
 
   const { result, refreshing } = useQuery(request, [request, forcedFault], queryOptions);
   useEffect(() => {
@@ -128,43 +121,59 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
   }, [spec.viz, request]);
   const { result: previousResult } = useQuery(previousRequest, [previousRequest, forcedFault], queryOptions);
 
+  const mapQueries = useMapQueries(request, forcedFault, queryOptions);
+  const isMap = spec.viz === "map";
+
   const widen = () => {
     const i = RANGES.findIndex((r) => r.key === range);
     const next = RANGES[Math.min(i + 1, RANGES.length - 1)];
     if (next) setRange(next.key);
   };
 
-  const explain = async () => {
-    if (result.status !== "ok") return;
-    setSummarising(true);
-    const stats = computeStats(result.series, result.rows, result.freshness, thresholds);
-    const fallback = narrateLocally(stats, spec.title, unit, spec.options.decimals);
-    const out = await narrate({ title: spec.title, unit: unit ?? undefined, stats, fallback });
-    setSummary(out);
-    setSummarising(false);
+  const investigate = () => {
+    onLeave?.();
+    openAssistant({ investigate: spec.id });
   };
 
+  // Read as the domain names it ("Max cell temperature (°C) · max by model"),
+  // with the raw stream.field and its description one hover away, for the
+  // firmware engineer who thinks in topics.
+  const fieldName = fieldSpec ? `${fieldSpec.label}${unit ? ` (${unit})` : ""}` : `${spec.query.stream}.${spec.query.field}`;
+  const cohortNote = spec.query.cohort ? ` · cohort ${spec.query.cohort}` : "";
+  // A platform-computed stream is a device count; the Worker sums it whatever
+  // the spec says, so the label names what is drawn.
+  const aggregationShown = getStream(spec.query.stream)?.derived ? "sum" : spec.query.aggregation;
+  const mapSettings = mapOptions(spec);
+  const colourName = mapSettings.colorBy === "health" ? "Device health" : fieldName;
+  const sizeField = mapSettings.size ? getField(mapSettings.size.stream, mapSettings.size.field) : undefined;
+  // A map draws each device where it is: no aggregation or grouping to name.
   const subtitle = effectiveDevice
-    ? `${spec.query.stream}.${spec.query.field} · ${effectiveDevice}`
-    : `${spec.query.stream}.${spec.query.field} · ${spec.query.aggregation}${spec.query.groupBy ? ` by ${spec.query.groupBy}` : ""}`;
+    ? `${isMap ? colourName : fieldName} · ${effectiveDevice}`
+    : isMap
+      ? `${colourName}${cohortNote}`
+      : `${fieldName} · ${AGGREGATION_LABELS[aggregationShown]}${spec.query.groupBy ? ` by ${spec.query.groupBy}` : ""}${cohortNote}`;
+  const subtitleDetail = `${spec.query.stream}.${spec.query.field}${fieldSpec?.description ? ` — ${fieldSpec.description}` : ""}`;
 
   return (
     <PanelShell
       title={spec.title}
       subtitle={subtitle}
+      subtitleDetail={subtitleDetail}
       result={result}
       refreshing={refreshing}
       fill={fill}
       actions={actions}
-      ai={spec.meta.createdBy === "ai" ? { prompt: spec.meta.prompt ?? null } : undefined}
-      onWidenRange={widen}
-      onClearFilters={() => setRegion(null)}
-      onExplain={explain}
-      explaining={summarising}
-      summary={summary}
-      onDismissSummary={() => setSummary(null)}
+      dragGrip={dragGrip}
+      ai={!preview && spec.meta.createdBy === "ai" ? { prompt: spec.meta.prompt ?? null } : undefined}
+      onWidenRange={preview ? undefined : widen}
+      // Only when the scope bar has a region to clear: a panel narrowed by its
+      // own cohort would otherwise offer a button that changes nothing.
+      onClearFilters={region && !preview ? () => setRegion(null) : undefined}
+      onInvestigate={preview ? undefined : investigate}
+      investigateShown={onLeave !== undefined}
+      emptyCopy={isMap ? MAP_EMPTY : undefined}
     >
-      {({ series, rows, freshness }) => {
+      {({ series, rows, freshness, track }) => {
         // Every registered type renders through the same path — this is what
         // makes "every chart type handles the stale state" mechanically
         // checkable (shared/charts/registry.test.ts) rather than re-proven
@@ -192,6 +201,19 @@ export function Panel({ spec, fill = false, actions, onResult, urgent = false }:
             bandMax={bandMaxResult.status === "ok" ? bandMaxResult.series : undefined}
             previousRows={previousResult.status === "ok" ? previousResult.rows : undefined}
             extraFields={spec.query.extraFields}
+            track={track}
+            map={
+              isMap
+                ? {
+                    ...mapQueries,
+                    colorBy: mapSettings.colorBy,
+                    cluster: mapSettings.cluster,
+                    valueLabel: colourName,
+                    sizeLabel: sizeField?.label ?? null,
+                    scopedDeviceId: effectiveDevice ?? null,
+                  }
+                : undefined
+            }
           />
         );
       }}

@@ -13,6 +13,7 @@ import { useDashboard } from "../features/dashboards/data/dashboardsStore";
 import { useScope } from "../shared/scope/scopeStore";
 import { DASH_VIEWS } from "../features/dashboards/domain/panelSpec";
 import { DASH_VIEW_LABELS } from "../features/dashboards/views/labels";
+import { openDashboard } from "../features/dashboards/pages/openDashboard";
 import { useUi } from "./uiStore";
 import { SHOW_AUTO_FIT } from "./featureFlags";
 
@@ -39,16 +40,28 @@ export function CommandPalette() {
   const setForcedFault = useUi((s) => s.setForcedFault);
   const requestAutoFit = useUi((s) => s.requestAutoFit);
   const setDashView = useUi((s) => s.setDashView);
+  const openAssistant = useUi((s) => s.openAssistant);
   const resetToSeed = useDashboard((s) => s.resetToSeed);
   const loadStress = useDashboard((s) => s.loadStressDashboard);
+  const dashboards = useDashboard((s) => s.dashboards);
 
   const commands = useMemo<Command[]>(
     () => [
-      { id: "ask", label: "Add a panel by description", hint: "focus the ask bar", run: () => document.getElementById("ask")?.focus() },
-      ...FLEETS.map((f) => ({ id: `fleet-${f.id}`, label: `Switch to ${f.name}`, hint: `${f.size} devices`, run: () => setFleet(f.id) })),
+      { id: "ask", label: "Ask the assistant", hint: "ask a question or describe a panel", run: () => openAssistant() },
+      ...dashboards.map((d) => ({
+        id: `dash-${d.id}`,
+        label: `Open dashboard: ${d.name}`,
+        run: () => openDashboard(d.id),
+      })),
+      ...FLEETS.map((f) => ({
+        id: `fleet-${f.id}`,
+        label: `Switch to project ${f.name}`,
+        hint: f.assumed ? `${f.size} devices · assumed tenant` : `${f.size} devices`,
+        run: () => setFleet(f.id),
+      })),
       ...RANGES.map((r) => ({ id: `range-${r.key}`, label: `Time range: ${r.label}`, run: () => setRange(r.key) })),
       ...DASH_VIEWS.map((v) => ({ id: `view-${v}`, label: `Dashboard view: ${DASH_VIEW_LABELS[v]}`, run: () => setDashView(v) })),
-      { id: "fleet-scope", label: "Back to fleet scope", run: () => setDevice(null) },
+      { id: "fleet-scope", label: "Back to all devices", run: () => setDevice(null) },
       { id: "live", label: "Toggle live updates", run: toggleLive },
       { id: "theme", label: "Toggle light and dark theme", run: toggleTheme },
       { id: "sidebar", label: "Collapse or expand the navigation", run: toggleSidebar },
@@ -56,14 +69,14 @@ export function CommandPalette() {
       ...(SHOW_AUTO_FIT
         ? [{ id: "autofit", label: "Auto-fit panels to the page", hint: "no scrolling, stays readable", run: requestAutoFit }]
         : []),
-      { id: "stress", label: "Load the 24-panel stress dashboard", hint: "for measuring", run: loadStress },
-      { id: "seed", label: "Reset to the default dashboard", run: resetToSeed },
-      { id: "fault-slow", label: "Force every panel slow", run: () => setForcedFault("slow") },
-      { id: "fault-empty", label: "Force every panel empty", run: () => setForcedFault("empty") },
-      { id: "fault-error", label: "Force every panel to error", run: () => setForcedFault("error") },
-      { id: "fault-none", label: "Clear the forced panel state", run: () => setForcedFault(null) },
+      { id: "stress", label: "Demo: open a 24-panel speed test dashboard", hint: "to check speed", run: loadStress },
+      { id: "seed", label: "Reset this dashboard to how it started", run: resetToSeed },
+      { id: "fault-slow", label: "Demo: make every panel load slowly", run: () => setForcedFault("slow") },
+      { id: "fault-empty", label: "Demo: show every panel with no data", run: () => setForcedFault("empty") },
+      { id: "fault-error", label: "Demo: show every panel as failed", run: () => setForcedFault("error") },
+      { id: "fault-none", label: "Demo: show panels normally again", run: () => setForcedFault(null) },
     ],
-    [setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView],
+    [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView, openAssistant],
   );
 
   const matches = useMemo(() => {

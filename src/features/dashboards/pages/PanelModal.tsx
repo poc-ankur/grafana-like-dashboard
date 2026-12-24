@@ -24,6 +24,9 @@ import { reportingLevel } from "../domain/orbitChrome";
 import { useScope } from "../../../shared/scope/scopeStore";
 import { ago, formatValue } from "../../../shared/time";
 import type { Freshness, QueryResult } from "../../../shared/query/types";
+import { COHORT_LABELS, getFleet } from "../../../shared/catalog/fleet";
+import { getField, getStream } from "../../../shared/catalog/streams";
+import { AGGREGATION_LABELS } from "../../../shared/query/labels";
 
 /** All the details column needs from the panel's result — kept this small so
  *  that reporting it upward can be change-guarded (see `onResult` below). */
@@ -66,12 +69,15 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
 
   return (
     <div className="flex flex-col gap-4">
-      <Section title="Query">
+      <Section title="What it shows">
         <Row label="Chart">{VIZ_LABELS[spec.viz]}</Row>
-        <Row label="Stream">{spec.query.stream}</Row>
-        <Row label="Field">{[spec.query.field, ...spec.query.extraFields].join(", ")}</Row>
-        <Row label="Aggregation">{spec.query.aggregation}</Row>
+        <Row label="Stream">{getStream(spec.query.stream)?.label ?? spec.query.stream}</Row>
+        <Row label="Field">{[spec.query.field, ...spec.query.extraFields].map((key) => getField(spec.query.stream, key)?.label ?? key).join(", ")}</Row>
+        {/* The aggregation actually applied: a platform-computed stream is always summed. */}
+        {spec.viz !== "map" && <Row label="Aggregation">{AGGREGATION_LABELS[getStream(spec.query.stream)?.derived ? "sum" : spec.query.aggregation]}</Row>}
         {spec.query.groupBy && <Row label="Grouped by">{spec.query.groupBy}</Row>}
+        {/* A panel pinned to a cohort reads only that cohort, whatever the scope bar says — say so. */}
+        <Row label="Cohort">{spec.query.cohort ? COHORT_LABELS[spec.query.cohort] : "all cohorts"}</Row>
       </Section>
 
       <Section title="Limits">
@@ -93,8 +99,8 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
       </Section>
 
       <Section title="Reading now">
-        <Row label="Fleet">{fleetId}</Row>
-        <Row label="Device">{deviceId ?? "all (fleet scope)"}</Row>
+        <Row label="Project">{getFleet(fleetId)?.name ?? fleetId}</Row>
+        <Row label="Device">{deviceId ?? "all devices"}</Row>
         <Row label="Region">{region ?? "all"}</Row>
         <Row label="Range">{range}</Row>
       </Section>
@@ -179,7 +185,7 @@ export function PanelModal({ spec, onClose, opener }: { spec: PanelSpec; onClose
         className="pm-dialog relative flex h-[min(760px,90vh)] w-[min(1180px,96vw)] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-line bg-canvas text-ink shadow-[0_24px_64px_rgba(0,0,0,0.35)] md:flex-row"
       >
         <div className="min-h-[320px] min-w-0 flex-1 p-4 pr-3">
-          <Panel spec={spec} fill urgent onResult={onResult} />
+          <Panel spec={spec} fill urgent onResult={onResult} onLeave={onClose} />
         </div>
         <aside
           aria-label="Panel details"

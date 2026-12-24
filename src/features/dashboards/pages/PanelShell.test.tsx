@@ -72,9 +72,43 @@ describe('PanelShell — the three empty reasons read and act differently', () =
         {renderNothing}
       </PanelShell>,
     )
-    expect(screen.getByText('This stream has never reported')).toBeVisible()
+    expect(screen.getByText("This project doesn't send this stream")).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Widen to the next range' })).toBeNull()
+  })
+
+  // A narrow tile has room for the title only, so the explanation drops out of
+  // sight there. It must stay one hover away on the title, and still be read
+  // out by a screen reader (visually hidden, not removed).
+  it('keeps the explanation as the title tooltip and in the document for a narrow tile', () => {
+    render(
+      <PanelShell title="x" result={result.empty('never-reported')}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    const heading = screen.getByText("This project doesn't send this stream")
+    expect(heading).toHaveAttribute('title', expect.stringMatching(/^None of the devices in scope has ever reported it/))
+    expect(screen.getByText(/^None of the devices in scope has ever reported it/)).toBeInTheDocument()
+  })
+
+  it('gives the error and the all-silent states the same tooltip', () => {
+    const { unmount } = render(
+      <PanelShell title="x" result={{ status: 'error', error: { code: 'worker-fault', message: 'Worker stopped responding' }, retry: noop }}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(screen.getByText('Query failed')).toHaveAttribute('title', 'Worker stopped responding')
+    unmount()
+
+    render(
+      <PanelShell title="x" result={result.ok({ series: [], rows: [], freshness: makeFreshness({ stale: true, staleCount: 4, totalCount: 4 }) })}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(screen.getByText('All 4 devices in scope have been silent for the whole window')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^Last data .*Nothing is drawn rather than a line they did not send\.$/),
+    )
   })
 })
 
@@ -158,39 +192,39 @@ describe('PanelShell — the ok state', () => {
     expect(screen.getByText('59 silent')).toHaveAttribute('aria-hidden', 'true')
     expect(line).toHaveAttribute(
       'title',
-      '59 of 1200 devices are not reporting and are excluded from this panel',
+      '59 of 1200 devices have sent nothing for over three reporting intervals. They are excluded from this panel, not drawn as zero.',
     )
   })
 
-  // UI audit (D3): Explain is revealed on hover/focus where a pointer exists, so
+  // UI audit (D3): Investigate is revealed on hover/focus where a pointer exists, so
   // it must stay in the tree and keyboard-reachable — hidden visually only.
-  it('keeps Explain reachable by role and keyboard even though it is revealed on hover', async () => {
-    const onExplain = vi.fn()
+  it('keeps Investigate reachable by role and keyboard even though it is revealed on hover', async () => {
+    const onInvestigate = vi.fn()
     render(
-      <PanelShell title="x" result={result.ok({})} onExplain={onExplain}>
+      <PanelShell title="x" result={result.ok({})} onInvestigate={onInvestigate}>
         {() => null}
       </PanelShell>,
     )
-    const explain = screen.getByRole('button', { name: 'Explain' })
-    explain.focus()
-    expect(explain).toHaveFocus()
+    const investigate = screen.getByRole('button', { name: 'Investigate x' })
+    investigate.focus()
+    expect(investigate).toHaveFocus()
     await userEvent.keyboard('{Enter}')
-    expect(onExplain).toHaveBeenCalledOnce()
+    expect(onInvestigate).toHaveBeenCalledOnce()
   })
 
   // Regression: in a ~75px-wide tile the footer holds the "N silent" count and a
-  // 63px text button; Explain overflowed the panel and sat under the resize grip.
+  // 63px text button; Investigate overflowed the panel and sat under the resize grip.
   // At that width it collapses to an icon, and keeps its accessible name.
-  it('collapses Explain to an icon in the narrowest tiles without losing its accessible name', () => {
+  it('collapses Investigate to an icon in the narrowest tiles without losing its accessible name', () => {
     render(
-      <PanelShell title="x" result={result.ok({})} onExplain={() => {}}>
+      <PanelShell title="x" result={result.ok({})} onInvestigate={() => {}}>
         {() => null}
       </PanelShell>,
     )
-    const explain = screen.getByRole('button', { name: 'Explain' })
-    expect(explain).toHaveAttribute('aria-label', 'Explain')
-    expect(within(explain).getByText('Explain')).toHaveClass('@max-[170px]:hidden')
-    expect(explain).toHaveClass('@max-[170px]:size-[22px]')
+    const investigate = screen.getByRole('button', { name: 'Investigate x' })
+    expect(investigate).toHaveAttribute('aria-label', 'Investigate x')
+    expect(within(investigate).getByText('Investigate')).toHaveClass('@max-[170px]:hidden')
+    expect(investigate).toHaveClass('@max-[170px]:size-[22px]')
   })
 
   // Regression: the bare count ("● 59") took over at 170px, which is every stat
@@ -204,7 +238,7 @@ describe('PanelShell — the ok state', () => {
     )
     const compact = screen.getByText('59', { selector: 'span.\\@max-\\[110px\\]\\:inline-flex' })
     expect(compact).toHaveAttribute('aria-hidden', 'true')
-    expect(compact.closest('p')).toHaveAttribute('title', '59 of 1200 devices are not reporting and are excluded from this panel')
+    expect(compact.closest('p')).toHaveAttribute('title', '59 of 1200 devices have sent nothing for over three reporting intervals. They are excluded from this panel, not drawn as zero.')
     // The "N silent" label steps aside at that width rather than stacking with it.
     expect(screen.getByText('59 silent')).toHaveClass('@max-[110px]:hidden')
   })
@@ -227,14 +261,14 @@ describe('PanelShell — room for the floating actions strip', () => {
         {renderNothing}
       </PanelShell>,
     )
-    expect(document.querySelector('header')).toHaveClass('pr-8')
+    expect(document.querySelector('header')).toHaveClass('pr-12')
 
     rerender(
       <PanelShell title="x" result={result.ok({})}>
         {renderNothing}
       </PanelShell>,
     )
-    expect(document.querySelector('header')).not.toHaveClass('pr-8')
+    expect(document.querySelector('header')).not.toHaveClass('pr-12')
   })
 
   it('wears the shared blended card edge, not a flat ring', () => {
@@ -244,7 +278,7 @@ describe('PanelShell — room for the floating actions strip', () => {
       </PanelShell>,
     )
     const card = document.querySelector('section')!
-    expect(card).toHaveClass('card-edge')
+    expect(card).toHaveClass('panel-card', 'rounded-[var(--radius-card)]')
     expect(card.className).not.toMatch(/ring-/)
   })
 })
@@ -278,6 +312,26 @@ describe('PanelShell — AI provenance mark', () => {
       </PanelShell>,
     )
     expect(screen.queryByText('Created with AI')).not.toBeInTheDocument()
+  })
+})
+
+describe('PanelShell — every device silent for the whole window', () => {
+  it('reads as stale, with the silent count, never as an empty', () => {
+    const silentSince = Date.now() - 3 * 3_600_000
+    render(
+      <PanelShell
+        title="Pack voltage"
+        result={result.ok({ series: [], rows: [], freshness: makeFreshness({ stale: true, lastAt: silentSince, staleCount: 400, totalCount: 400 }) })}
+      >
+        {() => <p>chart body</p>}
+      </PanelShell>,
+    )
+    expect(screen.getByText(/stale · last data 3h ago/)).toBeVisible()
+    expect(screen.getByText('400/400 not reporting')).toBeVisible()
+    expect(screen.getByText(/All 400 devices in scope have been silent/)).toBeVisible()
+    // Nothing is drawn, and no empty-state copy claims the window simply had no readings.
+    expect(screen.queryByText('chart body')).toBeNull()
+    expect(screen.queryByText('No readings in this window')).toBeNull()
   })
 })
 

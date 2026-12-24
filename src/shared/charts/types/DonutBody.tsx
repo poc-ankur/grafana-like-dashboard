@@ -17,7 +17,7 @@ const CIRCUMFERENCE = 2 * Math.PI * R;
 const MAX_SLICES = 8;
 
 export function DonutBody({ rows, groupBy, freshness }: Pick<ChartProps, "rows" | "groupBy" | "freshness">) {
-  const byHealth = groupBy !== "region" && groupBy !== "model" && groupBy !== "firmware";
+  const byHealth = groupBy !== "region" && groupBy !== "model" && groupBy !== "firmware" && groupBy !== "cohort";
   const grouped = groupRows(rows, groupBy)
     .map((g) => ({ key: g.key, count: g.rows.length }))
     .sort((a, b) => b.count - a.count);
@@ -83,11 +83,17 @@ export function DonutBody({ rows, groupBy, freshness }: Pick<ChartProps, "rows" 
         </text>
       </svg>
       </div>
-      <ul className="flex w-full shrink-0 flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-muted">
+      <ul className="grid w-full shrink-0 grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-3.5 gap-y-1.5 text-[12px] text-muted">
         {arcs.map((a) => (
-          <li key={a.key} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="inline-block h-2 w-2 rounded-[2px]" style={{ background: a.color }} />
-            {a.key} · {formatValue((a.count / total) * 100, "%", 0)}
+          <li key={a.key}>
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: a.color }} />
+              <span className="truncate">{a.key} · {formatValue((a.count / total) * 100, "%", 0)}</span>
+            </span>
+            {/* The legend doubles as a small bar of the same share. */}
+            <span aria-hidden="true" className="mt-1 block h-1 overflow-hidden rounded-full bg-grid">
+              <span data-share className="block h-full rounded-full" style={{ width: `${(a.count / total) * 100}%`, background: a.color }} />
+            </span>
           </li>
         ))}
       </ul>

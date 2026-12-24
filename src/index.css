@@ -53,7 +53,7 @@
    between, so each variant's cards carry a quiet trace of its identity. Painted
    as a second background clipped to the border box (the padding-box layer keeps
    the card's fill), so it needs no extra elements and follows the radius.
-   A card with its own fill (Orbit's root-cause card) sets `--card-fill` to a
+   A card that wants its own fill sets `--card-fill` to a
    gradient and keeps the same edge.
    Depth is two soft layers — a tight contact shadow and a wide, faintly
    accent-tinted one — instead of a hard outline; in dark mode a 1px inner top
@@ -95,6 +95,31 @@
     inset 0 1px 0 color-mix(in srgb, white 8%, transparent),
     0 14px 32px -14px color-mix(in srgb, black 70%, transparent),
     0 0 0 3px color-mix(in srgb, var(--color-accent-mark) 10%, transparent);
+}
+
+/* A dashboard panel: a plain white card lifted by a very soft shadow, with no
+   drawn edge. The border is transparent so forced-colours mode still has an
+   outline to paint. */
+.panel-card {
+  border: 1px solid transparent;
+  background: var(--color-surface);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 5%, transparent),
+    0 10px 28px -18px color-mix(in srgb, var(--color-ink) 18%, transparent);
+  transition: box-shadow var(--motion-base) var(--ease-out);
+}
+
+.panel-card:hover {
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 6%, transparent),
+    0 14px 32px -16px color-mix(in srgb, var(--color-ink) 24%, transparent);
+}
+
+[data-theme='dark'] .panel-card,
+[data-theme='dark'] .panel-card:hover {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 7%, transparent),
+    0 14px 30px -18px color-mix(in srgb, black 70%, transparent);
 }
 
 /* The expanded-panel dialog eases in rather than appearing. */
@@ -335,6 +360,15 @@
    not the viewport, decides its own layout from the width it is left with
    (container queries in the views), so the rail is what hands them that width
    back. */
+/* How far in the page starts, for what is fixed over it (the assistant's full view). */
+.app-shell {
+  --sidebar-width: 232px;
+}
+
+.app-shell.is-rail {
+  --sidebar-width: 64px;
+}
+
 .sidebar {
   transition: flex-basis var(--motion-base) var(--ease-out);
 }
@@ -441,6 +475,40 @@
     scale: 1;
     rotate: 0deg;
   }
+}
+
+/* Orbit's gauge (views/OrbitChrome.tsx) fills to the reading when it first
+   appears: the arc draws from empty and the knob rides its end. It plays once
+   per mount, so a polling refresh never replays it. The figure in the middle is
+   not counted up — every number shown is a real reading. */
+@keyframes orbit-gauge-sweep {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes orbit-gauge-knob {
+  from {
+    transform: rotate(var(--sweep));
+  }
+}
+
+.orbit-gauge-sweep {
+  /* One dash the length of the arc (pathLength=1); the long gap keeps a second
+     round cap from showing at the far end while the arc is still empty. */
+  stroke-dasharray: 1 2;
+  animation: orbit-gauge-sweep 900ms var(--ease-out) backwards;
+}
+
+.orbit-gauge-knob {
+  transform-origin: 500px 440px;
+  animation: orbit-gauge-knob 900ms var(--ease-out) backwards;
+}
+
+/* The dial can be ready while the boot screen still covers the app. */
+.app-shell[inert] .orbit-gauge-sweep,
+.app-shell[inert] .orbit-gauge-knob {
+  animation-play-state: paused;
 }
 
 .panel-enter {
@@ -636,4 +704,50 @@ input:-webkit-autofill:focus {
   box-shadow: 0 0 0 1000px var(--color-surface) inset;
   caret-color: var(--color-ink);
   transition: background-color 9999s ease-out 0s;
+}
+
+/* The line chart's hover card. uPlot builds its DOM outside React, so it is
+   styled here by class; it never takes the pointer from the plot. */
+.chart-tooltip {
+  position: absolute;
+  top: 4px;
+  z-index: 10;
+  pointer-events: none;
+  max-width: 16rem;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chart-tooltip-time {
+  margin-bottom: 4px;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+}
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chart-tooltip-row i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 999px;
+}
+.chart-tooltip-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chart-tooltip-row b {
+  margin-left: auto;
+  padding-left: 10px;
+  font-family: var(--font-mono);
+}
+.chart-tooltip[hidden] {
+  display: none;
 }

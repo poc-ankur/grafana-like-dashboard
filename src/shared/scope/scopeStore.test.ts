@@ -26,7 +26,7 @@ describe("setFleet", () => {
     useScope.getState().setFleet("lectrix-blr");
 
     expect(useScope.getState().fleetId).toBe("lectrix-blr");
-    // "Delhi NCR" is Zypp Delhi's region, not Lectrix Bangalore's — carrying
+    // "Delhi NCR" is Metro Delivery 2W's region, not City Commuter 2W's — carrying
     // it over would match nothing, while the region control still read
     // something other than "All regions".
     expect(useScope.getState().region).toBeNull();

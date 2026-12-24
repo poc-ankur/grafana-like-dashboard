@@ -57,8 +57,7 @@ export function HeatmapBody({ series, unit, decimals }: Pick<ChartProps, "series
                 y={r}
                 width={1}
                 height={1}
-                fill="var(--color-series-1)"
-                opacity={Math.max(count / peak, 0.08)}
+                fill={`var(--color-ramp-${Math.ceil((count / peak) * 5)})`}
               >
                 <title>
                   {count} reading{count === 1 ? "" : "s"}
@@ -71,7 +70,7 @@ export function HeatmapBody({ series, unit, decimals }: Pick<ChartProps, "series
       </div>
       <div className="mt-1.5 flex justify-between gap-2 text-[12px] text-muted">
         <span>{clockHM(tMin)}</span>
-        <span className="truncate">darker = more readings</span>
+        <span className="truncate">stronger colour = more readings</span>
         <span>{clockHM(tMax)}</span>
       </div>
     </div>

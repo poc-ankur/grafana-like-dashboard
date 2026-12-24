@@ -1,7 +1,7 @@
 /**
  * Shared chrome logic for Orbit (P6) and Ledger (P7) — the headline, the
  * root-cause card and the reporting-health hero ring are all computed here,
- * from the same `PanelStats`/`Freshness` every panel's own "Explain" button
+ * from the same `PanelStats`/`Freshness` the assistant's "Investigate"
  * already uses (shared/analytics). None of it is stored: delete the panel
  * that fed a stat and the chrome just recomputes over what's left. Ledger's
  * own headline wording lives in `ledgerChrome.ts`, which reuses the signal
@@ -9,6 +9,7 @@
  */
 
 import { ago, formatValue } from "../../../shared/time";
+import { LEVEL_LABELS } from "../../../shared/query/labels";
 import type { Freshness, Series } from "../../../shared/query/types";
 import type { PanelStats } from "../../../shared/analytics/stats";
 
@@ -94,7 +95,7 @@ export function summarizeOrbit(signals: OrbitSignal[]): OrbitSummary {
 
   const breach = worst.stats.breaches.find((b) => b.level === "crit") ?? worst.stats.breaches.find((b) => b.level === "warn");
   const rootCause = breach
-    ? `${worst.title} crossed the ${breach.level} line of ${formatValue(breach.threshold, worst.unit, worst.decimals)}, first at ${ago(breach.firstAt)}, peaking at ${formatValue(breach.peak, worst.unit, worst.decimals)}.`
+    ? `${worst.title} crossed the ${LEVEL_LABELS[breach.level]} limit of ${formatValue(breach.threshold, worst.unit, worst.decimals)}, starting ${ago(breach.firstAt)} and peaking at ${formatValue(breach.peak, worst.unit, worst.decimals)}.`
     : `${worst.stats.rowsOverThreshold} of ${worst.stats.rowCount} devices in ${worst.title} are currently above a threshold.`;
 
   return { headline, rootCause, worstPanelId: worst.panelId, breachingCount };

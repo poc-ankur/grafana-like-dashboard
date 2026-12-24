@@ -16,9 +16,13 @@ export const STORE_KEY = "byteprism.dashboard";
  *  Only the latest is kept: it is a safety net for one bad load, not history. */
 export const BACKUP_KEY = "byteprism.dashboard.backup";
 
+/** v5 stores every dashboard plus which one is open; v1–v4 stored exactly
+ *  one under `dashboard`, which the store folds into the list on load. */
 export interface Persisted {
   version: number;
-  dashboard: unknown;
+  dashboards?: unknown[];
+  activeId?: string;
+  dashboard?: unknown;
 }
 
 export async function saveBackup(original: unknown): Promise<boolean> {
@@ -40,10 +44,16 @@ export async function readBackup(): Promise<string | null> {
   }
 }
 
-export function persist(dashboard: Dashboard): void {
-  const payload: Persisted = { version: SCHEMA_VERSION, dashboard };
-  void idbSet(STORE_KEY, payload).catch(() => {
-    // Persistence is best-effort. A private window with IndexedDB disabled
-    // should still be able to use the dashboard for the session.
-  });
+export function persist(dashboards: Dashboard[], activeId: string): void {
+  const payload: Persisted = { version: SCHEMA_VERSION, dashboards, activeId };
+  // Persistence is best-effort. A private window with IndexedDB disabled
+  // should still be able to use the dashboard for the session — and where
+  // IndexedDB is missing outright, idb-keyval throws synchronously rather than
+  // rejecting, so both paths are caught. Uncaught, that throw aborted the
+  // caller midway: switching dashboards never reached the project switch.
+  try {
+    void idbSet(STORE_KEY, payload).catch(() => {});
+  } catch {
+    // As above.
+  }
 }

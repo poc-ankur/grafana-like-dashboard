@@ -20,7 +20,7 @@ export const TEST_USER = 'operator@fleet.test'
  * prompts and local grammar, which is what these tests describe.
  */
 export async function withoutModel(page: Page): Promise<void> {
-  await page.route('**/api/nl-panel', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not configured"}' }))
+  await page.route('**/api/assistant', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not configured"}' }))
 }
 
 /** Signs in through the form and waits for the dashboard to be interactive. */
@@ -43,10 +43,16 @@ export async function signIn(page: Page, path = '/dashboards'): Promise<void> {
  * been restored. Needed after a reload as well as after sign-in: the boot
  * screen lingers longer when the machine is busy (parallel workers), so a
  * check that only looks for the heading can run before the app is usable.
+ *
+ * The app is inert under the boot screen. A click waits for that by itself, but
+ * a key press or focus() does not: it goes nowhere, and the test fails later on
+ * something else. The boot screen may also not be up yet when it is looked for,
+ * so its absence alone proves nothing.
  */
 export async function waitForApp(page: Page): Promise<void> {
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', { timeout: 15_000 })
   await expect(page.getByRole('status', { name: 'Loading BytePrism' })).toBeHidden({ timeout: 15_000 })
-  await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
   await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
 }
 
