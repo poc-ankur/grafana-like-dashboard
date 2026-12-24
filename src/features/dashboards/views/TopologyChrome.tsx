@@ -17,7 +17,7 @@ import {
   type PositionedNode,
   type TopologyNode,
 } from "../domain/topologyGraph";
-import { LEVEL_COLOR } from "../../../shared/charts/types/helpers";
+import { Chip } from "../../../shared/ui/Chip";
 import { TopologyKpis } from "./TopologyKpis";
 import { Icon } from "../../../shared/ui/Icon";
 import { arriveAt } from "../../../shared/ui/arrive";
@@ -25,8 +25,11 @@ import { arriveAt } from "../../../shared/ui/arrive";
 const DEPTH_LABELS = ["Fleet", "Region", "Model", "Firmware"];
 const CARD_ROW = 64;
 
+/** Calm series blue for normal, status colours for a problem. */
+const NODE_COLOR = { ok: "var(--color-series-1)", warn: "var(--color-warn)", crit: "var(--color-crit)" } as const;
+
 function nodeColor(node: TopologyNode): string {
-  return LEVEL_COLOR[nodeHealthLevel(node)];
+  return NODE_COLOR[nodeHealthLevel(node)];
 }
 
 function Breadcrumb({ nodes, selectedId }: { nodes: TopologyNode[]; selectedId: string }) {
@@ -61,12 +64,7 @@ function DetailsRail({ node, onViewDevices }: { node: TopologyNode; onViewDevice
       <p className="text-[12px] text-muted">Selected · {DEPTH_LABELS[node.depth]}</p>
       <div className="mt-1 flex items-center justify-between gap-2">
         <h3 className="text-[22px] font-medium tracking-tight text-ink">{node.label}</h3>
-        <span
-          className="rounded-full px-2.5 py-1 text-[12px]"
-          style={{ background: "var(--color-sunken)", color: LEVEL_COLOR[level] }}
-        >
-          <Icon name="dot" className="mr-1 text-[7px]" />{level === "ok" ? "Healthy" : level === "warn" ? "Degraded" : "Needs attention"}
-        </span>
+        <Chip tone={level}>{level === "ok" ? "Healthy" : level === "warn" ? "Degraded" : "Needs attention"}</Chip>
       </div>
       <p className="mt-1 text-[12px] text-muted">
         {node.deviceCount} device{node.deviceCount === 1 ? "" : "s"} · {unhealthy} not fully live
@@ -149,12 +147,15 @@ function Graph({
               const y2 = cy(n.x);
               const mid = (x1 + x2) / 2;
               const hot = n.id === selectedId || n.parentId === selectedId;
+              // Selection is the accent; otherwise the link says the node's health.
+              const level = nodeHealthLevel(n);
               return (
                 <path
                   key={n.id}
                   d={`M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`}
                   fill="none"
-                  stroke={hot ? "var(--color-accent-mark)" : "var(--color-line-strong)"}
+                  stroke={hot ? "var(--color-accent-mark)" : NODE_COLOR[level]}
+                  strokeOpacity={hot || level !== "ok" ? 1 : 0.55}
                   strokeWidth={hot ? 2 : 1.25}
                   vectorEffect="non-scaling-stroke"
                 />

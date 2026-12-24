@@ -28,7 +28,7 @@ describe('HeatmapBody', () => {
     expect(screen.getByText('40.0 °C')).toBeInTheDocument()
   })
 
-  it('gives the bucket with the most readings a higher opacity than a sparser one', () => {
+  it('gives the busiest bucket the strongest step of the view ramp', () => {
     // Every point shares the same timestamp and value, so all 12 land in
     // exactly one time × value cell rather than spreading across the grid.
     const series = [
@@ -45,7 +45,7 @@ describe('HeatmapBody', () => {
     const { container } = render(<HeatmapBody series={series} decimals={1} />)
     const rects = [...container.querySelectorAll('rect')]
     expect(rects).toHaveLength(1)
-    expect(Number(rects[0]!.getAttribute('opacity'))).toBeCloseTo(1, 1)
+    expect(rects[0]!.getAttribute('fill')).toBe('var(--color-ramp-5)')
   })
 
   it('renders nothing for a series with no points', () => {
@@ -61,7 +61,7 @@ describe('HeatmapBody', () => {
       { key: 'fleet', label: 'Fleet', points: [[START, 40], [START + HOUR, 44]] as [number, number][], lastAt: START, stale: false, deviceCount: 1, staleCount: 0 },
     ]
     render(<HeatmapBody series={series} unit="°C" decimals={1} />)
-    expect(screen.getByText('darker = more readings')).toBeInTheDocument()
+    expect(screen.getByText('stronger colour = more readings')).toBeInTheDocument()
   })
 
   it('puts the highest value at the top of the axis and the lowest at the bottom', () => {

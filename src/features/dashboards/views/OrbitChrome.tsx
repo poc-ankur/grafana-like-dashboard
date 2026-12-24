@@ -19,6 +19,7 @@ import { formatValue, resolveRange } from "../../../shared/time";
 import type { QueryRequest } from "../../../shared/query/types";
 import { breachLevel, hasPendingSignals, reportingBudget, reportingLevel, signalLevel, summarizeOrbit, type Level, type OrbitSignal } from "../domain/orbitChrome";
 import type { ScopeContext } from "../domain/panelQuery";
+import { Chip } from "../../../shared/ui/Chip";
 import { LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
 import { getStream } from "../../../shared/catalog/streams";
 import { getFleet } from "../../../shared/catalog/fleet";
@@ -440,10 +441,9 @@ export function OrbitChrome() {
           )
             .filter((c): c is { text: string; level?: Level } => c !== null)
             .map((chip) => (
-              <span key={chip.text} className="inline-flex items-center gap-1.5 rounded-full bg-sunken px-3 py-1 text-[12px] text-ink">
-                {chip.level && <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: LEVEL_FILL[chip.level] }} />}
+              <Chip key={chip.text} dot={chip.level ? LEVEL_FILL[chip.level] : false} tone={chip.level && chip.level !== "ok" ? chip.level : "neutral"}>
                 {chip.text}
-              </span>
+              </Chip>
             ))}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">

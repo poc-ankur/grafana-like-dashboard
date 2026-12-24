@@ -59,6 +59,9 @@ for (const view of VIEWS) {
 
 // [foreground, background, minimum ratio, what it is]
 const TEXT_PAIRS: [string, string, number, string][] = [
+  ["color-ok-ink", "color-ok-weak", 4.5, "an ok chip"],
+  ["color-warn-ink", "color-warn-weak", 4.5, "a warn chip"],
+  ["color-crit-ink", "color-crit-weak", 4.5, "a crit chip"],
   ["color-ink", "color-canvas", 4.5, "body text on canvas"],
   ["color-ink", "color-surface", 4.5, "body text on a panel"],
   ["color-ink", "color-sunken", 4.5, "body text on a sunken card (chrome's root-cause/details cards)"],
@@ -86,6 +89,7 @@ const UI_PAIRS: [string, string, number, string][] = [
   ["color-warn", "color-surface", 3, "a warn threshold line"],
   ["color-crit", "color-surface", 3, "a crit threshold line"],
   ["color-line-strong", "color-surface", 3, "a control's own border"],
+  ["color-series-1", "color-surface", 3, "chart series 1"],
   ["color-series-2", "color-surface", 3, "chart series 2"],
   ["color-series-3", "color-surface", 3, "chart series 3"],
   ["color-series-4", "color-surface", 3, "chart series 4"],
@@ -102,7 +106,6 @@ const ACCENT_UI_PAIRS: [string, string, number, string][] = [
   // The accent FILL is deliberately not held to 3:1 against a surface (lime on white is
   // ~1.7:1): it is never a bare mark — its label (accent-ink, 4.5:1 above) identifies the
   // control, and thin marks use accent-mark instead (checked for every view in UI_PAIRS).
-  ["color-series-1", "color-surface", 3, "chart series 1 (shared across views, never the view accent)"],
 ];
 const ACCENT_WEAK_TEXT_PAIRS: [string, string, number, string][] = [
   ["color-ink", "color-accent-weak", 4.5, "body text on a highlighted/selected chip"],
@@ -207,8 +210,22 @@ describe("dark neutrals stay neutral", () => {
     }
   });
 
-  it("no view overrides series-1: a chart line is never the view accent", () => {
-    expect(paletteCss).not.toMatch(/--color-series-1/);
+  it("every view declares all four series colours in both themes (ADR 0007)", () => {
+    for (const view of VIEWS) {
+      for (const block of [VIEW_LIGHT[view]!, VIEW_DARK[view]!]) {
+        for (const n of [1, 2, 3, 4]) expect(block, view).toContain(`--color-series-${n}:`);
+      }
+    }
+  });
+
+  it("treemap labels stay readable on the ramp steps they sit on", () => {
+    const mix = (a: string, b: string, t: number) =>
+      "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * t + parseInt(b.slice(i, i + 2), 16) * (1 - t)).toString(16).padStart(2, "0")).join("");
+    for (const [name, t] of Object.entries(VIEW_THEMES)) {
+      for (const share of [0.18, 0.34, 0.44]) {
+        expect(contrastRatio(t["color-ink"]!, mix(t["color-series-1"]!, t["color-surface"]!, share)), `${name} ${share}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });
 

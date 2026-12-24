@@ -8,8 +8,10 @@
  */
 
 import { HEALTH_COLOR } from "./helpers";
+import { Chip, type ChipTone } from "../../ui/Chip";
 
 const ORDER = ["live", "degraded", "stale", "dead"] as const;
+const TONE: Record<(typeof ORDER)[number], ChipTone> = { live: "ok", degraded: "warn", stale: "neutral", dead: "crit" };
 
 export function HealthLegend({ rows }: { rows: ReadonlyArray<{ health: string }> }) {
   const counts = new Map<string, number>();
@@ -18,11 +20,12 @@ export function HealthLegend({ rows }: { rows: ReadonlyArray<{ health: string }>
   if (present.length === 0) return null;
 
   return (
-    <ul aria-label="Legend" className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted">
+    <ul aria-label="Legend" className="flex flex-wrap items-center gap-1.5">
       {present.map((h) => (
-        <li key={h} className="flex items-center gap-1">
-          <i aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: HEALTH_COLOR[h] }} />
-          {h} {counts.get(h)}
+        <li key={h}>
+          <Chip tone={TONE[h]} dot={HEALTH_COLOR[h]}>
+            {h} {counts.get(h)}
+          </Chip>
         </li>
       ))}
     </ul>

@@ -21,6 +21,17 @@ describe('TableBody', () => {
     expect(bodyRows[1]).not.toHaveTextContent('stale ·')
   })
 
+  it('names a breach in words, but never on a stale reading', () => {
+    const rows = [
+      makeSnapshotRow({ deviceId: 'HOT-1', value: 70, stale: false }),
+      makeSnapshotRow({ deviceId: 'OLD-1', value: 70, stale: true }),
+    ]
+    render(<TableBody rows={rows} decimals={1} thresholds={[{ value: 62, level: 'crit' }]} onPickDevice={vi.fn()} />)
+    const [stale, live] = screen.getAllByRole('row').slice(1)
+    expect(live).toHaveTextContent('critical')
+    expect(stale).not.toHaveTextContent('critical')
+  })
+
   it('calls onPickDevice with the row device id', async () => {
     const onPickDevice = vi.fn()
     const rows = [makeSnapshotRow({ deviceId: 'ZYPP-DEL-0007' })]

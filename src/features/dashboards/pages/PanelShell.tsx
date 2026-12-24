@@ -7,6 +7,7 @@
  * will ever be added.
  */
 
+import { Chip } from "../../../shared/ui/Chip";
 import type { HTMLAttributes, ReactNode } from "react";
 import type { EmptyReason, Freshness, QueryResult, Series, SnapshotRow, TrackData } from "../../../shared/query/types";
 import { ago, clockHM } from "../../../shared/time";
@@ -136,16 +137,16 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 
   if (freshness.stale) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn/15 px-2 py-0.5 text-[12px] text-warn-ink">
+      <Chip tone="warn" dot={false} className="shrink-0">
         <Icon name="clock" className="text-[10px]" />
         stale · last data {label}
-      </span>
+      </Chip>
     );
   }
 
   return (
-    <span className="@max-[300px]:hidden shrink-0 text-[12px] text-muted" title={`Expected every ${freshness.expectedEverySec}s`}>
-      {label}
+    <span className="@max-[300px]:hidden shrink-0" title={`Expected every ${freshness.expectedEverySec}s`}>
+      <Chip>{label}</Chip>
     </span>
   );
 }

@@ -22,9 +22,9 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
         return (
           <li key={bar.key} className="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-2.5">
             <span className="truncate text-[12px] text-muted">{bar.label}</span>
-            <span className="relative h-5 rounded-[3px] bg-grid @min-[480px]:h-8">
+            <span className="relative h-4 overflow-hidden rounded-full bg-grid @min-[480px]:h-6">
               <span
-                className="absolute inset-y-0 left-0 rounded-[3px]"
+                className="absolute inset-y-0 left-0 rounded-full"
                 style={{
                   width: `${(bar.value / max) * 100}%`,
                   background: bar.stale

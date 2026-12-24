@@ -1,9 +1,13 @@
 /** State timeline — an enum field's value over time, collapsed into bands. */
 
+import { Chip } from "../../ui/Chip";
 import type { ChartProps } from "./shared";
 import { ago, clockHM } from "../../time";
 import { getField } from "../../catalog/streams";
 import { stripThickness, useElementSize } from "../useElementSize";
+
+const TROUBLE = new Set(["error", "fault", "warn"]);
+const STRIPES = "repeating-linear-gradient(135deg, transparent 0 3px, var(--color-surface) 3px 4px)";
 
 export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "series" | "stream" | "field">) {
   const { ref, width, height } = useElementSize<HTMLDivElement>();
@@ -52,8 +56,16 @@ export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "s
           <span
             key={`${band.from}-${i}`}
             title={`${values[band.state] ?? band.state} · ${ago(band.from)}`}
-            style={{ width: `${Math.max(((band.to - band.from) / span) * 100, 0.4)}%`, background: colorFor(band.state) }}
-          />
+            style={{
+              width: `${Math.max(((band.to - band.from) / span) * 100, 0.4)}%`,
+              background: colorFor(band.state),
+            }}
+          >
+            {/* Trouble is striped as well as coloured: a view's own series hues
+                can sit close to amber and red. An overlay, so the band keeps
+                its plain colour underneath. */}
+            {TROUBLE.has(values[band.state] ?? "") && <i data-stripes className="block h-full w-full" style={{ backgroundImage: STRIPES }} />}
+          </span>
         ))}
       </div>
       {/* Always shown: it was hidden below 480px, which left the ordinary 400px
@@ -63,11 +75,10 @@ export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "s
         <span>{clockHM(from)}</span>
         <span>{clockHM(to)}</span>
       </div>
-      <ul className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-muted">
+      <ul className="mt-2.5 flex flex-wrap gap-1.5">
         {values.map((name, state) => (
-          <li key={name} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="inline-block h-2 w-2 rounded-[2px]" style={{ background: colorFor(state) }} />
-            {name}
+          <li key={name}>
+            <Chip dot={colorFor(state)}>{name}</Chip>
           </li>
         ))}
       </ul>

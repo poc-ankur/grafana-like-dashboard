@@ -705,3 +705,49 @@ input:-webkit-autofill:focus {
   caret-color: var(--color-ink);
   transition: background-color 9999s ease-out 0s;
 }
+
+/* The line chart's hover card. uPlot builds its DOM outside React, so it is
+   styled here by class; it never takes the pointer from the plot. */
+.chart-tooltip {
+  position: absolute;
+  top: 4px;
+  z-index: 10;
+  pointer-events: none;
+  max-width: 16rem;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chart-tooltip-time {
+  margin-bottom: 4px;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+}
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chart-tooltip-row i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 999px;
+}
+.chart-tooltip-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chart-tooltip-row b {
+  margin-left: auto;
+  padding-left: 10px;
+  font-family: var(--font-mono);
+}
+.chart-tooltip[hidden] {
+  display: none;
+}

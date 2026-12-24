@@ -52,8 +52,8 @@ export function FunnelBody({ rows, freshness, thresholds }: Pick<ChartProps, "ro
                 {s.count} · {Math.round(pct)}%
               </span>
             </div>
-            <div className="mt-1 h-3 rounded-[3px] bg-grid @min-[480px]:h-5">
-              <div className="h-full rounded-[3px]" style={{ width: `${Math.max(pct, 1)}%`, background: `var(--color-series-${(i % 4) + 1})` }} />
+            <div className="mt-1 h-3 overflow-hidden rounded-full bg-grid @min-[480px]:h-5">
+              <div className="h-full rounded-full" style={{ width: `${pct === 0 ? 0 : Math.max(pct, 1)}%`, background: `var(--color-series-${(i % 4) + 1})` }} />
             </div>
           </li>
         );
