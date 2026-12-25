@@ -44,7 +44,7 @@ export function HeatmapBody({ series, unit, decimals }: Pick<ChartProps, "series
       <svg
         viewBox={`0 0 ${COLS} ${ROWS}`}
         preserveAspectRatio="none"
-        className="h-full min-h-[90px] w-full flex-1"
+        className="chart-wipe-x h-full min-h-[90px] w-full flex-1"
         role="img"
         aria-label={`Density heatmap of ${points.length} readings, ${formatValue(vMin, unit, decimals)} to ${formatValue(vMax, unit, decimals)}`}
       >

@@ -97,7 +97,7 @@ export function PanelMenu({ title, onEdit, onDuplicate, onHide, onRemove }: Pane
           style={{ width: MENU_PX }}
           className={
             (toRight ? "left-0" : "right-0") +
-            " absolute top-full z-30 mt-1 flex flex-col rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.28)]"
+            " menu-surface menu-enter absolute top-full z-30 mt-1 flex flex-col p-1"
           }
         >
           {items.map((item) => (

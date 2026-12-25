@@ -51,7 +51,7 @@ export function StateTimelineBody({ series, stream, field }: Pick<ChartProps, "s
 
   return (
     <div ref={ref} className="flex h-full flex-col justify-center @container">
-      <div className="flex h-5 w-full gap-px overflow-hidden rounded-[4px]" style={thickness ? { height: thickness } : undefined} role="img" aria-label={`${field} over time`}>
+      <div className="chart-wipe-x flex h-5 w-full gap-px overflow-hidden rounded-[4px]" style={thickness ? { height: thickness } : undefined} role="img" aria-label={`${field} over time`}>
         {bands.map((band, i) => (
           <span
             key={`${band.from}-${i}`}

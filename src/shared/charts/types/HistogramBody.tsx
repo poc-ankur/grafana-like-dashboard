@@ -4,6 +4,7 @@
  *  repeat that count itself. */
 
 import type { ChartProps } from "./shared";
+import { stagger } from "../motion";
 import { formatValue } from "../../time";
 import { YScale } from "./YScale";
 
@@ -39,7 +40,7 @@ export function HistogramBody({ rows, unit, decimals, freshness }: Pick<ChartPro
             title={`${count} devices · ${formatValue(lo + i * width, unit, decimals)}–${formatValue(lo + (i + 1) * width, unit, decimals)}`}
           >
             {/* An empty band draws no stub: zero has to look like zero. */}
-            <div data-bar className="absolute inset-x-0 bottom-0 rounded-t-md bg-[var(--color-series-1)]" style={{ height: `${count === 0 ? 0 : Math.max((count / peak) * 100, 1.5)}%` }} />
+            <div data-bar className="chart-wipe-up chart-ease-size absolute inset-x-0 bottom-0 rounded-t-md bg-[var(--color-series-1)]" style={{ ...stagger(i), height: `${count === 0 ? 0 : Math.max((count / peak) * 100, 1.5)}%` }} />
           </div>
         ))}
       </div>

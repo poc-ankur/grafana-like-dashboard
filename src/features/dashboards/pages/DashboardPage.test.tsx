@@ -5,13 +5,15 @@
  */
 
 import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { seedDashboards } from '../data/seed'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUi } from '../../../app/uiStore'
 import { useScope } from '../../../shared/scope/scopeStore'
 import { useDashboard } from '../data/dashboardsStore'
 import { DashboardPage } from './DashboardPage'
 
-vi.mock('../../scope/pages/ScopeBar', () => ({ ScopeBar: () => null }))
+vi.mock('../../scope/pages/ScopeBar', () => ({ ScopeBar: ({ actions }: { actions?: import('react').ReactNode }) => <>{actions}</> }))
 vi.mock('../../scope/useUrlSync', () => ({ useUrlSync: () => {} }))
 vi.mock('../../../app/useDashViewUrlSync', () => ({ useDashViewUrlSync: () => {} }))
 vi.mock('../../ai/pages/AskBar', () => ({ AskBar: () => <p>ask bar</p> }))
@@ -148,5 +150,43 @@ describe('DashboardPage — live ticker', () => {
     act(() => void vi.advanceTimersByTime(20_000))
 
     expect(useScope.getState().tick).toBe(afterMount)
+  })
+})
+
+describe('DashboardPage — header', () => {
+  const [overview] = seedDashboards()
+  beforeEach(() => {
+    useDashboard.setState({ dashboards: seedDashboards(), dashboard: overview!, activeId: overview!.id })
+    useScope.setState({ fleetId: overview!.projectId!, deviceId: null })
+  })
+  afterEach(() => act(() => {
+    useUi.getState().setPaletteOpen(false)
+    useUi.getState().closeAssistant()
+  }))
+
+  it("shows the dashboard's description on the project it was built for", () => {
+    render(<DashboardPage />)
+    expect(screen.getByText(overview!.description!)).toBeInTheDocument()
+  })
+
+  it('says which project is really on show when it is another one', () => {
+    render(<DashboardPage />)
+    act(() => useScope.setState({ fleetId: 'haul-trk' }))
+    expect(screen.queryByText(overview!.description!)).not.toBeInTheDocument()
+    expect(screen.getByText(/^Built for .+\. Now showing Long-haul Trucks\.$/)).toBeInTheDocument()
+  })
+
+  it('opens the command list from a button, for those without a keyboard', async () => {
+    render(<DashboardPage />)
+    await userEvent.click(screen.getByRole('button', { name: 'Commands' }))
+    expect(useUi.getState().paletteOpen).toBe(true)
+  })
+
+  it('has an icon-only Assistant toggle that keeps its name and says its state', async () => {
+    render(<DashboardPage />)
+    const toggle = screen.getByRole('button', { name: 'Assistant' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-expanded', 'true')
   })
 })

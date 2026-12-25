@@ -88,7 +88,7 @@ export function CalendarBody({
             : `${breachedCells} of ${CELLS} periods reported`
         }
         // Fills whatever height the panel has left, in four equal rows.
-        className="grid min-h-[3rem] flex-1 grid-cols-12 grid-rows-4 gap-[3px]"
+        className="chart-wipe-x grid min-h-[3rem] flex-1 grid-cols-12 grid-rows-4 gap-[3px]"
       >
         {counts.map((_, i) => (
           <span

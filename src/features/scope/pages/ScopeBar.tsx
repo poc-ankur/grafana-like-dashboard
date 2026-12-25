@@ -6,21 +6,27 @@
  * per-panel overrides; here the controls are visible chips and there is nowhere
  * else to look.
  *
- * It is also the page's one toolbar: sticky, one row where the width allows,
- * with the page's own actions handed in on the right so nothing sits above it.
+ * It is also the page's one toolbar: sticky, scope on the left, what you can do
+ * on the right. The page's own actions are handed in. It measures itself, not the
+ * window, because the sidebar and the chat both take from its width: where one
+ * row fits, the fields give up width before anything wraps.
+ *
+ * On a phone those controls stacked five rows deep and stayed there while the
+ * page scrolled. There they fold behind one row that says what the scope is.
  *
  * Picking a device is also what switches the dashboard from fleet scope to
  * device scope — the same panels, re-interpreted.
  */
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { devicesIn, FLEETS, getDevice, getFleet } from "../../../shared/catalog/fleet";
 import { RANGES } from "../../../shared/time";
 import { Select } from "../../../shared/ui/Select";
 import { SearchSelect } from "../../../shared/ui/SearchSelect";
 import { Icon } from "../../../shared/ui/Icon";
 import { useScope } from "../../../shared/scope/scopeStore";
-import { helpTarget } from "../../../shared/help/targets";
+import { useMediaQuery } from "../../../shared/ui/useMediaQuery";
+import { helpTarget, UNFOLD_EVENT } from "../../../shared/help/targets";
 import { useGuide } from "../../../app/guideStore";
 import { useUi } from "../../../app/uiStore";
 import { DeviceContextBar } from "./DeviceContextBar";
@@ -33,11 +39,12 @@ const control =
 
 const FAULT_LABEL = { slow: "slow", empty: "empty", error: "error" } as const;
 
+const PHONE_QUERY = "(max-width: 639px)";
+
 export function ScopeBar({ actions }: { actions?: ReactNode }) {
   // One selector each, never the whole store: it carries `tick`, which the live
   // ticker bumps every 5s, and a whole-store subscription re-rendered the scope
   // bar (and its 40 options) on every bump.
-  const scope = useScope((s) => s.scope);
   const fleetId = useScope((s) => s.fleetId);
   const deviceId = useScope((s) => s.deviceId);
   const region = useScope((s) => s.region);
@@ -69,126 +76,159 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
     return options;
   }, [fleetDevices, deviceId]);
 
+  const showRegion = regions.length > 1 || region !== null;
+
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [unfolded, setUnfolded] = useState(false);
+  const folded = phone && !unfolded;
+  const controls = useRef<HTMLDivElement | null>(null);
+  // Help and the walkthrough point at these controls by name; see targets.ts.
+  useEffect(() => {
+    const el = controls.current;
+    const unfold = () => setUnfolded(true);
+    el?.addEventListener(UNFOLD_EVENT, unfold);
+    return () => el?.removeEventListener(UNFOLD_EVENT, unfold);
+  }, []);
+
+  // The widths at which every control still fits on one row at its narrowest.
+  // The demo chip is rare and wide, so while it shows the row may wrap.
+  const oneRow = forcedFault ? "" : showRegion ? "@min-[976px]:flex-nowrap" : "@min-[850px]:flex-nowrap";
+
   return (
     // Sticky so scope is always one glance away while a long board scrolls.
     // The "force a panel state" demo control is not here any more: it lives in
     // the command palette, and shows below only while it is actually in force.
-    <div className="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur">
-    <div className="flex flex-wrap items-center gap-2 px-5 py-2.5">
-      {/* Bytebeam's word for a tenant's device group is "project"; the id
-          stays fleetId in the store and URL so links keep working. */}
-      <label className="sr-only" htmlFor="fleet">
-        Project
-      </label>
-      <Select id="fleet" {...helpTarget("project")} value={fleetId} onChange={(e) => setFleet(e.target.value)}>
-        {FLEETS.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name} · {f.size} devices
-          </option>
-        ))}
-      </Select>
-      {project?.assumed && (
-        // Never let an invented tenant read as a real customer.
-        <span
-          className="inline-flex min-h-[28px] items-center rounded-full border border-warn/40 bg-warn/10 px-2.5 text-[12px] text-warn-ink"
-          title="No public source shows Bytebeam serving truck fleets. This project is a plausible tenant invented for the demo."
-        >
-          Assumed tenant · not a Bytebeam customer
-        </span>
-      )}
-      {project?.internal && (
-        <span className="inline-flex min-h-[28px] items-center rounded-full border border-line-strong px-2.5 text-[12px] text-muted">
-          Internal · Bytebeam platform
-        </span>
-      )}
-
-      <span {...helpTarget("device")} className="inline-flex">
-      <SearchSelect
-        id="device"
-        label="Device"
-        options={deviceOptions}
-        value={deviceId}
-        onChange={setDevice}
-        clearLabel="All devices"
-        className="w-[15.5rem]"
-      />
-      </span>
-
-      {/* A fleet with one region has nothing to narrow by, so the control would
-          only be a dead choice. It still shows when a region filter is active
-          (say, from a link), so that filter can be seen and cleared. */}
-      {(regions.length > 1 || region !== null) && (
-        <>
-          <label className="sr-only" htmlFor="region">
-            Region
-          </label>
-          <Select id="region" {...helpTarget("region")} value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
-            <option value="">All regions</option>
-            {regions.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </Select>
-        </>
+    <div className="@container sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur">
+      {phone && (
+        <div className="px-5 py-2">
+          <button
+            type="button"
+            aria-expanded={unfolded}
+            aria-controls="scope-controls"
+            onClick={() => setUnfolded(!unfolded)}
+            className={`${control} flex w-full items-center gap-3 py-1.5 text-left`}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{project?.name ?? fleetId}</span>
+              <span className="block truncate text-[12px] text-muted">
+                {[deviceId ?? "All devices", region, range, live ? "Live" : "Paused"].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+            <Icon name={unfolded ? "caretUp" : "caretDown"} className="text-[10px] text-muted" />
+            <span className="sr-only">{unfolded ? "Hide filters" : "Change filters"}</span>
+          </button>
+        </div>
       )}
 
       <div
-        className="flex items-center gap-0.5 rounded-[var(--radius-control)] border border-line-strong bg-surface p-[3px]"
-        role="group"
-        aria-label="Time range"
-        {...helpTarget("range")}
+        id="scope-controls"
+        ref={controls}
+        data-folded={folded ? "" : undefined}
+        className={`${folded ? "hidden" : "flex"} flex-wrap items-center gap-2 px-5 py-2.5 ${phone ? "pt-0" : ""} ${oneRow}`}
       >
-        {RANGES.map((r) => (
-          <button
-            key={r.key}
-            type="button"
-            aria-pressed={range === r.key}
-            onClick={() => {
-              if (range !== r.key) noticed("range-changed");
-              setRange(r.key);
-            }}
-            className={
-              range === r.key
-                ? "min-h-[30px] rounded-[6px] bg-accent px-3 text-[12px] font-medium text-accent-ink"
-                : "min-h-[30px] rounded-[6px] px-3 text-[12px] text-muted hover:text-ink"
-            }
-          >
-            {r.label.replace("Last ", "")}
-          </button>
-        ))}
-      </div>
+        {/* Bytebeam's word for a tenant's device group is "project"; the id
+            stays fleetId in the store and URL so links keep working. */}
+        <label className="sr-only" htmlFor="fleet">
+          Project
+        </label>
+        <Select id="fleet" {...helpTarget("project")} className="w-full min-w-[12rem] sm:w-[15.5rem]" value={fleetId} onChange={(e) => setFleet(e.target.value)}>
+          {FLEETS.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name} · {f.size} devices
+            </option>
+          ))}
+        </Select>
 
-      <span className="flex-1" />
+        <span {...helpTarget("device")} className="inline-flex w-full min-w-[10rem] sm:w-[13.5rem]">
+          <SearchSelect
+            id="device"
+            label="Device"
+            options={deviceOptions}
+            value={deviceId}
+            onChange={setDevice}
+            clearLabel="All devices"
+            className="w-full"
+          />
+        </span>
 
-      {forcedFault && (
-        <button
-          type="button"
-          onClick={() => setForcedFault(null)}
-          className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full bg-warn/15 px-3 text-[12px] text-warn-ink"
-          title="Demo mode: every panel is showing one test state. Click to turn it off."
+        {/* A fleet with one region has nothing to narrow by, so the control would
+            only be a dead choice. It still shows when a region filter is active
+            (say, from a link), so that filter can be seen and cleared. */}
+        {showRegion && (
+          <>
+            <label className="sr-only" htmlFor="region">
+              Region
+            </label>
+            <Select id="region" {...helpTarget("region")} className="w-full min-w-[7rem] sm:w-[10rem]" value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
+              <option value="">All regions</option>
+              {regions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+          </>
+        )}
+
+        <div
+          className="flex w-full shrink-0 items-center gap-0.5 rounded-[var(--radius-control)] border border-line-strong bg-surface p-[3px] sm:w-auto pointer-coarse:p-0"
+          role="group"
+          aria-label="Time range"
+          {...helpTarget("range")}
         >
-          Demo mode: {FAULT_LABEL[forcedFault]}
-          <Icon name="close" className="text-[10px]" />
-          <span className="sr-only">Clear the forced panel state</span>
-        </button>
-      )}
+          {RANGES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              aria-pressed={range === r.key}
+              onClick={() => {
+                if (range !== r.key) noticed("range-changed");
+                setRange(r.key);
+              }}
+              // A tint and a ring, not the solid accent: solid means "do this",
+              // and a chosen range is a state.
+              className={
+                "min-h-[30px] flex-1 rounded-[6px] px-2.5 text-[13px] pointer-coarse:min-h-[42px] pointer-coarse:min-w-[42px] " +
+                (range === r.key ? "bg-accent-weak font-semibold text-ink ring-1 ring-accent-mark ring-inset" : "text-muted hover:text-ink")
+              }
+            >
+              {r.label.replace("Last ", "")}
+            </button>
+          ))}
+        </div>
 
-      <span
-        className="hidden rounded-full bg-accent-weak px-2.5 py-1 text-[12px] text-ink xl:inline"
-        title="All devices are combined; a single device shows its own readings"
-      >
-        {scope} scope
-      </span>
+        <div className="flex w-full shrink-0 flex-wrap items-center gap-2 max-sm:gap-1.5 sm:ml-auto sm:w-auto">
+          {forcedFault && (
+            <button
+              type="button"
+              onClick={() => setForcedFault(null)}
+              className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full bg-warn/15 px-3 text-[12px] text-warn-ink"
+              title="Demo mode: every panel is showing one test state. Click to turn it off."
+            >
+              Demo mode: {FAULT_LABEL[forcedFault]}
+              <Icon name="close" className="text-[10px]" />
+              <span className="sr-only">Clear the forced panel state</span>
+            </button>
+          )}
 
-      <button type="button" {...helpTarget("live")} onClick={toggleLive} aria-pressed={live} className={`${control} inline-flex items-center gap-2`}>
-        <Icon name="dot" className={"text-[7px] " + (live ? "text-ok" : "text-muted")} />
-        {live ? "Live · 5s" : "Paused"}
-      </button>
+          {/* The dot says what is happening, the icon what a press will do. */}
+          <button
+            type="button"
+            {...helpTarget("live")}
+            onClick={toggleLive}
+            aria-pressed={live}
+            title={live ? "Pause live updates" : "Resume live updates"}
+            className={`${control} inline-flex items-center justify-center gap-2 whitespace-nowrap max-sm:flex-1 max-sm:px-2`}
+          >
+            <Icon name="dot" className={"text-[7px] " + (live ? "text-ok" : "text-muted")} />
+            {live ? "Live · 5s" : "Paused"}
+            <Icon name={live ? "pause" : "play"} className="text-[11px] text-muted" />
+          </button>
 
-      {actions}
-    </div>
-    <DeviceContextBar />
+          {actions}
+        </div>
+      </div>
+      <DeviceContextBar />
     </div>
   );
 }

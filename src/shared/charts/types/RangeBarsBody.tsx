@@ -58,7 +58,7 @@ export function RangeBarsBody({
       <svg
         viewBox="0 0 100 64"
         preserveAspectRatio="none"
-        className="h-full min-h-[90px] w-full flex-1"
+        className="chart-wipe-x h-full min-h-[90px] w-full flex-1"
         role="img"
         aria-label={hasBand ? `Minimum, average and maximum across ${n} buckets, from ${formatValue(lo, unit, decimals)} to ${formatValue(hi, unit, decimals)}` : `Average across ${n} buckets, from zero to ${formatValue(hi, unit, decimals)}; band not yet available`}
       >

@@ -9,6 +9,7 @@
  */
 
 import type { ChartProps } from "./shared";
+import { stagger } from "../motion";
 import { formatValue } from "../../time";
 import { groupRows } from "./helpers";
 
@@ -89,7 +90,7 @@ export function EnergyBridgeBody({ rows, previousRows, groupBy, unit, decimals }
           const barH = Math.max(toH(s.height), 0.6);
           const y = yBottom - toH(s.base) - barH;
           return (
-            <g key={s.label}>
+            <g key={s.label} className="chart-grow-up" style={stagger(i)}>
               <rect x={x} y={y} width={w} height={barH} fill={colorFor(s)}>
                 <title>
                   {s.label}: {s.kind === "delta" && s.displayValue >= 0 ? "+" : ""}

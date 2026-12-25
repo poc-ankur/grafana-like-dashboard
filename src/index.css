@@ -6,6 +6,8 @@
 @import './shared/ui/icons.generated.css';
 @import './shared/design/tokens.css';
 @import './features/dashboards/views/viewPalettes.css';
+@import './shared/ui/menus.css';
+@import './shared/charts/motion.css';
 
 /* Interaction basics, in the base layer so any component utility (cursor-grab,
    transition-opacity, scale-*) still wins over them.

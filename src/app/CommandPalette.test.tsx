@@ -1,7 +1,7 @@
 /** CommandPalette — Auto-fit is parked behind SHOW_AUTO_FIT (featureFlags.ts),
  *  so its entry must be absent now and return the moment the flag is on. */
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandPalette } from "./CommandPalette";
@@ -84,5 +84,42 @@ describe("CommandPalette — help", () => {
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.click(screen.getByText("Show keyboard shortcuts"));
     expect(useGuide.getState()).toMatchObject({ helpOpen: true, helpAt: "shortcuts" });
+  });
+});
+
+describe("CommandPalette — opened from the header button", () => {
+  const open = () => act(() => useUi.getState().setPaletteOpen(true));
+  const dialog = () => screen.queryByRole("dialog", { name: "Command palette" });
+
+  it("opens without the keyboard and gives focus back on Escape", async () => {
+    render(
+      <>
+        <button type="button">Commands</button>
+        <CommandPalette />
+      </>,
+    );
+    const button = screen.getByRole("button", { name: "Commands" });
+    button.focus();
+    open();
+    expect(dialog()).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(dialog()).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it("starts each opening with an empty filter", async () => {
+    render(<CommandPalette />);
+    open();
+    await userEvent.keyboard("live");
+    await userEvent.keyboard("{Escape}");
+    open();
+    expect(screen.getByText("Collapse or expand the navigation")).toBeInTheDocument();
+  });
+
+  it("is not left open for the next sign-in", () => {
+    const { unmount } = render(<CommandPalette />);
+    open();
+    unmount();
+    expect(useUi.getState().paletteOpen).toBe(false);
   });
 });

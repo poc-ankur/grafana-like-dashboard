@@ -48,7 +48,7 @@ export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }
       <div ref={ref} className="min-h-[110px] flex-1">
       <svg
         viewBox={`0 0 100 ${H}`}
-        className="h-full w-full"
+        className="chart-fade h-full w-full"
         role="img"
         aria-label={`${points.length} devices, ${xField?.label ?? field} against ${yField?.label ?? yKey}`}
       >

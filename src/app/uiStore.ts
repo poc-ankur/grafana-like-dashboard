@@ -82,6 +82,9 @@ interface UiState {
   closeAssistant: () => void;
   /** Reads the waiting request and clears it, so it is acted on once. */
   takeAssistantRequest: () => AssistantRequest | null;
+  /** The command list. Here and not in the palette, so the header's button can open it too. */
+  paletteOpen: boolean;
+  setPaletteOpen: (open: boolean) => void;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   setForcedFault: (fault: ForcedFault) => void;
@@ -115,6 +118,8 @@ export const useUi = create<UiState>((set, get) => {
       if (request) set({ assistantRequest: null });
       return request;
     },
+    paletteOpen: false,
+    setPaletteOpen: (open) => set({ paletteOpen: open }),
     setTheme: (next) => {
       apply(next);
       localStorage.setItem(THEME_KEY, next);

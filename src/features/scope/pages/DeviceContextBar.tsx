@@ -56,12 +56,13 @@ export function DeviceContextBar() {
           </button>
 
           <ol className="flex items-center gap-2">
-            <li>
+            {/* On a phone the row above already names the project, and Back does the same. */}
+            <li className="max-sm:hidden">
               <button type="button" onClick={() => setDevice(null)} className="text-accent-text underline-offset-2 hover:underline">
                 {fleetName}
               </button>
             </li>
-            <li aria-hidden="true" className="text-muted">
+            <li aria-hidden="true" className="text-muted max-sm:hidden">
               <Icon name="chevronRight" className="text-[9px]" />
             </li>
             <li aria-current="page" className="font-mono font-semibold">

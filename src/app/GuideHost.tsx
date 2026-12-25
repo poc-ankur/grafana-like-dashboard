@@ -20,6 +20,7 @@ import { useScope } from "../shared/scope/scopeStore";
 import { useGuide } from "./guideStore";
 import { readScreen } from "./readScreen";
 import { useUi } from "./uiStore";
+import { unfoldFor } from "../shared/help/targets";
 
 /** How often the page is looked at while a step waits. */
 export const WATCH_MS = 250;
@@ -29,6 +30,7 @@ export const DONE_MS = 900;
 /** The first match that is drawn and on screen, else the first drawn one. */
 function find(selector: string): HTMLElement | null {
   const all = [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : true));
+  if (all.length === 0) unfoldFor(selector);
   return (
     all.find((el) => {
       const r = el.getBoundingClientRect();

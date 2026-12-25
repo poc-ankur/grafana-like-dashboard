@@ -141,7 +141,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     id: "commands",
     section: "around",
     title: "Do anything by typing",
-    body: "Press Ctrl and K to open the command list, then type part of what you want: a project, a time range, a view.",
+    body: "Press Ctrl and K, or select Commands at the top of the page, then type part of what you want: a project, a time range, a view.",
     words: "palette keyboard cmd search",
     commands: ["help", "shortcuts"],
   },

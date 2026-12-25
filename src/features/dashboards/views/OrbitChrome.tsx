@@ -22,7 +22,6 @@ import type { ScopeContext } from "../domain/panelQuery";
 import { Chip } from "../../../shared/ui/Chip";
 import { LEVEL_FILL, LEVEL_STATUS_INK } from "../../../shared/charts/types/helpers";
 import { getStream } from "../../../shared/catalog/streams";
-import { getFleet } from "../../../shared/catalog/fleet";
 import { OrbitSignalProbe } from "./OrbitSignalProbe";
 import { useFleetMean } from "./useFleetMean";
 import { Icon } from "../../../shared/ui/Icon";
@@ -356,17 +355,14 @@ export function OrbitChrome() {
           </div>
         </div>
 
-        {/* Left column: breadcrumb, headline, actions, the three KPIs. */}
+        {/* Left column: headline, actions, the three KPIs. */}
         <div className="relative z-10 order-1 flex flex-col @6xl:absolute @6xl:inset-y-0 @6xl:left-0 @6xl:w-[320px] @6xl:justify-between">
           <div>
-            <p className="text-[12px] text-muted">
-              {getFleet(fleetId)?.name ?? fleetId} / {deviceId ?? "all devices"} / {region ?? "all regions"}
-            </p>
             <h2
               data-size={headlineSize}
               className={
-                "mt-3 max-w-[26ch] leading-[1.12] font-medium tracking-tight text-balance text-ink " +
-                (headlineSize === "long" ? "text-[27px]" : "text-[36px]")
+                "max-w-[26ch] leading-[1.12] font-medium tracking-tight text-balance text-ink " +
+                (headlineSize === "long" ? "text-[27px] @6xl:text-[32px]" : "text-[36px]")
               }
             >
               {headline}
@@ -380,7 +376,7 @@ export function OrbitChrome() {
               <button
                 type="button"
                 onClick={scrollToRootCause}
-                className="min-h-[36px] rounded-full bg-accent px-5 text-[13px] font-semibold text-accent-ink hover:opacity-90"
+                className="min-h-[36px] rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas hover:opacity-90"
               >
                 Investigate <Icon name="send" className="ml-1.5 inline-block rotate-45 text-[12px]" />
               </button>

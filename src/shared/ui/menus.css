@@ -1,0 +1,113 @@
+/* Dropdown menus: one look for every list that drops from a control.
+
+   The selects stay real <select> elements. Where the browser can style their list
+   (appearance: base-select) it is drawn like the app's other menus; elsewhere the
+   system's own list opens and nothing is lost. Not on touch: there the platform's
+   picker is bigger and easier than anything drawn here. */
+
+.menu-surface {
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 6%, transparent),
+    0 16px 36px -12px color-mix(in srgb, black 32%, transparent);
+}
+
+@keyframes menu-in {
+  from { opacity: 0; translate: 0 -6px; }
+}
+.menu-enter {
+  animation: menu-in var(--motion-base) var(--ease-out);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--color-ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.menu-item[data-active] { background: var(--color-sunken); }
+.menu-item[aria-selected='true'] { background: var(--color-accent-weak); font-weight: 600; }
+/* Still visible when the arrow keys are on the chosen row. */
+.menu-item[aria-selected='true'][data-active] { box-shadow: inset 0 0 0 1px var(--color-accent-mark); }
+
+/* The control itself: a clear hover, and the arrow turns over while it is open. */
+.menu-field { transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.menu-field:hover:not(:disabled) { border-color: var(--color-ink); }
+.menu-caret { transition: rotate var(--motion-base) var(--ease-out); }
+.menu-caret[data-open] { rotate: 180deg; }
+
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    .menu-select,
+    .menu-select::picker(select) {
+      appearance: base-select;
+    }
+    .menu-select {
+      align-items: center;
+      /* The browser wraps the chosen name in a box of its own, so an ellipsis
+         cannot reach it: a long one is cut before the arrow instead. */
+      overflow: clip;
+      overflow-clip-margin: content-box;
+      white-space: nowrap;
+    }
+    .menu-select::picker-icon { display: none; }
+    .menu-select:open { border-color: var(--color-accent-mark); }
+    .menu-select:open ~ .menu-caret { rotate: 180deg; }
+
+    .menu-select::picker(select) {
+      min-width: max(anchor-size(self-inline), 11rem);
+      max-height: min(22rem, 60vh);
+      margin-block: 6px;
+      padding: 5px;
+      border: 1px solid var(--color-line);
+      border-radius: 12px;
+      background: var(--color-surface);
+      color: var(--color-ink);
+      box-shadow:
+        0 1px 2px color-mix(in srgb, var(--color-ink) 6%, transparent),
+        0 16px 36px -12px color-mix(in srgb, black 32%, transparent);
+      scrollbar-width: thin;
+      opacity: 0;
+      translate: 0 -6px;
+      transition:
+        opacity var(--motion-base) var(--ease-out),
+        translate var(--motion-base) var(--ease-out),
+        display var(--motion-base) allow-discrete,
+        overlay var(--motion-base) allow-discrete;
+    }
+    .menu-select:open::picker(select) { opacity: 1; translate: 0 0; }
+    @starting-style {
+      .menu-select:open::picker(select) { opacity: 0; translate: 0 -6px; }
+    }
+
+    .menu-select option {
+      gap: 16px;
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 400;
+      cursor: pointer;
+    }
+    .menu-select option:is(:hover, :focus) { background: var(--color-sunken); outline: none; }
+    .menu-select option:checked { background: var(--color-accent-weak); font-weight: 600; }
+    .menu-select option:focus-visible { box-shadow: inset 0 0 0 1px var(--color-accent-mark); }
+    .menu-select option::checkmark {
+      order: 1;
+      margin-left: auto;
+      color: var(--color-accent-text);
+      content: '\f00c' / '';
+      font: 900 11px 'Font Awesome 7 Free';
+    }
+    .menu-select optgroup { padding-top: 6px; color: var(--color-muted); font-size: 12px; font-weight: 500; }
+    .menu-select optgroup option { color: var(--color-ink); }
+  }
+}

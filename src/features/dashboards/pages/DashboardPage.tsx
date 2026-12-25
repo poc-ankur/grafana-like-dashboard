@@ -12,6 +12,7 @@
 
 import { useEffect, useState } from 'react'
 import { ScopeBar } from '../../scope/pages/ScopeBar'
+import { ProjectNote } from '../../scope/pages/ProjectNote'
 import { useUrlSync } from '../../scope/useUrlSync'
 import { useDashViewUrlSync } from '../../../app/useDashViewUrlSync'
 import { AskBar } from '../../ai/pages/AskBar'
@@ -26,6 +27,7 @@ import { DashboardSwitcher } from './DashboardSwitcher'
 import { useOpenDashboardProject } from './useOpenDashboardProject'
 import { useDashboard } from '../data/dashboardsStore'
 import { useScope } from '../../../shared/scope/scopeStore'
+import { getFleet } from '../../../shared/catalog/fleet'
 import { useUi } from '../../../app/uiStore'
 import { SHOW_SHARE } from '../../../app/featureFlags'
 import { DASH_VIEW_PAGES } from '../views'
@@ -87,6 +89,38 @@ function PerfReadout() {
   )
 }
 
+const COMMAND_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl'
+
+/** The command list, for a hand on the mouse or the screen as well as the keyboard. */
+function CommandsButton() {
+  const setPaletteOpen = useUi((s) => s.setPaletteOpen)
+  return (
+    <button
+      type="button"
+      onClick={() => setPaletteOpen(true)}
+      title="Search commands, dashboards and projects"
+      className="inline-flex min-h-[var(--control-height)] min-w-[var(--control-height)] shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-surface text-[13px] text-ink hover:bg-sunken sm:px-3"
+    >
+      <Icon name="search" className="text-[12px]" />
+      <span className="max-sm:sr-only">Commands</span>
+      <kbd aria-hidden="true" className="hidden rounded border border-line px-1 font-mono text-[12px] text-muted lg:inline pointer-coarse:hidden">
+        {COMMAND_KEY} K
+      </kbd>
+    </button>
+  )
+}
+
+/** The dashboard's own description, which is written about the project it was
+ *  built for. Read against another one it would be false ("a two-wheeler project"
+ *  over trucks), so then this says which project is really on show. */
+function DashboardAbout() {
+  const description = useDashboard((s) => s.dashboard.description)
+  const builtFor = getFleet(useDashboard((s) => s.dashboard.projectId) ?? '')
+  const showing = getFleet(useScope((s) => s.fleetId))
+  const text = builtFor && showing && builtFor.id !== showing.id ? `Built for ${builtFor.name}. Now showing ${showing.name}.` : description
+  return text ? <p className="max-w-[80ch] text-[13px] text-muted">{text}</p> : null
+}
+
 /** Share copies the current URL (scope, range and view all live in it);
  *  Assistant opens the side chat where it left off; New panel opens it ready
  *  for a new one. They sit in the sticky bar, so both stay in reach. */
@@ -118,17 +152,21 @@ function HeaderActions() {
       <button
         type="button"
         {...helpTarget('assistant')}
-        className={pill}
+        aria-label="Assistant"
+        title={assistantOpen ? 'Close the assistant' : 'Open the assistant'}
+        className={
+          'min-h-[var(--control-height)] min-w-[var(--control-height)] rounded-[var(--radius-control)] border text-[14px] ' +
+          (assistantOpen ? 'border-accent-mark bg-accent-weak text-accent-text' : 'border-line-strong bg-surface text-ink hover:bg-sunken')
+        }
         aria-expanded={assistantOpen}
         onClick={() => (assistantOpen ? closeAssistant() : openAssistant())}
       >
-        <Icon name="sparkle" className="mr-1.5 text-[12px]" />
-        Assistant
+        <Icon name="sparkle" />
       </button>
       <button
         type="button"
         {...helpTarget('new-panel')}
-        className="min-h-[var(--control-height)] rounded-[var(--radius-control)] bg-accent px-3.5 text-[13px] font-medium text-accent-ink hover:opacity-90"
+        className={`${pill} font-medium whitespace-nowrap max-sm:px-2`}
         onClick={() => openAssistant({ newPanel: true })}
       >
         <Icon name="add" className="mr-1.5 text-[12px]" />
@@ -140,8 +178,6 @@ function HeaderActions() {
 
 export function DashboardPage() {
   const hydrated = useDashboard((s) => s.hydrated)
-  const dashboardName = useDashboard((s) => s.dashboard.name)
-  const dashboardDescription = useDashboard((s) => s.dashboard.description)
   const dashView = useUi((s) => s.dashView)
   const editing = useDashboard((s) => s.editingPanelId !== null)
   const assistantOpen = useUi((s) => s.assistantOpen)
@@ -181,19 +217,15 @@ export function DashboardPage() {
       {/* The H1 is the dashboard's own name; the product name lives in the
           sidebar logo. The view style is chosen in the sidebar, so it is not
           repeated here as a fake breadcrumb segment. */}
-      <header className="flex flex-wrap items-end gap-x-3 gap-y-1 px-5 pt-5 pb-3">
-        <div className="min-w-0">
-          <p className="text-[12px] font-medium text-muted">Dashboards</p>
-          <h1 className="mt-0.5 text-[24px] leading-tight font-semibold tracking-[-0.01em]">{dashboardName}</h1>
-          {dashboardDescription && <p className="mt-1 max-w-[80ch] text-[13px] text-muted">{dashboardDescription}</p>}
+      <header className="flex items-start gap-3 px-5 pt-3 pb-1.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 max-sm:pb-1">
+            <DashboardSwitcher />
+            <ProjectNote />
+          </div>
+          <DashboardAbout />
         </div>
-        <DashboardSwitcher />
-        <span className="flex-1" />
-        <p className="hidden text-[12px] text-muted lg:block">
-          <kbd className="rounded border border-line px-1 py-0.5 font-mono">Ctrl</kbd>
-          <span className="mx-0.5">+</span>
-          <kbd className="rounded border border-line px-1 py-0.5 font-mono">K</kbd> for commands
-        </p>
+        <CommandsButton />
       </header>
 
       <ScopeBar actions={<HeaderActions />} />

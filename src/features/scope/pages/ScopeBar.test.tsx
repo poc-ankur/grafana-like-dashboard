@@ -7,11 +7,12 @@
  * selection through aria-pressed rather than colour alone.
  */
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { useScope } from '../../../shared/scope/scopeStore'
 import { useUi } from '../../../app/uiStore'
+import { unfoldFor } from '../../../shared/help/targets'
 import { ScopeBar } from './ScopeBar'
 
 /** The device control is a type-to-search combobox: type part of an ID, pick the row. */
@@ -169,26 +170,58 @@ describe('ScopeBar — Bytebeam projects', () => {
     expect(screen.getByRole('option', { name: 'Long-haul Trucks · 320 devices' })).toBeInTheDocument()
   })
 
-  it('labels the truck project as an assumed tenant, never a customer', () => {
-    useScope.setState({ fleetId: 'haul-trk' })
-    render(<ScopeBar />)
-    expect(screen.getByText('Assumed tenant · not a Bytebeam customer')).toBeVisible()
-  })
-
-  it('shows no assumed-tenant label on a project the research backs', () => {
-    render(<ScopeBar />)
-    expect(screen.queryByText(/Assumed tenant/)).toBeNull()
-  })
-
-  it("marks Bytebeam's own platform project as internal", () => {
-    useScope.setState({ fleetId: 'platform' })
-    render(<ScopeBar />)
-    expect(screen.getByText('Internal · Bytebeam platform')).toBeVisible()
-  })
-
   it('lists the truck corridors as regions', () => {
     useScope.setState({ fleetId: 'haul-trk' })
     render(<ScopeBar />)
     expect(screen.getByRole('option', { name: 'Mumbai–Pune' })).toBeInTheDocument()
+  })
+})
+
+describe('ScopeBar — on a phone', () => {
+  const realMatchMedia = window.matchMedia
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({ matches: query === '(max-width: 639px)', media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    useScope.setState({ scope: 'fleet', fleetId: 'zypp-del', deviceId: null, region: null, range: '6h', live: true, tick: 0 })
+  })
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+  })
+
+  const controls = () => document.getElementById('scope-controls')!
+  const summary = () => screen.getByRole('button', { name: /filters$/ })
+
+  it('folds the controls behind one row that says what the scope is', () => {
+    render(<ScopeBar />)
+    expect(summary()).toHaveAttribute('aria-expanded', 'false')
+    expect(summary()).toHaveTextContent('Metro Delivery 2W')
+    expect(summary()).toHaveTextContent('All devices · 6h · Live')
+    expect(controls()).toHaveAttribute('data-folded')
+  })
+
+  it('opens and closes from that row', async () => {
+    render(<ScopeBar />)
+    await userEvent.click(summary())
+    expect(summary()).toHaveAttribute('aria-expanded', 'true')
+    expect(controls()).not.toHaveAttribute('data-folded')
+    await userEvent.click(summary())
+    expect(controls()).toHaveAttribute('data-folded')
+  })
+
+  it('opens when Help points at a control folded inside it', () => {
+    render(<ScopeBar />)
+    act(() => unfoldFor('[data-help="range"]'))
+    expect(controls()).not.toHaveAttribute('data-folded')
+  })
+
+  it('has no summary row on a wider window', () => {
+    window.matchMedia = realMatchMedia
+    render(<ScopeBar />)
+    expect(screen.queryByRole('button', { name: /filters$/ })).not.toBeInTheDocument()
+    expect(controls()).not.toHaveAttribute('data-folded')
+  })
+
+  it("puts the page's own actions in the bar", () => {
+    render(<ScopeBar actions={<button type="button">New panel</button>} />)
+    expect(controls()).toContainElement(screen.getByRole('button', { name: 'New panel' }))
   })
 })

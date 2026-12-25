@@ -16,6 +16,7 @@ import { isCoordinate, mapOptions, type MapOptions, type PanelSpec } from "../do
 import { VizPicker } from "./VizPicker";
 import { VIZ_REGISTRY } from "../../../shared/charts/registry";
 import { Icon } from "../../../shared/ui/Icon";
+import { Select } from "../../../shared/ui/Select";
 
 const AGGREGATIONS = ["avg", "min", "max", "sum", "count", "last", "p95"] as const;
 const GROUPINGS = ["", "fleet", "region", "model", "firmware", "cohort", "device"] as const;
@@ -174,9 +175,9 @@ export function PanelEditor() {
       {spec.viz === "map" && (
         <div>
           <label className={label} htmlFor="panel-map-colour">Colour markers by</label>
-          <select
+          <Select
             id="panel-map-colour"
-            className={field}
+            className="w-full"
             value={mapSettings.colorBy}
             onChange={(e) => {
               const colorBy = e.target.value as "health" | "value";
@@ -189,7 +190,7 @@ export function PanelEditor() {
           >
             <option value="health">Device health</option>
             <option value="value">A reading</option>
-          </select>
+          </Select>
           <p className="mt-1 text-[12px] leading-snug text-muted">Positions always come from each device's GPS.</p>
         </div>
       )}
@@ -199,9 +200,9 @@ export function PanelEditor() {
       <div className="grid grid-cols-2 gap-2.5">
         <div>
           <label className={label} htmlFor="panel-stream">Stream</label>
-          <select
+          <Select
             id="panel-stream"
-            className={field}
+            className="w-full"
             value={spec.query.stream}
             onChange={(e) => {
               const next = getStream(e.target.value);
@@ -221,13 +222,13 @@ export function PanelEditor() {
             {STREAMS.map((s) => (
               <option key={s.name} value={s.name}>{s.label}</option>
             ))}
-          </select>
+          </Select>
         </div>
         <div>
           <label className={label} htmlFor="panel-field">Field</label>
-          <select
+          <Select
             id="panel-field"
-            className={field}
+            className="w-full"
             value={spec.query.field}
             onChange={(e) => patch({ query: { ...spec.query, field: e.target.value } })}
             aria-describedby="panel-field-about"
@@ -237,7 +238,7 @@ export function PanelEditor() {
               .map((f) => (
                 <option key={f.key} value={f.key}>{f.label}{f.unit ? ` (${f.unit})` : ""}</option>
               ))}
-          </select>
+          </Select>
         </div>
       </div>
       {/* The plain sentence is for everyone, so it is what the field picker
@@ -261,9 +262,9 @@ export function PanelEditor() {
         <>
           <div>
             <label className={label} htmlFor="panel-map-size">Marker size by</label>
-            <select
+            <Select
               id="panel-map-size"
-              className={field}
+              className="w-full"
               value={mapSettings.size ? `${mapSettings.size.stream}.${mapSettings.size.field}` : ""}
               onChange={(e) => {
                 const [s, f] = e.target.value.split(".");
@@ -278,7 +279,7 @@ export function PanelEditor() {
                   ))}
                 </optgroup>
               ))}
-            </select>
+            </Select>
           </div>
           <label className="flex items-center gap-2 text-[13px] text-ink">
             <input type="checkbox" checked={mapSettings.cluster} onChange={(e) => patchMap({ cluster: e.target.checked })} />
@@ -294,9 +295,9 @@ export function PanelEditor() {
               <label className={label} htmlFor="panel-extra-field">
                 Second field
               </label>
-              <select
+              <Select
                 id="panel-extra-field"
-                className={field}
+                className="w-full"
                 value={spec.query.extraFields[0] ?? ""}
                 onChange={(e) => patch({ query: { ...spec.query, extraFields: e.target.value ? [e.target.value] : [] } })}
               >
@@ -308,7 +309,7 @@ export function PanelEditor() {
                       {f.label}
                     </option>
                   ))}
-              </select>
+              </Select>
             </>
           ) : (
             <>
@@ -344,9 +345,9 @@ export function PanelEditor() {
       <div className="grid grid-cols-2 gap-2.5">
         <div>
           <label className={label} htmlFor="panel-agg">Aggregation</label>
-          <select
+          <Select
             id="panel-agg"
-            className={field}
+            className="w-full"
             value={stream?.derived ? "sum" : spec.query.aggregation}
             disabled={stream?.derived === true}
             onChange={(e) => patch({ query: { ...spec.query, aggregation: e.target.value as PanelSpec["query"]["aggregation"] } })}
@@ -354,16 +355,16 @@ export function PanelEditor() {
             {AGGREGATIONS.map((a) => (
               <option key={a} value={a}>{AGGREGATION_LABELS[a]}</option>
             ))}
-          </select>
+          </Select>
           <p className="mt-1 text-[12px] leading-snug text-muted">
             {stream?.derived ? "Always a device count for this stream." : "Used when showing all devices; ignored for a single device."}
           </p>
         </div>
         <div>
           <label className={label} htmlFor="panel-group">Group by</label>
-          <select
+          <Select
             id="panel-group"
-            className={field}
+            className="w-full"
             value={spec.query.groupBy ?? ""}
             onChange={(e) =>
               patch({ query: { ...spec.query, groupBy: (e.target.value || null) as PanelSpec["query"]["groupBy"] } })
@@ -372,7 +373,7 @@ export function PanelEditor() {
             {GROUPINGS.map((g) => (
               <option key={g} value={g}>{g === "" ? "none" : g}</option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -380,9 +381,9 @@ export function PanelEditor() {
 
       <div>
         <label className={label} htmlFor="panel-cohort">Cohort</label>
-        <select
+        <Select
           id="panel-cohort"
-          className={field}
+          className="w-full"
           value={spec.query.cohort ?? ""}
           onChange={(e) => patch({ query: { ...spec.query, cohort: (e.target.value || null) as PanelSpec["query"]["cohort"] } })}
         >
@@ -390,21 +391,21 @@ export function PanelEditor() {
           {COHORTS.map((c) => (
             <option key={c} value={c}>{COHORT_LABELS[c]}</option>
           ))}
-        </select>
+        </Select>
         <p className="mt-1 text-[12px] leading-snug text-muted">The rollout group a device belongs to. Pins this panel to one cohort, whatever is picked at the top.</p>
       </div>
 
       <div>
         <label className={label} htmlFor="panel-scope">Scope</label>
-        <select
+        <Select
           id="panel-scope"
-          className={field}
+          className="w-full"
           value={spec.query.scope}
           onChange={(e) => patch({ query: { ...spec.query, scope: e.target.value as PanelSpec["query"]["scope"] } })}
         >
           <option value="inherit">Follow the filters at the top</option>
           <option value="fleet">Always all devices</option>
-        </select>
+        </Select>
       </div>
 
       <fieldset className="border-t border-line pt-3">
@@ -421,9 +422,9 @@ export function PanelEditor() {
         <div className="mt-2.5 flex flex-col gap-2">
           {spec.options.thresholds.map((t, i) => (
             <div key={i} className="flex items-center gap-2">
-              <select
+              <Select
                 aria-label="Level"
-                className={field + " max-w-[7rem]"}
+                className="w-full max-w-[7rem]"
                 value={t.level}
                 onChange={(e) => {
                   const next = [...spec.options.thresholds];
@@ -433,7 +434,7 @@ export function PanelEditor() {
               >
                 <option value="warn">Warning</option>
                 <option value="crit">Critical</option>
-              </select>
+              </Select>
               <input
                 aria-label="Threshold value"
                 type="number"
