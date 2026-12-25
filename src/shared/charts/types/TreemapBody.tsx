@@ -8,6 +8,7 @@
  */
 
 import type { ChartProps } from "./shared";
+import { stagger } from "../motion";
 import { formatValue } from "../../time";
 import { groupRows, layoutTreemap } from "./helpers";
 
@@ -36,7 +37,7 @@ export function TreemapBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
         aria-label={`Share of ${formatValue(total, unit, decimals)} by ${groupBy ?? "health"}, ${groups.length} groups`}
       >
         {rects.map((r, i) => (
-          <g key={r.key}>
+          <g key={r.key} className="chart-pop" style={stagger(i)}>
             <rect
               x={r.x}
               y={r.y}

@@ -218,7 +218,7 @@ function MapView({ track: latest, map, thresholds, unit, decimals, onPickDevice 
           ref={svgRef}
           width={size.width}
           height={size.height}
-          className="absolute inset-0 touch-none select-none"
+          className="chart-fade absolute inset-0 touch-none select-none"
           role="group"
           aria-label={`Map of India with ${markers.length} devices, ${silent} not reporting. Arrow keys pan, plus and minus zoom.`}
           tabIndex={0}

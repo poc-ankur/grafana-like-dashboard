@@ -86,7 +86,7 @@ function HeroChart({ hero, unit, decimals }: { hero: OrbitSignal; unit?: string;
 
   return (
     <div>
-      <svg viewBox="0 0 400 120" preserveAspectRatio="none" className="h-[220px] w-full" role="img" aria-label={`${hero.title} over the window`}>
+      <svg viewBox="0 0 400 120" preserveAspectRatio="none" className="chart-wipe-x h-[220px] w-full" role="img" aria-label={`${hero.title} over the window`}>
         {lowLine !== null && (
           <rect x={0} width={400} y={toY(lowLine)} height={yBottom - toY(lowLine)} fill="var(--color-accent-weak)" opacity="0.6" />
         )}
@@ -184,6 +184,7 @@ function ScoreRing({ score }: { score: number | null }) {
       </g>
       <circle cx="80" cy="80" r={R} fill="none" stroke="var(--color-sunken)" strokeWidth="10" />
       <circle
+        className="chart-arc"
         cx="80"
         cy="80"
         r={R}
@@ -218,7 +219,7 @@ function ScoreCard({ health }: { health: ReturnType<typeof fleetHealthScore> }) 
             <span className="text-muted">{p.label}</span>
             <span aria-hidden="true" className="h-1.5 rounded-full bg-grid">
               <span
-                className="block h-full rounded-full"
+                className="chart-wipe-x chart-ease-size block h-full rounded-full"
                 // Charge is neutral on purpose (partLevel): half-charged is not unhealthy.
                 style={{ width: `${p.pct}%`, background: partLevel(p.key, p.pct) ? LEVEL_FILL[partLevel(p.key, p.pct)!] : "var(--color-muted)" }}
               />

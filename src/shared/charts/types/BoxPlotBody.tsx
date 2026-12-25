@@ -8,6 +8,7 @@
  */
 
 import type { ChartProps } from "./shared";
+import { stagger } from "../motion";
 import { formatValue } from "../../time";
 import { groupRows, percentile, scaleText } from "./helpers";
 import { YScale } from "./YScale";
@@ -61,7 +62,7 @@ export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
           const cx = slot * i + slot / 2;
           const boxWidth = Math.min(slot * 0.5, 14);
           return (
-            <g key={b.key}>
+            <g key={b.key} className="chart-grow-mid" style={stagger(i)}>
               <line x1={cx} x2={cx} y1={toY(b.min)} y2={toY(b.max)} stroke="var(--color-muted)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               <line x1={cx - boxWidth / 4} x2={cx + boxWidth / 4} y1={toY(b.min)} y2={toY(b.min)} stroke="var(--color-muted)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               <line x1={cx - boxWidth / 4} x2={cx + boxWidth / 4} y1={toY(b.max)} y2={toY(b.max)} stroke="var(--color-muted)" strokeWidth="1" vectorEffect="non-scaling-stroke" />

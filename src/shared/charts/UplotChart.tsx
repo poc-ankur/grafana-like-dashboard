@@ -6,6 +6,12 @@
  * setData on every update. It is never remounted for a data change, which is
  * the whole reason for choosing it over a React-rendering chart library.
  *
+ * uPlot has no animation of its own. The one here, a reveal from left to right,
+ * is CSS on the host, so it plays when the chart first appears and never on a
+ * refresh or a theme switch. New data still lands in one step: easing between two
+ * readings would mean redrawing every canvas each frame, and would draw values
+ * that no device sent.
+ *
  * Colours are read from the token custom properties at construction time, so
  * the chart inherits the theme instead of carrying its own palette. Read from
  * the chart's own host element, not `document.documentElement`: a Dashboards
@@ -266,5 +272,5 @@ export function UplotChart({
     plotRef.current?.setData(toUplotData(series));
   }, [series]);
 
-  return <div ref={hostRef} className={fill ? "h-full w-full" : "w-full"} />;
+  return <div ref={hostRef} className={"chart-wipe-x " + (fill ? "h-full w-full" : "w-full")} />;
 }

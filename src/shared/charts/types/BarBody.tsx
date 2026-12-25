@@ -2,6 +2,7 @@
 
 import type { ChartProps } from "./shared";
 import { formatValue } from "../../time";
+import { stagger } from "../motion";
 import { LEVEL_COLOR, thresholdLevel } from "./helpers";
 
 export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps, "series" | "unit" | "decimals" | "thresholds">) {
@@ -24,8 +25,9 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
             <span className="truncate text-[12px] text-muted">{bar.label}</span>
             <span className="relative h-4 overflow-hidden rounded-full bg-grid @min-[480px]:h-6">
               <span
-                className="absolute inset-y-0 left-0 rounded-full"
+                className="chart-wipe-x chart-ease-size absolute inset-y-0 left-0 rounded-full"
                 style={{
+                  ...stagger(i),
                   width: `${(bar.value / max) * 100}%`,
                   background: bar.stale
                     ? "var(--color-stale)"

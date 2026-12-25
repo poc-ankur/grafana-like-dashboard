@@ -1,0 +1,109 @@
+/* Chart motion.
+
+   Each chart draws itself in once, when it first appears, in the direction it is
+   read: time from the left, amounts from their baseline. It is keyed to the mark
+   being mounted, so the live refresh never replays it.
+
+   Three rules, because this product must not misstate its data:
+   - Numbers are never counted up. Every figure on screen is a real reading.
+   - The keyframes have no end state: each mark finishes at its real size.
+   - A changed bar or arc eases to its new length, briefly. Lines do not (uPlot
+     cannot), and a table never moves: people are reading it. */
+
+@keyframes chart-wipe-x {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes chart-wipe-up {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes chart-grow {
+  from { transform: scaleY(0); }
+}
+@keyframes chart-pop {
+  from { opacity: 0; transform: scale(0.9); }
+}
+@keyframes chart-fade {
+  from { opacity: 0; }
+}
+@keyframes chart-arc {
+  from { stroke-dasharray: 0 1000; }
+}
+@keyframes chart-sweep {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes chart-radar {
+  from { opacity: 0; transform: scale(0.2); }
+}
+
+.chart-wipe-x,
+.chart-wipe-up,
+.chart-grow-up,
+.chart-grow-mid,
+.chart-pop,
+.chart-fade,
+.chart-arc,
+.chart-sweep,
+.chart-radar {
+  animation-duration: 520ms;
+  animation-timing-function: var(--ease-out);
+  animation-delay: calc(var(--mark, 0) * 28ms);
+  /* Backwards only: nothing stays clipped or transformed once it has played. */
+  animation-fill-mode: backwards;
+}
+
+.chart-wipe-x { animation-name: chart-wipe-x; }
+.chart-wipe-up { animation-name: chart-wipe-up; }
+.chart-fade { animation-name: chart-fade; }
+
+.chart-grow-up,
+.chart-grow-mid,
+.chart-pop {
+  transform-box: fill-box;
+}
+.chart-grow-up { animation-name: chart-grow; transform-origin: bottom; }
+.chart-grow-mid { animation-name: chart-grow; transform-origin: center; }
+.chart-pop { animation-name: chart-pop; transform-origin: center; }
+
+/* Its axes meet at the middle of the 100 by 100 drawing, not of the shape. */
+.chart-radar { animation-name: chart-radar; transform-origin: 50px 50px; }
+
+.chart-arc {
+  animation-name: chart-arc;
+  animation-duration: 700ms;
+  transition: stroke-dasharray 320ms var(--ease-out), stroke-dashoffset 320ms var(--ease-out);
+}
+
+/* One dash the length of the arc (pathLength=1); the long gap keeps a second
+   round cap from showing at the far end while the arc is still empty. */
+.chart-sweep {
+  stroke-dasharray: 1 2;
+  animation-name: chart-sweep;
+  animation-duration: 700ms;
+}
+
+.chart-ease-size {
+  transition: width 320ms var(--ease-out), height 320ms var(--ease-out);
+}
+
+/* A chart can be ready while the boot screen still covers it. */
+.app-shell[inert] :is(.chart-wipe-x, .chart-wipe-up, .chart-grow-up, .chart-grow-mid, .chart-pop, .chart-fade, .chart-arc, .chart-sweep, .chart-radar) {
+  animation-play-state: paused;
+}
+
+/* tokens.css shortens every duration but not the delays, which would leave
+   staggered marks missing for a moment and then popping in. */
+@media (prefers-reduced-motion: reduce) {
+  .chart-wipe-x,
+  .chart-wipe-up,
+  .chart-grow-up,
+  .chart-grow-mid,
+  .chart-pop,
+  .chart-fade,
+  .chart-arc,
+  .chart-sweep,
+  .chart-radar {
+    animation: none;
+  }
+}

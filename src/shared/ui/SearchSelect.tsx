@@ -155,13 +155,15 @@ export function SearchSelect({ id, label, options, value, onChange, clearLabel, 
         }}
         onClick={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        className="min-h-[var(--control-height)] w-full rounded-[var(--radius-control)] border border-line-strong bg-surface py-0 pr-8 pl-3 text-[13px] text-ink"
+        className="menu-field min-h-[var(--control-height)] w-full rounded-[var(--radius-control)] border border-line-strong bg-surface py-0 pr-8 pl-3 text-[13px] text-ink"
       />
-      <Icon name="caretDown" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[10px] text-muted" />
+      <span aria-hidden="true" data-open={open || undefined} className="menu-caret pointer-events-none absolute inset-y-0 right-3 my-auto flex h-3 items-center">
+        <Icon name="caretDown" className="text-[10px] text-muted" />
+      </span>
 
       {open && (
-        <div className="absolute top-full left-0 z-40 mt-1 w-full min-w-[14rem] overflow-hidden rounded-[var(--radius-control)] border border-line-strong bg-surface shadow-[0_8px_24px_rgba(11,11,11,0.12)]">
-          <ul ref={listRef} id={`${id}-list`} role="listbox" aria-label={label} className="max-h-64 overflow-y-auto py-1">
+        <div className="menu-surface menu-enter absolute top-full left-0 z-40 mt-1.5 w-full min-w-[15rem] overflow-hidden">
+          <ul ref={listRef} id={`${id}-list`} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto p-[5px] [scrollbar-width:thin]">
             {entries.map((entry, i) => (
               <li
                 key={entry.value ?? "__clear"}
@@ -174,11 +176,8 @@ export function SearchSelect({ id, label, options, value, onChange, clearLabel, 
                   pick(i);
                 }}
                 onMouseMove={() => active !== i && setActive(i)}
-                className={
-                  "flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] text-ink " +
-                  (i === active ? "bg-sunken " : "") +
-                  (entry.value === value ? "font-semibold" : "")
-                }
+                data-active={i === active || undefined}
+                className="menu-item"
               >
                 <span className="flex-1 truncate">{entry.label}</span>
                 {entry.value === value && <Icon name="check" className="text-[10px] text-accent-text" />}

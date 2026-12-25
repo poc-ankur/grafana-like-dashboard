@@ -19,6 +19,13 @@ beforeEach(() => {
 });
 
 describe("DashboardSwitcher", () => {
+  it("is the page's title, and changes with the dashboard", async () => {
+    render(<DashboardSwitcher />);
+    expect(screen.getByRole("heading", { level: 1, name: "Fleet Overview" })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Dashboard" }), "truck-operations");
+    expect(screen.getByRole("heading", { level: 1, name: "Truck Operations" })).toBeInTheDocument();
+  });
+
   it("lists every dashboard under an accessible name", () => {
     render(<DashboardSwitcher />);
     const select = screen.getByRole("combobox", { name: "Dashboard" });

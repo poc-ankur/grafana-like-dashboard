@@ -34,7 +34,7 @@ export function UptimeStripBody({ series }: Pick<ChartProps, "series">) {
 
   return (
     <div ref={ref} className="flex h-full flex-col justify-center @container">
-      <div role="img" aria-label={`${presentCount} of ${CELLS} periods had at least one reading`} className="flex gap-[3px]">
+      <div role="img" aria-label={`${presentCount} of ${CELLS} periods had at least one reading`} className="chart-wipe-x flex gap-[3px]">
         {present.map((ok, i) => (
           <span
             key={i}

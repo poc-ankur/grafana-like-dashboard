@@ -3,7 +3,8 @@
  *
  * Every action the toolbar offers is reachable from the keyboard here, which
  * is what makes the dashboard operable without a pointer. Opened with
- * Ctrl/Cmd-K; arrow keys and Enter; Escape closes and returns focus.
+ * Ctrl/Cmd-K or the header's button, for those without a keyboard; arrow keys
+ * and Enter; Escape closes and returns focus.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -28,11 +29,36 @@ interface Command {
 }
 
 export function CommandPalette() {
-  const [open, setOpen] = useState(false);
+  const open = useUi((s) => s.paletteOpen);
+  const setOpen = useUi((s) => s.setPaletteOpen);
+  const usedFeature = useGuide((s) => s.used);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOpen(!useUi.getState().paletteOpen);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setOpen]);
+
+  useEffect(() => {
+    if (open) usedFeature("command-list");
+  }, [open, usedFeature]);
+
+  // Signing out takes the palette with it; it must not be waiting at the next sign-in.
+  useEffect(() => () => setOpen(false), [setOpen]);
+
+  // Mounted per opening, so each one starts with an empty filter.
+  return open ? <PaletteDialog close={() => setOpen(false)} /> : null;
+}
+
+function PaletteDialog({ close }: { close: () => void }) {
   const [filter, setFilter] = useState("");
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const restoreTo = useRef<HTMLElement | null>(null);
 
   const setFleet = useScope((s) => s.setFleet);
   const setRange = useScope((s) => s.setRange);
@@ -45,7 +71,6 @@ export function CommandPalette() {
   const setDashView = useUi((s) => s.setDashView);
   const openAssistant = useUi((s) => s.openAssistant);
   const openHelp = useGuide((s) => s.openHelp);
-  const usedFeature = useGuide((s) => s.used);
   const resetToSeed = useDashboard((s) => s.resetToSeed);
   const loadStress = useDashboard((s) => s.loadStressDashboard);
   const dashboards = useDashboard((s) => s.dashboards);
@@ -95,28 +120,13 @@ export function CommandPalette() {
   }, [commands, filter]);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        usedFeature("command-list");
-        restoreTo.current = document.activeElement as HTMLElement;
-        setOpen((v) => !v);
-        setFilter("");
-        setIndex(0);
-      }
+    const cameFrom = document.activeElement;
+    inputRef.current?.focus();
+    return () => {
+      if (cameFrom instanceof HTMLElement) cameFrom.focus();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [usedFeature]);
+  }, []);
 
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-    else restoreTo.current?.focus();
-  }, [open]);
-
-  if (!open) return null;
-
-  const close = () => setOpen(false);
   const choose = (command: Command | undefined) => {
     if (!command) return;
     command.run();

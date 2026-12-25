@@ -64,6 +64,7 @@ export function DonutBody({ rows, groupBy, freshness }: Pick<ChartProps, "rows" 
         {arcs.map((a) => (
           <circle
             key={a.key}
+            className="chart-arc"
             cx="50"
             cy="50"
             r={R}
@@ -92,7 +93,7 @@ export function DonutBody({ rows, groupBy, freshness }: Pick<ChartProps, "rows" 
             </span>
             {/* The legend doubles as a small bar of the same share. */}
             <span aria-hidden="true" className="mt-1 block h-1 overflow-hidden rounded-full bg-grid">
-              <span data-share className="block h-full rounded-full" style={{ width: `${(a.count / total) * 100}%`, background: a.color }} />
+              <span data-share className="chart-wipe-x chart-ease-size block h-full rounded-full" style={{ width: `${(a.count / total) * 100}%`, background: a.color }} />
             </span>
           </li>
         ))}

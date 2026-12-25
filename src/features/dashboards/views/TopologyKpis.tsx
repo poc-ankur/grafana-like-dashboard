@@ -38,7 +38,7 @@ function Sparkline({ points }: { points: number[] }) {
   const span = max - min || 1;
   const coords = points.map((v, i) => `${(i / (points.length - 1)) * 100},${36 - ((v - min) / span) * 32}`);
   return (
-    <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-10 w-full" aria-hidden="true">
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="chart-wipe-x h-10 w-full" aria-hidden="true">
       <polygon points={`0,40 ${coords.join(" ")} 100,40`} fill="var(--color-accent-weak)" opacity="0.7" />
       <polyline points={coords.join(" ")} fill="none" stroke="var(--color-accent-mark)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
     </svg>

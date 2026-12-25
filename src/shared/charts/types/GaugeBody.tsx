@@ -62,6 +62,8 @@ export function GaugeBody({
           );
         })}
         <path
+          className="chart-sweep"
+          pathLength={1}
           d={arc(0, Math.max(frac, 0.001))}
           fill="none"
           stroke={latest.stale ? "var(--color-stale)" : level === "ok" ? "var(--color-series-1)" : level === "warn" ? "var(--color-warn)" : "var(--color-crit)"}

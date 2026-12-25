@@ -32,16 +32,17 @@ test.describe('scope', () => {
 
     await expect(page).toHaveURL(new RegExp(`device=${target}`))
     await expect(device).toHaveValue(new RegExp(`^${target}`))
-    // Not just the control and the URL — the scope chip, and therefore the
+    // Not just the control and the URL — the breadcrumb, and therefore the
     // panels behind it, must actually have switched.
-    await expect(page.getByText('device scope')).toBeVisible()
+    const path = page.getByRole('navigation', { name: 'Scope path' })
+    await expect(path).toContainText(target)
 
     // The link is the contract: reopening it must restore the same device,
     // not fall back to "All devices" while the URL still names one.
     await page.reload()
     await expect(page.getByText('Restoring your dashboard…')).toBeHidden()
     await expect(device).toHaveValue(new RegExp(`^${target}`))
-    await expect(page.getByText('device scope')).toBeVisible()
+    await expect(path).toContainText(target)
   })
 
   test('the theme toggle switches themes and the choice persists', async ({ page }) => {

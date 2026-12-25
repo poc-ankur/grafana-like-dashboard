@@ -10,6 +10,7 @@
  */
 
 import type { ChartProps } from "./shared";
+import { stagger } from "../motion";
 
 interface Stage {
   label: string;
@@ -53,7 +54,7 @@ export function FunnelBody({ rows, freshness, thresholds }: Pick<ChartProps, "ro
               </span>
             </div>
             <div className="mt-1 h-3 overflow-hidden rounded-full bg-grid @min-[480px]:h-5">
-              <div className="h-full rounded-full" style={{ width: `${pct === 0 ? 0 : Math.max(pct, 1)}%`, background: `var(--color-series-${(i % 4) + 1})` }} />
+              <div className="chart-wipe-x chart-ease-size h-full rounded-full" style={{ ...stagger(i), width: `${pct === 0 ? 0 : Math.max(pct, 1)}%`, background: `var(--color-series-${(i % 4) + 1})` }} />
             </div>
           </li>
         );

@@ -70,7 +70,7 @@ export function RadarBody({ rows, previousRows, stream, field, extraFields }: Pi
           <line key={i} x1={CX} y1={CY} x2={p[0]} y2={p[1]} stroke="var(--color-grid)" strokeWidth="0.5" />
         ))}
         {previousPoints && <polygon points={previousPoints.map((p) => p.join(",")).join(" ")} fill="var(--color-muted)" fillOpacity="0.12" stroke="var(--color-muted)" strokeWidth="0.8" strokeDasharray="2 1.5" />}
-        <polygon points={currentPoints.map((p) => p.join(",")).join(" ")} fill="var(--color-series-1)" fillOpacity="0.22" stroke="var(--color-series-1)" strokeWidth="1" />
+        <polygon className="chart-radar" points={currentPoints.map((p) => p.join(",")).join(" ")} fill="var(--color-series-1)" fillOpacity="0.22" stroke="var(--color-series-1)" strokeWidth="1" />
         {labelPoints.map((p, i) => (
           <text
             key={i}

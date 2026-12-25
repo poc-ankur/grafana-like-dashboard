@@ -92,6 +92,14 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* A finger needs more room than a pointer, and the primary user is on a tablet
+   outdoors. One token, so every control on a row grows together. */
+@media (pointer: coarse) {
+  :root {
+    --control-height: 44px;
+  }
+}
+
 [data-theme="dark"] {
   /* Neutral ramp: chroma <= 0.011 on surfaces, so dark reads as grey with a
      whisper of cool, never as a tinted screen (contrast.test.ts enforces it). */

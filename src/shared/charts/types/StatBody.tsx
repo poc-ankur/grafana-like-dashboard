@@ -49,7 +49,7 @@ export function StatBody({ series, unit, decimals, thresholds }: Pick<ChartProps
           <span className="truncate @max-[200px]:sr-only">over the window</span>
         </div>
       )}
-      <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="mt-2 min-h-7 w-full flex-1" aria-hidden="true">
+      <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="chart-wipe-x mt-2 min-h-7 w-full flex-1" aria-hidden="true">
         {!latest.stale && points.length > 1 && (
           <>
             <defs>
