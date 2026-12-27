@@ -8,6 +8,7 @@
  * the functions here do the work, so all three end in the same replies.
  */
 
+import { serverNow } from "../../../shared/time";
 import { makePanel, type PanelSpec } from "../../dashboards/domain/panelSpec";
 import { getStream } from "../../../shared/catalog/streams";
 import { offlinePanel, panelForAnswer } from "../domain/answer";
@@ -106,7 +107,7 @@ function settled(prompt: string, ctx: RespondContext): Reply | (() => Promise<Re
   // "Last 24 hours" after an answer is the same question about another window.
   const { answer } = ctx.subject ?? {};
   if (answer && !named && Object.keys(read.change).join() === "range" && read.rest === "" && read.change.range) {
-    return { ...answer, place: { ...answer.place, range: read.change.range }, asOf: Date.now() };
+    return { ...answer, place: { ...answer.place, range: read.change.range }, asOf: serverNow() };
   }
 
   if (named && named.matches.length === 0) return text(`There is no panel called “${named.name}” on this dashboard.`);
@@ -172,15 +173,15 @@ export function answerReply(ask: Ask, spec: PanelSpec | null, prompt: string, fr
   const looksElsewhere = region !== from.region || deviceId !== from.deviceId;
   const notes = readUnapplied(prompt, fleetId)
     .filter((u) => u.about === "kind" || u.about === "time" || (u.about === "place" && !looksElsewhere && region === null))
-    .map((u) => `Not applied: “${u.part}”. ${u.about === "place" ? "This project has no single region by that name." : u.reason}`);
+    .map((u) => `Not applied: “${u.part}”. ${u.about === "place" ? "This fleet has no single region by that name." : u.reason}`);
   const without = leavesOut(prompt);
   if (without && notes.length === 0) notes.push(`Not applied: “${without}”. An answer covers every device in its scope.`);
-  return { type: "answer", ask, spec, panelId, place: { fleetId, region, deviceId, range: detectRange(prompt.toLowerCase()) ?? range }, asOf: Date.now(), notes, source: "local" };
+  return { type: "answer", ask, spec, panelId, place: { fleetId, region, deviceId, range: detectRange(prompt.toLowerCase()) ?? range }, asOf: serverNow(), notes, source: "local" };
 }
 
 /** What a saved panel shows now, in words. */
 export function investigate(panel: PanelSpec, { fleetId, region, deviceId, range }: Place): AnswerReply {
-  return { type: "answer", ask: "summary", spec: panel, panelId: panel.id, place: { fleetId, region, deviceId, range }, asOf: Date.now(), notes: [], source: "local" };
+  return { type: "answer", ask: "summary", spec: panel, panelId: panel.id, place: { fleetId, region, deviceId, range }, asOf: serverNow(), notes: [], source: "local" };
 }
 
 const freshId = ({ title, viz, query }: PanelSpec) => makePanel({ title, viz, stream: query.stream, field: query.field }).id;
@@ -189,7 +190,7 @@ const freshId = ({ title, viz, query }: PanelSpec) => makePanel({ title, viz, st
 export function showAsPanel({ spec, place: asked, source }: AnswerReply, place: Place): Reply {
   if (!spec) return text("That answer has no panel of its own. Describe the panel you want.");
   const elsewhere = asked.fleetId !== place.fleetId || asked.region !== place.region || asked.deviceId !== place.deviceId;
-  const notes = elsewhere ? ["A panel follows the project, region and device picked at the top, so this can differ from the answer."] : [];
+  const notes = elsewhere ? ["A panel follows the fleet, region and device picked at the top, so this can differ from the answer."] : [];
   return preview({ spec: { ...spec, id: freshId(spec) }, range: asked.range === place.range ? null : asked.range, targetId: null, changes: [], notes, source });
 }
 

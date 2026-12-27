@@ -153,7 +153,7 @@ export function readUnapplied(prompt: string, fleetId: string): Unapplied[] {
   const vehicle = kind !== "truck" ? TRUCKS.exec(text)?.[0] : undefined;
   const scooter = kind !== "two_wheeler" ? SCOOTERS.exec(text)?.[0] : undefined;
   for (const part of [vehicle, scooter]) {
-    if (part && kind) out.push({ about: "kind", part, reason: "The selected project has none, so this reads the project's own devices." });
+    if (part && kind) out.push({ about: "kind", part, reason: "The selected fleet has none, so this reads the fleet's own devices." });
   }
 
   const time = detectRange(text) ? undefined : TIME.exec(text)?.[0];

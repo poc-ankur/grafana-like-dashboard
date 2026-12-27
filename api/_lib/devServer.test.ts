@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { toWebRequest, writeWebResponse } from './devServer'
+import { handlerOf, routeName, toWebRequest, writeWebResponse } from './devServer'
 
 const nodeRequest = (over: Record<string, unknown> = {}, chunks: (string | Uint8Array)[] = []) => ({
   method: 'POST',
@@ -53,5 +53,21 @@ describe('writeWebResponse', () => {
     expect(res.statusCode).toBe(429)
     expect(res.setHeader).toHaveBeenCalledWith('retry-after', '30')
     expect(new TextDecoder().decode(res.end.mock.calls[0]![0])).toBe('{"ok":true}')
+  })
+})
+
+describe('which file answers a request', () => {
+  it('takes a route from the path, and never from a helper folder or a nested path', () => {
+    expect(routeName('/api/query?v=1')).toBe('query')
+    expect(routeName('/api/workspace')).toBe('workspace')
+    expect(routeName('/api/_lib/db')).toBeNull()
+    expect(routeName('/api/a/b')).toBeNull()
+    expect(routeName('/dashboards')).toBeNull()
+  })
+
+  it('accepts both handler shapes', () => {
+    const fn = async () => new Response()
+    expect(handlerOf({ default: fn })).toBe(fn)
+    expect(handlerOf({ default: { fetch: fn } })).toBe(fn)
   })
 })

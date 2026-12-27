@@ -2,14 +2,17 @@
  * Shared E2E helpers.
  *
  * Sign-in is the precondition for every journey, so it lives here rather than
- * being retyped. It goes through the real form — not a storage injection —
+ * being retyped. It goes through the real page — not a storage injection —
  * because the route guard and the redirect-back behaviour are part of what
  * these tests cover.
  */
 
 import { expect, type Page } from '@playwright/test'
 
-export const TEST_USER = 'operator@fleet.test'
+export const TEST_PASSWORD = 'correct horse battery'
+
+/** An account nobody else has: the e2e database starts empty and is shared by all workers. */
+export const newEmail = () => `e2e-${Date.now()}-${Math.floor(Math.random() * 1e9)}@fleet.test`
 
 /**
  * The ask bar must behave the same on every machine, so the tests never reach a
@@ -20,7 +23,7 @@ export const TEST_USER = 'operator@fleet.test'
  * prompts and local grammar, which is what these tests describe.
  */
 export async function withoutModel(page: Page): Promise<void> {
-  await page.route('**/api/assistant', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not configured"}' }))
+  await page.route('**/api/assistant', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not configured","code":"not_configured"}' }))
 }
 
 /**
@@ -44,9 +47,8 @@ export async function signIn(page: Page, path = '/dashboards', { firstVisit = fa
   // The guard sends an unauthenticated visit to /login.
   await expect(page.getByRole('heading', { name: 'Sign in to BytePrism' })).toBeVisible()
 
-  await page.getByLabel('Email', { exact: true }).fill(TEST_USER)
-  await page.getByLabel('Password', { exact: true }).fill('demo')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  // A private demo workspace: nothing another test saved is in it.
+  await page.getByRole('button', { name: 'Try the demo' }).click()
 
   await waitForApp(page)
 }
@@ -82,7 +84,7 @@ function escapeRegExp(value: string): string {
  * How long to wait for something that appears only once a query has answered.
  * The Orbit and Ledger chrome shows "Loading fleet health…" until its first
  * queries return, and on the dev server those queue behind a whole board of
- * panels in one Web Worker, so with parallel workers on a busy machine they can
+ * panels, so with parallel workers on a busy machine they can
  * pass even the suite's 10s default while the page is perfectly healthy (the
  * same tests pass alone in ~7s, and failed identically before any recent change).
  */

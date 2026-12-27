@@ -13,7 +13,7 @@ const BY_KIND: Record<FleetKind, readonly string[]> = {
 const QUESTIONS: Record<FleetKind, readonly string[]> = {
   two_wheeler: ["Which scooters have the hottest battery?", "How many devices are not reporting?", "Is anything wrong with my fleet?"],
   truck: ["Which trucks are over the coolant temperature limit?", "How many trucks are not reporting?", "Is anything wrong with my fleet?"],
-  bess: ["Which racks have the highest max cell temperature?", "How many devices are not reporting?", "Is anything wrong with my project?"],
+  bess: ["Which racks have the highest max cell temperature?", "How many devices are not reporting?", "Is anything wrong with my fleet?"],
   platform: ["What is the ingest rate?", "How many MQTT connections are there?"],
 };
 

@@ -6,7 +6,7 @@ take on the Grafana model, built against an EV fleet domain.
 ```powershell
 npm install
 npx playwright install chromium   # once, for the E2E suite
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173, with a local database under .data/
 npm run test       # unit + component tests
 npm run test:e2e   # end-to-end journeys (Playwright)
 npm run typecheck
@@ -68,7 +68,7 @@ absence.
 | 4+ panel types | 19: line, bar, single stat, table, state timeline, gauge, histogram, donut, box plot, heatmap, range bars, uptime strip, health funnel, treemap, calendar, energy bridge, bubble scatter, radar, map — one registry, `shared/charts/registry.ts` |
 | Four dashboard layout styles | Orbit, Ledger, Topology, Board — same panels and data, switchable from the sidebar, each with its own computed chrome and its own accent colour (`features/dashboards/views/`); see [docs/ui-revamp-plan.md](docs/ui-revamp-plan.md) |
 | Add / edit / delete / drag / resize, in every style | Panel menu, side-sheet editor, custom grid on dnd-kit; "remove from this view" and delete are distinct, both reversible |
-| Layout survives refresh | IndexedDB, schema-versioned with migrations — one layout per panel per view style |
+| Layout survives refresh | Saved to the signed-in account, schema-versioned with migrations — one layout per panel per view style |
 | Time range + filter driving all panels | Scope bar: fleet, device, region, range — all URL-encoded |
 | Natural-language panel creation | Ask bar opens a side chat: preview, refine by follow-up, then Add; what could not be applied is always listed. It also moves the dashboard ("last 7 days", "open Truck Operations") and deletes panels on confirmation, each with Undo. A full view keeps the last 50 conversations |
 | Questions about the data | "Which scooters have the hottest battery?" is answered in the chat, with the devices behind it, the scope and time it was asked, and how many silent devices were left out. Every figure is computed by the app, and an old answer recomputes to the same figures |
@@ -76,7 +76,7 @@ absence.
 | Modern look, own style, light + dark | Token file, both themes selected not flipped |
 | Responsive, keyboard friendly | 12/4-column reflow, full keyboard grid, Ctrl-K palette |
 | *AI summary / anomaly highlighting* | "Investigate" on every panel explains it in the chat, where it can be questioned further; outliers ringed on the chart |
-| *Simulated live updates* | One shared ticker for the page |
+| *Simulated live updates* | One shared ticker, every 30 seconds, paused while the tab is hidden |
 | *Alert thresholds* | Per-panel or inherited from the stream catalog |
 | *Smooth at 20+ panels* | 24-panel stress dashboard + an in-app perf readout |
 
@@ -96,10 +96,10 @@ src/
                   palette, app-wide UI state (theme, demo faults), composition root
   features/
     auth/
-      data/       authStore — client-only mock sign-in, kept in local or session storage
+      data/       authStore — who is signed in; the session is an HttpOnly cookie
       pages/      LoginPage (full-screen, outside the app shell)
     dashboards/
-      data/       dashboardsStore — IndexedDB persistence, schema migrations
+      data/       dashboardsStore — saved to the account, schema migrations
       domain/     panelSpec (the schema contract, `layouts` — one box per view
                   style), gridEngine (pure layout maths), topologyGraph,
                   orbitChrome/ledgerChrome (pure chrome logic, no React)
@@ -114,7 +114,7 @@ src/
                   the ask bar both read it, so it belongs to neither)
     ai/
       data/       providers, repair, recorded fixtures, assistantStore and its
-                  IndexedDB storage (its own key, separate from dashboards)
+                  saved conversations (their own document)
       domain/     the model contract (intent.ts), reading a request,
                   follow-ups, answers, the conversation (pure)
       pages/      AskBar (first message), AssistantDock (the side chat). It is
@@ -124,36 +124,34 @@ src/
     charts/       registry.ts (the chart-kind vocabulary, 19 types),
                   types/ (one Body component per chart kind), UplotChart
     query/        types (the contract), queryClient, useQuery,
-                  worker/ (prng, generator, lttb, query.worker)
-    catalog/      streams.ts (field vocabulary), fleet.ts (seeded devices)
+    storage/      workspace: the signed-in user’s saved documents
+    catalog/      registries filled from /api/catalog
     analytics/     stats, narrate — shared by the assistant's answers and by
                   Orbit/Ledger's chrome, so a figure can't disagree between them
     design/        tokens.css, contrast.ts (WCAG maths used by contrast.test.ts)
     time.ts  perf.ts
-api/
+api/              catalog, query, auth, workspace and health (Node functions)
+  _lib/engine/    generator, aggregation and LTTB: the query engine
   assistant.ts    Vercel edge function; the API key lives here, never in the bundle
   _lib/           assistant.ts (origin, limits, prompt, reading the reply),
                   providers.ts (OpenRouter and Anthropic), devServer.ts (serves
                   the endpoint under `npm run dev`)
 .github/workflows/ci.yml   runs `npm run verify` on every pull request
+db/               starting data and the local database
 vercel.json     rewrites every app route to index.html (see Deploying)
 ```
 
 Feature pages read from their stores and call `useQuery`; they never import a
-transport. The worker-backed query client is the single data seam, composed in
-`app/dependencies.ts`, so a real HTTP backend can replace the Worker without the
-features knowing. Future capabilities (more AI, more datasources) arrive as new
-features or new clients behind the same contracts, not as changes to panel
-rendering.
+transport. The query client is the single data seam, composed in
+`app/dependencies.ts`; it replaced a Web Worker without the features changing
+([ADR 0009](docs/adr/0009-backend-on-vercel-and-postgres.md)).
 
-Access is gated by a sign-in page. It is a client-only mock today — any
-username and password are accepted — but it is a real route guard: the
-`authStore` is the single seam where a backend session would later be
-exchanged, and nothing else in the app would change.
+Sign-in is by email and password, checked by the server, with a one-tap private
+demo workspace that is deleted after seven days.
 
 ### PanelSpec — the single contract
 
-One Zod schema serves the editor, IndexedDB, the query layer and the assistant.
+One Zod schema serves the editor, the saved dashboards, the query layer and the assistant.
 A model never writes this object: it names an intent, and the app checks the names
 and builds the panel.
 
@@ -235,7 +233,7 @@ message → certain already? ─ yes ──────────────�
 
 ### Narration: computed numbers, computed words
 
-The Worker computes trend, min/max, variance, z-score outliers, threshold
+The server computes readings and the app computes trend, min/max, variance, z-score outliers, threshold
 crossings and stale counts, and `shared/analytics/narrate.ts` writes the sentence
 from them. No model is involved, so a figure in a summary cannot be hallucinated. The same computed stats drive the rings on the
 chart and the screen-reader description, so the visual flag, the sentence and
@@ -276,13 +274,14 @@ counted separately.
 **LTTB, not decimation.** Taking every Nth point deletes thermal spikes — a
 correctness bug dressed as a performance win. There is a test for exactly this.
 
-**Worker behind a typed query client, not MSW.** Promise, `AbortSignal`,
-injected latency and fault rate. The abort matters: without it two quick filter
-changes can let the first response land after the second and paint data that
-does not match the controls.
+**A typed query client over HTTP.** Promise, `AbortSignal`, injected latency
+and fault rate. The abort matters: without it two quick filter changes can let
+the first response land after the second and paint data that does not match the
+controls. A failed refresh keeps the last data and says when it is from.
 
-**IndexedDB with migrations, not localStorage.** One line versus a ceiling and
-no upgrade path. `features/dashboards/data/migrate.test.ts` opens a v1 dashboard.
+**Documents, not tables, for saved work.** The dashboards schema and its
+migrations already exist; the server stores one document per user with a
+revision, so a second tab cannot silently overwrite the first.
 
 ---
 
@@ -294,7 +293,7 @@ no upgrade path. `features/dashboards/data/migrate.test.ts` opens a v1 dashboard
 | Frame time p95, 24 panels | ≤ 16.7 ms | **not met** — re-measured during P9 at 33–334 ms depending on the sample window, on Board (unmodified by the view-styles work) as much as on the other three. A real finding, not swept under the carpet: fixing it is a dedicated perf pass, out of scope for the chrome P6–P9 added |
 | Query round trip p95 | ≤ 50 ms | measured in-app |
 
-How the budget is met: the Worker owns generation and downsampling; one shared
+How the budget is met: the server owns generation and downsampling; one shared
 `requestAnimationFrame` drives every live panel rather than one timer each;
 uPlot instances are reused through `setData`; panels subscribe to their own
 store slices so one filter change does not re-render twenty-three unrelated
@@ -308,9 +307,26 @@ from a README.
 
 ## Deploying to Vercel
 
-The app is a static single-page app plus one edge function (`api/assistant.ts`),
-which fits Vercel's free Hobby plan and a GitHub-connected project with no
-extra services.
+The app is a static single-page app plus six functions in `api/`, with a Neon
+Postgres database. All of it fits the free plans of Vercel and Neon.
+
+**Database, once:**
+
+1. Create a free project at neon.com and copy its pooled connection string.
+2. In Vercel, add it as the `DATABASE_URL` environment variable, and set the
+   function region to the one nearest the database.
+3. Put the same line in your local `.env.local`, then run `npm run db:setup`.
+4. Deploy, and open `/api/health` to check the database answers.
+
+**A database for development.** In the Neon console, create a branch from the
+main one and put its connection string in `.env.local`; keep the main branch's
+string for Vercel only.
+
+**Schema changes** are numbered migrations in `api/_lib/schema.ts`.
+`npm run db:setup` applies the ones not yet run; never edit an applied one.
+Changed or deleted catalog rows are kept in `catalog_history`.
+
+To reset a forgotten password: `npm run db:reset-password -- <email>`.
 
 - **Routing.** The app uses clean URLs (`/login`, `/dashboards`), so a refresh
   asks the host for a path that is not a file. `vercel.json` rewrites every

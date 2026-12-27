@@ -22,6 +22,7 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['src/**/*.test.ts', 'api/**/*.test.ts'],
+          setupFiles: ['./src/test/catalog.ts'],
           // The worker tests run real 1,200-device queries. That is well under
           // 5s normally but not under v8 coverage instrumentation (the default
           // limit made `npm run test:coverage` fail while `npm test` passed).
@@ -34,7 +35,7 @@ export default defineConfig({
           name: 'component',
           environment: 'jsdom',
           include: ['src/**/*.test.tsx'],
-          setupFiles: ['./src/test/setup.ts'],
+          setupFiles: ['./src/test/catalog.ts', './src/test/setup.ts'],
           restoreMocks: true,
         },
       },

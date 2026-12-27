@@ -414,7 +414,7 @@ function fleetOverview(): Dashboard {
     id: "default",
     name: "Fleet Overview",
     projectId: "zypp-del",
-    description: "Battery, motor and connectivity across a two-wheeler project.",
+    description: "Battery, motor and connectivity across a two-wheeler fleet.",
     panels,
   };
 }

@@ -17,7 +17,7 @@ import { useModelStatus } from '../data/modelStatus'
 import { emptyConversation } from '../domain/conversation'
 import { AssistantDock, type AssistantDockProps } from './AssistantDock'
 
-vi.mock('idb-keyval', () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => {}) }))
+vi.mock('../../../shared/storage/workspace', async (importOriginal) => ({ ...(await importOriginal()),  get: vi.fn(async () => undefined), set: vi.fn(async () => {}) }))
 
 const query = vi.hoisted(() => ({ result: { status: 'loading' } as unknown, requests: [] as unknown[] }))
 vi.mock('../../../shared/query/useQuery', () => ({
@@ -88,7 +88,7 @@ const open = (props: Parameters<typeof Host>[0] = {}) => {
 
 beforeEach(() => {
   for (const spy of [...Object.values(spies), onUpdate]) spy.mockClear()
-  fetchMock.mockReset().mockImplementation(async () => new Response('{}', { status: 503 }))
+  fetchMock.mockReset().mockImplementation(async () => new Response('{"code":"not_configured"}', { status: 503 }))
   vi.stubGlobal('fetch', fetchMock)
   query.result = { status: 'loading' }
   query.requests = []

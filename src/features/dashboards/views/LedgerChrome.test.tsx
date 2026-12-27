@@ -2,7 +2,7 @@
  *  first) tracked panel in Ledger's own layout, never stored or editable
  *  itself. */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { QueryOutcome } from "../../../shared/query/useQuery";
 import type { QueryRequest } from "../../../shared/query/types";
@@ -146,5 +146,52 @@ describe("LedgerChrome", () => {
     // Only reporting (98.3) is readable.
     expect(screen.getByRole("img", { name: "Fleet health 98 of 100" })).toBeInTheDocument();
     expect(screen.queryByText("Battery health")).not.toBeInTheDocument();
+  });
+});
+
+describe("LedgerChrome when the panels with thresholds return nothing", () => {
+  beforeEach(() => {
+    resetStores();
+    mockedUseQuery.mockReset();
+  });
+
+  const EMPTY: QueryOutcome = { refreshing: false, result: { status: "empty", reason: "never-reported" } };
+  const breaching = (view: "orbit" | "ledger") => {
+    const panel = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
+    return {
+      ...panel,
+      options: { ...panel.options, thresholds: [{ value: 60, level: "crit" as const }] },
+      layouts: { ...panel.layouts, [view]: { x: 0, y: 0, w: 6, h: 7 } },
+    };
+  };
+  const now = Date.now();
+  const hot = okOutcome({
+    series: [{ key: "all", label: "avg", points: [[now - 60_000, 50], [now, 72]], lastAt: now, stale: false, deviceCount: 10, staleCount: 0 }],
+  });
+
+  it("says they have no data, not that no panel has a threshold", async () => {
+    useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [breaching("ledger")] } }));
+    setResponder({ battery: EMPTY }, okOutcome({}));
+    render(<LedgerChrome />);
+
+    expect(await screen.findByText("The one panel with a threshold returned no data here.")).toBeInTheDocument();
+    expect(screen.getByText("No data to chart")).toBeInTheDocument();
+    expect(screen.queryByText(/no panels with thresholds/i)).toBeNull();
+    expect(screen.queryByText(/Give a panel in this view a threshold/)).toBeNull();
+    expect(screen.getByText("Mean of 1 signal")).toBeInTheDocument();
+  });
+
+  it("drops the previous project's breach once the panel comes back empty", async () => {
+    useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [breaching("ledger")] } }));
+    setResponder({ battery: hot }, okOutcome({}));
+    const { rerender } = render(<LedgerChrome />);
+    await screen.findByText(/1 panel crossed a threshold/);
+
+    setResponder({ battery: EMPTY }, okOutcome({}));
+    act(() => useScope.setState({ fleetId: "freight-ind" }));
+    rerender(<LedgerChrome />);
+
+    expect(await screen.findByText("The one panel with a threshold returned no data here.")).toBeInTheDocument();
+    expect(screen.queryByText(/crossed a threshold/)).toBeNull();
   });
 });

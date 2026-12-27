@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { COHORTS, DEVICES, devicesIn, FLEETS, getFleet, otaPlanFor, PLATFORM_NODES, ROLLOUTS, selectDevices } from "./fleet";
-import { FREIGHT_ROUTE_NAMES } from "./routes";
+import { FREIGHT_ROUTES } from "./routes";
 
 describe("projects", () => {
   it("models several tenants under one platform, plus Bytebeam's own", () => {
@@ -62,7 +62,7 @@ describe("device metadata", () => {
   it("spreads the national freight trucks over every route", () => {
     const trucks = devicesIn("freight-ind");
     expect(trucks).toHaveLength(300);
-    expect(new Set(trucks.map((d) => d.region))).toEqual(new Set(FREIGHT_ROUTE_NAMES));
+    expect(new Set(trucks.map((d) => d.region))).toEqual(new Set(Object.keys(FREIGHT_ROUTES)));
     expect(trucks.some((d) => d.health !== "live")).toBe(true);
   });
 

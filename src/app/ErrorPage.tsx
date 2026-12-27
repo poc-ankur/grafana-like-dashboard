@@ -1,6 +1,6 @@
 /**
- * The page shown when there is nothing to show: an unknown URL, or a screen
- * that crashed while drawing.
+ * The page shown when there is nothing to show: an unknown URL, a screen that
+ * crashed while drawing, or a server that did not give what the app starts from.
  *
  * It is written in the product's own voice on purpose. BytePrism's whole claim
  * is that it never draws a dead signal as live, so the missing page is reported
@@ -15,10 +15,12 @@
  */
 
 import type { ReactNode } from "react";
+import type { ApiError } from "../shared/api/apiError";
+import { errorCopy } from "../shared/api/errorCopy";
 
-export type ErrorKind = "not-found" | "crashed";
+export type ErrorKind = "not-found" | "crashed" | "no-answer";
 
-const COPY: Record<ErrorKind, { code: string; heading: string; body: string }> = {
+const COPY: Record<Exclude<ErrorKind, "no-answer">, { code: string; heading: string; body: string }> = {
   "not-found": {
     code: "Error 404",
     heading: "This page stopped reporting.",
@@ -51,19 +53,35 @@ function StaleSpark() {
   );
 }
 
+/** `error` is null when the reply came but could not be used. */
+function noAnswer(what: string, error: ApiError | null) {
+  // The reference has its own line on the card.
+  const failed = error ? errorCopy({ ...error, ref: null }) : { heading: "We lost signal on this one.", body: "What came back could not be read." };
+  return {
+    code: error?.status ? `Error ${error.status}` : "No answer",
+    heading: failed.heading,
+    body: `The server did not return ${what}. ${failed.body} Nothing is shown rather than out-of-date figures.`,
+  };
+}
+
 export function ErrorPage({
   kind,
   path,
+  what = "this page",
+  error = null,
   primary,
   secondary,
 }: {
   kind: ErrorKind;
   /** The address that was not found; shown on the card. */
   path?: string;
+  /** For "no-answer": what was asked for, and why it did not come. */
+  what?: string;
+  error?: ApiError | null;
   primary: ReactNode;
   secondary?: ReactNode;
 }) {
-  const copy = COPY[kind];
+  const copy = kind === "no-answer" ? noAnswer(what, error) : COPY[kind];
   const rows: [string, string][] =
     kind === "not-found"
       ? [
@@ -72,6 +90,12 @@ export function ErrorPage({
           ["last reading", "never"],
           ["reporting", "0 of 1 pages"],
         ]
+      : kind === "no-answer"
+        ? [
+            ["asked for", what],
+            ["status", "stale · no signal"],
+            ...(error?.ref ? [["reference", error.ref] as [string, string]] : []),
+          ]
       : [
           ["status", "stale · render failed"],
           ["last reading", "just now, then silence"],

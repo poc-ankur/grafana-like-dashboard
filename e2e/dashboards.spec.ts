@@ -17,14 +17,14 @@ test.describe('seed dashboards', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'OTA Rollout' })).toBeVisible()
     await expect(page.getByText(/Cohort B is failing and rolling back/)).toBeVisible()
-    await expect(page.getByLabel('Project', { exact: true })).toHaveValue('zypp-del')
+    await expect(page.getByLabel('Fleet', { exact: true })).toHaveValue('zypp-del')
     const failed = panel(page, 'Cohort B · failed')
     await expect(failed).toBeVisible()
     await expect(failed.getByText('Failed (devices) · total · cohort B')).toBeVisible()
     // Reading data means a number on the tile — not an error, and not any of
     // the three empties, all of which would otherwise pass this test.
     await expect(failed.getByText(/^\d+\s*devices$/)).toBeVisible()
-    for (const state of ['Query failed', 'No readings in this window', 'No devices match these filters', "This project doesn't send this stream"]) {
+    for (const state of ['Query failed', 'No readings in this window', 'No devices match these filters', "This fleet doesn't send this stream"]) {
       await expect(failed.getByText(state)).toHaveCount(0)
     }
   })
@@ -34,11 +34,11 @@ test.describe('seed dashboards', () => {
 
     await page.getByLabel('Dashboard', { exact: true }).selectOption({ label: 'Truck Operations' })
 
-    await expect(page.getByLabel('Project', { exact: true })).toHaveValue('haul-trk')
+    await expect(page.getByLabel('Fleet', { exact: true })).toHaveValue('haul-trk')
     await expect(page).toHaveURL(/fleet=haul-trk/)
     await expect(page.getByText('Assumed tenant · not a Bytebeam customer')).toBeVisible()
     await expect(panel(page, 'Lowest tyre pressure')).toBeVisible()
-    await expect(page.getByText("This project doesn't send this stream")).toHaveCount(0)
+    await expect(page.getByText("This fleet doesn't send this stream")).toHaveCount(0)
 
     // The open dashboard is remembered across a reload.
     await page.reload()
@@ -48,17 +48,17 @@ test.describe('seed dashboards', () => {
     // its own project rather than the default scooter one.
     await page.goto('/dashboards')
     await expect(page.getByRole('heading', { level: 1, name: 'Truck Operations' })).toBeVisible()
-    await expect(page.getByLabel('Project', { exact: true })).toHaveValue('haul-trk')
-    await expect(page.getByText("This project doesn't send this stream")).toHaveCount(0)
+    await expect(page.getByLabel('Fleet', { exact: true })).toHaveValue('haul-trk')
+    await expect(page.getByText("This fleet doesn't send this stream")).toHaveCount(0)
   })
 
   test('a truck panel on a scooter project says the project does not send that stream', async ({ page }) => {
     await signIn(page)
 
     await page.getByLabel('Dashboard', { exact: true }).selectOption({ label: 'Truck Operations' })
-    await page.getByLabel('Project', { exact: true }).selectOption('zypp-del')
+    await page.getByLabel('Fleet', { exact: true }).selectOption('zypp-del')
 
-    await expect(page.getByText("This project doesn't send this stream").first()).toBeVisible()
+    await expect(page.getByText("This fleet doesn't send this stream").first()).toBeVisible()
   })
 
   test('on a narrow stat tile the empty-state message fits, title first', async ({ page }) => {
@@ -67,7 +67,7 @@ test.describe('seed dashboards', () => {
     // explanation used to overflow the tile and, being centred, cut the top
     // of the title off as well.
     await signIn(page, '/dashboards?fleet=platform&range=6h&view=board')
-    await expect(panel(page, 'Average charge').getByText("This project doesn't send this stream")).toBeVisible()
+    await expect(panel(page, 'Average charge').getByText("This fleet doesn't send this stream")).toBeVisible()
 
     const overflowing = await page.locator('section').evaluateAll((sections) =>
       sections

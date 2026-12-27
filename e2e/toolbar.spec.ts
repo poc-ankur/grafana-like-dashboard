@@ -14,7 +14,7 @@ for (const width of [1280, 1440]) {
       const box = (await locator.boundingBox())!
       return box.y + box.height / 2
     }
-    const first = await middle(page.getByRole('combobox', { name: 'Project' }))
+    const first = await middle(page.getByRole('combobox', { name: 'Fleet' }))
     for (const control of [page.getByRole('group', { name: 'Time range' }), page.getByRole('button', { name: 'New panel' })]) {
       expect(Math.abs((await middle(control)) - first)).toBeLessThan(6)
     }
@@ -56,21 +56,29 @@ const chartAnimations = () =>
   document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith('chart')).length
 
 test('charts draw themselves in once, and not again on a live refresh', async ({ page }) => {
-  await signIn(page)
-  await page.getByRole('button', { name: 'Board' }).click()
-  await expect.poll(() => page.evaluate(chartAnimations)).toBeGreaterThan(0)
-  await expect.poll(() => page.evaluate(chartAnimations), { timeout: 15_000 }).toBe(0)
-
-  await page.evaluate(() => {
+  // Recorded as they start: a short animation can begin and end between two polls.
+  await page.addInitScript(() => {
     const seen = window as unknown as { replays: number }
     seen.replays = 0
     document.addEventListener('animationstart', (e) => {
       if (e.animationName.startsWith('chart')) seen.replays += 1
     }, true)
   })
-  // One live tick is 5s.
-  await page.waitForTimeout(7_000)
-  expect(await page.evaluate(() => (window as unknown as { replays: number }).replays)).toBe(0)
+  const starts = () => page.evaluate(() => (window as unknown as { replays: number }).replays)
+  await signIn(page)
+  await page.getByRole('button', { name: 'Board' }).click()
+  await expect.poll(starts).toBeGreaterThan(0)
+  await expect.poll(() => page.evaluate(chartAnimations), { timeout: 15_000 }).toBe(0)
+
+  await page.evaluate(() => {
+    ;(window as unknown as { replays: number }).replays = 0
+  })
+  // Coming back to the tab refreshes at once, without waiting out the timer.
+  const refreshed = page.waitForResponse((r) => r.url().includes('/api/query'))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await refreshed
+  await page.waitForTimeout(1_000)
+  expect(await starts()).toBe(0)
 })
 
 test.describe('with reduced motion', () => {

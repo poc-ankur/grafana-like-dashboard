@@ -74,12 +74,12 @@ test.describe('assistant', () => {
     await signIn(page)
     await ask(page, 'open truck operations and ledger view')
     await expect(page.getByRole('heading', { name: 'Truck Operations', level: 1 })).toBeVisible()
-    await expect(page.getByLabel('Project', { exact: true })).toHaveValue('haul-trk')
+    await expect(page.getByLabel('Fleet', { exact: true })).toHaveValue('haul-trk')
     await expect(page).toHaveURL(/fleet=haul-trk.*view=ledger|view=ledger.*fleet=haul-trk/)
 
     await chat(page).getByRole('button', { name: /^Undo/ }).click()
     await expect(page.getByRole('heading', { name: 'Fleet Overview', level: 1 })).toBeVisible()
-    await expect(page.getByLabel('Project', { exact: true })).toHaveValue('zypp-del')
+    await expect(page.getByLabel('Fleet', { exact: true })).toHaveValue('zypp-del')
     await expect(page).toHaveURL(/view=board/)
 
     await say(page, 'show ZYPP-DEL-0042 for the last 24 hours')

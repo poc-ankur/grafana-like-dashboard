@@ -70,7 +70,7 @@ function AiBadge({ prompt }: { prompt: string | null }) {
 const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "clear" | "widen" }> = {
   "no-devices": {
     title: "No devices match these filters",
-    body: "No device in this project matches the current filters. Loosen one to bring devices back.",
+    body: "No device in this fleet matches the current filters. Loosen one to bring devices back.",
     action: "clear",
   },
   "no-data-in-range": {
@@ -79,8 +79,8 @@ const EMPTY_COPY: Record<EmptyReason, { title: string; body: string; action?: "c
     action: "widen",
   },
   "never-reported": {
-    title: "This project doesn't send this stream",
-    body: "None of the devices in scope has ever reported it (a truck stream on a scooter project, say). Switch project or pick another stream.",
+    title: "This fleet doesn't send this stream",
+    body: "None of the devices in scope has ever reported it (a truck stream on a scooter fleet, say). Switch fleet or pick another stream.",
   },
 };
 
@@ -218,10 +218,20 @@ export function PanelShell({
               title="Updating"
             />
           )}
-          {result.status === "ok" && <FreshnessBadge freshness={result.freshness} />}
+          {result.status === "ok" && !result.refreshFailed && <FreshnessBadge freshness={result.freshness} />}
           {actions}
         </div>
       </header>
+
+      {result.status === "ok" && result.refreshFailed && (
+        // The data stays up, but never as if it were current.
+        <p role="status" className="mb-1 flex flex-wrap items-center gap-x-2 text-[12px] text-warn-ink">
+          <span>Couldn’t refresh, showing data from {clockHM(result.refreshFailed.dataFrom)}</span>
+          <button type="button" onClick={result.refreshFailed.retry} className="font-medium underline">
+            Retry
+          </button>
+        </p>
+      )}
 
       <div className={body}>
         {result.status === "loading" && <Skeleton />}
@@ -254,7 +264,7 @@ export function PanelShell({
             heading={
               <>
                 <Icon name="error" className="text-[14px]" />
-                Query failed
+                {result.error.heading ?? "Query failed"}
               </>
             }
             headingClassName="flex items-center gap-1.5 text-crit-ink"

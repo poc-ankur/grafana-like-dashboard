@@ -14,7 +14,7 @@ import { PanelEditor } from './PanelEditor'
 import { makePanel } from '../domain/panelSpec'
 
 // Edits persist through idb-keyval; jsdom has no IndexedDB.
-vi.mock('idb-keyval', () => ({ get: vi.fn().mockResolvedValue(undefined), set: vi.fn().mockResolvedValue(undefined), del: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../../../shared/storage/workspace', async (importOriginal) => ({ ...(await importOriginal()),  get: vi.fn().mockResolvedValue(undefined), set: vi.fn().mockResolvedValue(undefined), del: vi.fn().mockResolvedValue(undefined) }))
 
 const spec = makePanelSpec()
 

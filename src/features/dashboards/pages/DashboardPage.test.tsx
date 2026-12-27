@@ -118,12 +118,12 @@ describe('DashboardPage — live ticker', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('ticks every 5 seconds while the board is idle', () => {
+  it('ticks every 30 seconds while the board is idle', () => {
     render(<DashboardPage />)
     const afterMount = useScope.getState().tick
 
-    act(() => void vi.advanceTimersByTime(5000))
-    act(() => void vi.advanceTimersByTime(5000))
+    act(() => void vi.advanceTimersByTime(30_000))
+    act(() => void vi.advanceTimersByTime(30_000))
 
     expect(useScope.getState().tick).toBe(afterMount + 2)
   })
@@ -133,12 +133,25 @@ describe('DashboardPage — live ticker', () => {
     const afterMount = useScope.getState().tick
     busy.count = 3
 
-    act(() => void vi.advanceTimersByTime(5000))
-    act(() => void vi.advanceTimersByTime(5000))
+    act(() => void vi.advanceTimersByTime(30_000))
+    act(() => void vi.advanceTimersByTime(30_000))
     expect(useScope.getState().tick).toBe(afterMount)
 
     busy.count = 0
-    act(() => void vi.advanceTimersByTime(5000))
+    act(() => void vi.advanceTimersByTime(30_000))
+    expect(useScope.getState().tick).toBe(afterMount + 1)
+  })
+
+  it('asks for nothing while the tab is hidden, and catches up on return', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    render(<DashboardPage />)
+    const afterMount = useScope.getState().tick
+
+    act(() => void vi.advanceTimersByTime(90_000))
+    expect(useScope.getState().tick).toBe(afterMount)
+
+    hidden.mockReturnValue(false)
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
     expect(useScope.getState().tick).toBe(afterMount + 1)
   })
 
@@ -147,7 +160,7 @@ describe('DashboardPage — live ticker', () => {
     render(<DashboardPage />)
     const afterMount = useScope.getState().tick
 
-    act(() => void vi.advanceTimersByTime(20_000))
+    act(() => void vi.advanceTimersByTime(120_000))
 
     expect(useScope.getState().tick).toBe(afterMount)
   })

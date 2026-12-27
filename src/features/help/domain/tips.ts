@@ -22,7 +22,7 @@ export interface Tip {
 
 export const TIPS: readonly Tip[] = [
   { feature: "type-to-move", moment: "range-changed", after: 3, text: "You can also type “last 7 days” where you ask questions." },
-  { feature: "command-list", moment: "view-changed", after: 4, text: "Press Ctrl and K to switch views, projects and more by typing.", keyboard: true },
+  { feature: "command-list", moment: "view-changed", after: 4, text: "Press Ctrl and K to switch views, fleets and more by typing.", keyboard: true },
   { feature: "show-here", moment: "panel-hidden", after: 1, text: "It is not deleted. Bring it back from the list below the last panel." },
   { feature: "arrange", moment: "panel-added", after: 1, text: "Drag a panel by its header to move it, or by its corner to resize it." },
 ];

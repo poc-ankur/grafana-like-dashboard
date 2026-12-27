@@ -89,7 +89,7 @@ function PaletteDialog({ close }: { close: () => void }) {
       })),
       ...FLEETS.map((f) => ({
         id: `fleet-${f.id}`,
-        label: `Switch to project ${f.name}`,
+        label: `Switch to fleet ${f.name}`,
         hint: f.assumed ? `${f.size} devices · assumed tenant` : `${f.size} devices`,
         run: () => setFleet(f.id),
       })),

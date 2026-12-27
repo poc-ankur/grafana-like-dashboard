@@ -13,11 +13,11 @@
  * function bundle stays small.
  */
 
-import { VIZ_IDS } from "../../src/shared/charts/vizIds";
-import { GUIDE_IDS } from "../../src/shared/help/guideIds";
-import { STREAMS } from "../../src/shared/catalog/streams";
-import { RANGES } from "../../src/shared/time";
-import { AGGREGATIONS, COHORTS, GROUPINGS, QUESTIONS, VIEWS, modelRequestSchema, parseIntent, type Intent, type ModelRequest } from "../../src/features/ai/domain/intent";
+import { VIZ_IDS } from "../../src/shared/charts/vizIds.js";
+import { GUIDE_IDS } from "../../src/shared/help/guideIds.js";
+import { STREAMS } from "../../src/shared/catalog/streams.js";
+import { RANGES } from "../../src/shared/time.js";
+import { AGGREGATIONS, COHORTS, GROUPINGS, QUESTIONS, VIEWS, modelRequestSchema, parseIntent, type Intent, type ModelRequest } from "../../src/features/ai/domain/intent.js";
 
 /* ------------------------------------------------------------------ limits */
 

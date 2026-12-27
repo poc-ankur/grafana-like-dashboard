@@ -21,7 +21,7 @@ const notes = (out: ParseResult) => (out.kind === "panel" ? out.repairs.map((r) 
 
 const fetchMock = vi.fn();
 beforeEach(() => {
-  fetchMock.mockReset().mockResolvedValue(new Response("{}", { status: 503 }));
+  fetchMock.mockReset().mockResolvedValue(new Response('{"code":"not_configured"}', { status: 503 }));
   vi.stubGlobal("fetch", fetchMock);
 });
 

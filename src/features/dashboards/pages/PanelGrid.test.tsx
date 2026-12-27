@@ -27,7 +27,7 @@ vi.mock("../../../shared/query/useQuery", () => ({
 // hideFromView/showInView persist through idb-keyval, which has no real
 // IndexedDB to write to in jsdom — mocked the same way dashboardsStore's own
 // tests mock it, so a real commit doesn't throw an unhandled exception.
-vi.mock("idb-keyval", () => ({
+vi.mock("../../../shared/storage/workspace", async (importOriginal) => ({ ...(await importOriginal()), 
   get: vi.fn(() => Promise.resolve(undefined)),
   set: vi.fn(() => Promise.resolve()),
 }));

@@ -10,6 +10,9 @@ import { BOOT_FADE_MS } from './BootScreen'
 import { useUi } from './uiStore'
 import { useDashboard } from '../features/dashboards/data/dashboardsStore'
 
+// An account with nothing saved yet.
+vi.mock('../shared/storage/workspace', async (importOriginal) => ({ ...(await importOriginal()), get: vi.fn(async () => undefined), set: vi.fn(async () => {}) }))
+
 const realMatchMedia = window.matchMedia
 
 // jsdom's window is exactly 1024px wide, which the narrow query matches, so each
@@ -161,5 +164,16 @@ describe('AppShell — boot screen', () => {
     useDashboard.setState({ hydrate })
     renderShell()
     expect(hydrate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('AppShell — saved dashboards that cannot be read', () => {
+  it('says so and offers a retry, instead of showing a starter board', async () => {
+    const hydrate = useDashboard.getState().hydrate
+    useDashboard.setState({ loadFailed: true, hydrate: async () => {} })
+    renderShell()
+    expect(screen.getByRole('alert')).toHaveTextContent('did not return your saved dashboards')
+    expect(screen.queryByRole('complementary', { name: 'Primary navigation' })).not.toBeInTheDocument()
+    useDashboard.setState({ loadFailed: false, hydrate })
   })
 })

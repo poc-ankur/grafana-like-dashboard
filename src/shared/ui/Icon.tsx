@@ -38,6 +38,7 @@ const ICONS = {
   moon: "moon",
   more: "ellipsis",
   orbit: "bullseye",
+  password: "key",
   pause: "pause",
   play: "play",
   search: "magnifying-glass",
@@ -48,6 +49,7 @@ const ICONS = {
   sun: "sun",
   tip: "lightbulb",
   topology: "diagram-project",
+  users: "users",
   // One per visualization type, for the editor's chart picker.
   vizBar: "bars-staggered",
   vizBox: "arrows-left-right-to-line",

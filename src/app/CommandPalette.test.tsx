@@ -17,7 +17,7 @@ vi.mock("./featureFlags", () => ({
   SHOW_SHARE: false,
 }));
 
-vi.mock("idb-keyval", () => ({
+vi.mock("../shared/storage/workspace", async (importOriginal) => ({ ...(await importOriginal()), 
   get: vi.fn(() => Promise.resolve(undefined)),
   set: vi.fn(() => Promise.resolve()),
 }));

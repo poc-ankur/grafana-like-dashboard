@@ -8,17 +8,27 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const backup = vi.hoisted(() => ({ text: null as string | null }))
-vi.mock('idb-keyval', () => ({
-  get: vi.fn(async (key: string) => (key === 'byteprism.dashboard.backup' && backup.text ? JSON.parse(backup.text) : undefined)),
+const backup = vi.hoisted(() => ({ text: null as string | null, unreachable: false }))
+vi.mock('../../../shared/storage/workspace', async (importOriginal) => ({ ...(await importOriginal()), 
+  get: vi.fn(async (key: string) => {
+    if (backup.unreachable) throw new Error('offline')
+    return key === 'byteprism.dashboard.backup' && backup.text ? JSON.parse(backup.text) : undefined
+  }),
   set: vi.fn(async () => {}),
 }))
 
 const { useDashboard } = await import('../data/dashboardsStore')
 const { DashboardNotice } = await import('./DashboardNotice')
+const { useSaveStatus } = await import('../../../shared/storage/workspace')
+const { useSessionStatus } = await import('../../../shared/api/sessionStatus')
+const { errorFromReply } = await import('../../../shared/api/apiError')
+const { useErrorToast } = await import('../../../shared/ui/errorToast')
 
 beforeEach(() => {
   backup.text = null
+  backup.unreachable = false
+  useSaveStatus.setState({ problems: {} })
+  useSessionStatus.setState({ expired: false, asking: false })
   useDashboard.setState({ notice: null })
 })
 
@@ -85,6 +95,16 @@ describe('DashboardNotice', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('No backup was found to download.')
   })
 
+  // Regression: a failed request was reported as "No backup was found".
+  it('does not say there is no backup when it could not find out', async () => {
+    backup.unreachable = true
+    useDashboard.setState({ notice: { kind: 'reset', dropped: 0, backedUp: true } })
+    render(<DashboardNotice />)
+    await userEvent.click(screen.getByRole('button', { name: 'Download backup' }))
+    expect(useErrorToast.getState().shown?.message).toContain('could not be fetched')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('No backup was found')
+  })
+
   it('goes away when dismissed', async () => {
     useDashboard.setState({ notice: { kind: 'edit-rejected' } })
     render(<DashboardNotice />)
@@ -93,6 +113,40 @@ describe('DashboardNotice', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(useDashboard.getState().notice).toBeNull()
+  })
+})
+
+describe('DashboardNotice — a change that was not saved', () => {
+  const failed = (status: number, body: unknown = {}) => ({ type: 'failed' as const, error: errorFromReply(status, body) })
+
+  it('says what failed, what became of the change, and the reference', () => {
+    useSaveStatus.setState({ problems: { dashboards: failed(500, { ref: '7f3a91c2' }) } })
+    render(<DashboardNotice />)
+    expect(screen.getByRole('alert')).toHaveTextContent('We blew a fuse. Your latest change could not be saved. It is still on screen, and your next change will try again. Ref 7f3a91c2')
+  })
+
+  it('does not promise that a dashboard too large to store will save next time', () => {
+    useSaveStatus.setState({ problems: { dashboards: failed(413) } })
+    render(<DashboardNotice />)
+    expect(screen.getByRole('alert')).toHaveTextContent('too large to store')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('next change will try again')
+  })
+
+  it('leaves an unsaved preference to its own message', () => {
+    useSaveStatus.setState({ problems: { preferences: failed(500) } })
+    render(<DashboardNotice />)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('says changes are not being saved once the sign-in dialog is closed, and opens it again', async () => {
+    useSessionStatus.setState({ expired: true, asking: true })
+    const { rerender } = render(<DashboardNotice />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    useSessionStatus.setState({ asking: false })
+    rerender(<DashboardNotice />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are signed out, so your changes are not being saved.')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(useSessionStatus.getState().asking).toBe(true)
   })
 })
 

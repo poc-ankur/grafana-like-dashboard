@@ -5,6 +5,7 @@
  */
 
 import { create } from "zustand";
+import { showErrorToast } from "../../../shared/ui/errorToast";
 import type { PanelSpec } from "../../dashboards/domain/panelSpec";
 import { describeMove, placeBefore, readDelete, type Place } from "../domain/control";
 import {
@@ -178,6 +179,14 @@ export const useAssistant = create<AssistantState>((set, get) => {
         };
         if (kept) kept = read;
         else set(read);
+      }).catch(() => {
+        // Asked again only from here: every message waits for this, and would
+        // otherwise wait for the whole failure each time.
+        const run = () => {
+          loading = null;
+          void get().hydrate();
+        };
+        showErrorToast({ message: "Your earlier chats could not be loaded. They are not lost, but new messages will not be saved until they load.", action: { label: "Try again", run } });
       })),
 
     setDraft: (draft) => set({ draft }),

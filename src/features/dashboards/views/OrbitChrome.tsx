@@ -276,8 +276,14 @@ export function OrbitChrome() {
   const trackedIds = useMemo(() => new Set(trackedPanels.map((p) => p.id)), [trackedPanels]);
 
   const [signals, setSignals] = useState<Record<string, OrbitSignal>>({});
-  const handleSignal = useCallback((panelId: string, signal: OrbitSignal) => {
-    setSignals((prev) => (prev[panelId] === signal ? prev : { ...prev, [panelId]: signal }));
+  const handleSignal = useCallback((panelId: string, signal: OrbitSignal | null) => {
+    setSignals((prev) => {
+      if ((prev[panelId] ?? null) === signal) return prev;
+      const next = { ...prev };
+      if (signal) next[panelId] = signal;
+      else delete next[panelId];
+      return next;
+    });
   }, []);
 
   // Which tracked panels have answered at all — gates the headline and hero so
@@ -292,7 +298,8 @@ export function OrbitChrome() {
     () => Object.entries(signals).filter(([id]) => trackedIds.has(id)).map(([, s]) => s),
     [signals, trackedIds],
   );
-  const summary = summarizeOrbit(liveSignals);
+  const summary = summarizeOrbit(liveSignals, trackedPanels.length);
+  const noData = !pending && trackedPanels.length > 0 && liveSignals.length === 0;
   const worstSignal = liveSignals.find((s) => s.panelId === summary.worstPanelId) ?? null;
 
   const [copied, setCopied] = useState(false);
@@ -404,7 +411,7 @@ export function OrbitChrome() {
         <div className="relative z-10 order-2 mt-6 flex flex-col gap-6 @6xl:absolute @6xl:inset-y-0 @6xl:right-0 @6xl:mt-0 @6xl:w-[300px] @6xl:justify-between @6xl:text-right @7xl:w-[360px]">
           <div className="flex items-end justify-between gap-4 @6xl:justify-end @6xl:gap-7 @6xl:pt-8">
             <Stat label="Reporting target" value="99.5%" />
-            <Stat label="Breaches" value={pending ? "—" : String(summary.breachingCount)} level={!pending && liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
+            <Stat label="Breaches" value={pending || noData ? "—" : String(summary.breachingCount)} level={!pending && liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
             <Stat label="Silent devices" value={budget ? String(budget.staleCount) : "—"} level={budget ? reportingLevel(budget.reportingPct) : undefined} />
           </div>
           <div className="flex items-end justify-between gap-4 @6xl:justify-end @6xl:gap-5">
@@ -425,11 +432,11 @@ export function OrbitChrome() {
             · analysed {liveSignals.length} signal{liveSignals.length === 1 ? "" : "s"}
           </span>
         </p>
-        <p className="max-w-[90ch] text-[16px] leading-relaxed text-ink">{summary.rootCause ?? "Nothing above a threshold right now."}</p>
+        <p className="max-w-[90ch] text-[16px] leading-relaxed text-ink">{summary.rootCause ?? (noData ? "Nothing to analyse: the panels with thresholds returned no data." : "Nothing above a threshold right now.")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {(
             [
-              { text: `${summary.breachingCount} panel${summary.breachingCount === 1 ? "" : "s"} breaching`, level: liveSignals.length > 0 ? breachLevel(liveSignals) : undefined },
+              { text: noData ? "No threshold data" : `${summary.breachingCount} panel${summary.breachingCount === 1 ? "" : "s"} breaching`, level: liveSignals.length > 0 ? breachLevel(liveSignals) : undefined },
               budget ? { text: `${budget.staleCount} devices silent`, level: reportingLevel(budget.reportingPct) } : null,
               // The worst panel's reading is coloured by its own level, so the chip says how bad.
               worstSignal && nodeReading(worstSignal) ? { text: `${worstSignal.title} ${nodeReading(worstSignal)}`, level: signalLevel(worstSignal) } : null,

@@ -1,13 +1,12 @@
 /**
- * Where the dashboard lives between visits: IndexedDB, through idb-keyval.
+ * Where dashboards live between visits: the signed-in user's workspace.
  *
- * Best-effort by design: a private window with IndexedDB disabled should still
- * be able to use the dashboard for the session, so a failed write is swallowed
- * for the dashboard itself. The backup is the exception, because it decides
- * whether a damaged copy may be replaced, so `saveBackup` reports its outcome.
+ * A failed save of the dashboards themselves is reported by the workspace and
+ * shown to the user. The backup's outcome is returned, because it decides
+ * whether a damaged copy may be replaced.
  */
 
-import { get as idbGet, set as idbSet } from "idb-keyval";
+import { get, set } from "../../../shared/storage/workspace";
 import type { Dashboard } from "../domain/panelSpec";
 import { SCHEMA_VERSION } from "./migrate";
 
@@ -27,33 +26,22 @@ export interface Persisted {
 
 export async function saveBackup(original: unknown): Promise<boolean> {
   try {
-    await idbSet(BACKUP_KEY, { savedAt: Date.now(), original });
+    await set(BACKUP_KEY, { savedAt: Date.now(), original }, { hold: false });
     return true;
   } catch {
     return false;
   }
 }
 
-/** The backup as text for a download, or null when there is none to give. */
+/** The backup as text for a download, or null when there is none to give.
+ *  Rejects when that could not be found out, which is not the same as none. */
 export async function readBackup(): Promise<string | null> {
-  try {
-    const backup = await idbGet(BACKUP_KEY);
-    return backup ? JSON.stringify(backup, null, 2) : null;
-  } catch {
-    return null;
-  }
+  const backup = await get(BACKUP_KEY);
+  return backup ? JSON.stringify(backup, null, 2) : null;
 }
 
 export function persist(dashboards: Dashboard[], activeId: string): void {
   const payload: Persisted = { version: SCHEMA_VERSION, dashboards, activeId };
-  // Persistence is best-effort. A private window with IndexedDB disabled
-  // should still be able to use the dashboard for the session — and where
-  // IndexedDB is missing outright, idb-keyval throws synchronously rather than
-  // rejecting, so both paths are caught. Uncaught, that throw aborted the
-  // caller midway: switching dashboards never reached the project switch.
-  try {
-    void idbSet(STORE_KEY, payload).catch(() => {});
-  } catch {
-    // As above.
-  }
+  // The workspace records the failure for the user to see.
+  void set(STORE_KEY, payload).catch(() => {});
 }

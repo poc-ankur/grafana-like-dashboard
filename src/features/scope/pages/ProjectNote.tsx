@@ -18,7 +18,7 @@ export function ProjectNote() {
     return (
       <span
         className={`${note} border-warn/40 bg-warn/10 text-warn-ink`}
-        title="No public source shows Bytebeam serving truck fleets. This project is a plausible tenant invented for the demo."
+        title="No public source shows Bytebeam serving truck fleets. This fleet is a plausible tenant invented for the demo."
       >
         Assumed tenant · not a Bytebeam customer
       </span>

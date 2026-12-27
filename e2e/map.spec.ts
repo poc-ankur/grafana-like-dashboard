@@ -4,7 +4,7 @@ import { signIn } from './fixtures'
 test('National Freight: the map plays history, selects a truck and opens it', async ({ page }) => {
   await signIn(page)
   await page.getByLabel('Dashboard', { exact: true }).selectOption({ label: 'National Freight' })
-  await expect(page.getByLabel('Project', { exact: true })).toHaveValue('freight-ind')
+  await expect(page.getByLabel('Fleet', { exact: true })).toHaveValue('freight-ind')
 
   const map = page.getByRole('group', { name: /Map of India with 300 devices/ })
   await expect(map).toBeVisible()

@@ -8,7 +8,7 @@
  * dwelling on.
  */
 
-import { countBreaching, pickWorstSignal, reportingLevel, type Level, type OrbitSignal, type ReportingBudget } from "./orbitChrome";
+import { countBreaching, noDataLine, pickWorstSignal, reportingLevel, type Level, type OrbitSignal, type ReportingBudget } from "./orbitChrome";
 
 export interface LedgerSummary {
   headline: string;
@@ -21,7 +21,7 @@ export interface LedgerSummary {
   heroPanelId: string | null;
 }
 
-export function summarizeLedger(signals: OrbitSignal[], budget: ReportingBudget): LedgerSummary {
+export function summarizeLedger(signals: OrbitSignal[], budget: ReportingBudget, tracked = signals.length): LedgerSummary {
   const breachingCount = countBreaching(signals);
   const worst = pickWorstSignal(signals);
   const hero = worst ?? signals[0] ?? null;
@@ -30,7 +30,7 @@ export function summarizeLedger(signals: OrbitSignal[], budget: ReportingBudget)
 
   let subheadline: string;
   if (signals.length === 0) {
-    subheadline = "No panels with thresholds to watch yet.";
+    subheadline = tracked > 0 ? noDataLine(tracked) : "No panels with thresholds to watch yet.";
   } else if (breachingCount === 0) {
     subheadline = `All ${signals.length} tracked panel${signals.length === 1 ? "" : "s"} stayed within their thresholds.`;
   } else if (worst) {

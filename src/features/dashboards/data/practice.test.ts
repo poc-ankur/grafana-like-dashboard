@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const set = vi.fn(() => Promise.resolve());
-vi.mock("idb-keyval", () => ({ get: vi.fn(() => Promise.resolve(undefined)), set }));
+vi.mock("../../../shared/storage/workspace", async (importOriginal) => ({ ...(await importOriginal()),  get: vi.fn(() => Promise.resolve(undefined)), set }));
 
 const { useDashboard, PRACTICE_ID } = await import("./dashboardsStore");
 const { seedDashboards } = await import("./seed");

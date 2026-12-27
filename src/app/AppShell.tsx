@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { BrowserImportOffer } from '../features/dashboards/pages/BrowserImportOffer'
+import { SessionDialog } from '../features/auth/pages/SessionDialog'
+import { SessionWatch } from '../features/auth/pages/SessionWatch'
+import { Unreachable } from './CatalogGate'
+import { ErrorToast } from './ErrorToast'
+import { syncPreferences } from './preferencesSync'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
 import { HelpHost, HELP_OVERLAY_QUERY } from './HelpHost'
@@ -27,9 +33,13 @@ const CROWDED_QUERY = '(max-width: 1599px)'
 // a few milliseconds, and a screen that flashes by reads as a glitch, not a load.
 const BOOT_MIN_MS = 1100
 
+/** A fresh page, so nothing of an ended workspace stays in memory. */
+const startOver = (path: string) => window.location.assign(path)
+
 export function AppShell() {
   const user = useAuth((s) => s.user)
   const logout = useAuth((s) => s.logout)
+  const admin = useAuth((s) => s.admin)
   const navigate = useNavigate()
   const collapsed = useUi((s) => s.sidebarCollapsed)
   const toggleSidebar = useUi((s) => s.toggleSidebar)
@@ -49,9 +59,13 @@ export function AppShell() {
   // unknown URL would sit on the boot screen forever.
   const hydrate = useDashboard((s) => s.hydrate)
   const hydrated = useDashboard((s) => s.hydrated)
+  const loadFailed = useDashboard((s) => s.loadFailed)
+  const loadError = useDashboard((s) => s.loadError)
+  const guest = useAuth((s) => s.guest)
   useEffect(() => {
     void hydrate()
   }, [hydrate])
+  useEffect(() => syncPreferences(), [])
 
   const [minElapsed, setMinElapsed] = useState(false)
   const [booted, setBooted] = useState(false)
@@ -61,15 +75,36 @@ export function AppShell() {
   }, [])
   const onBootGone = useCallback(() => setBooted(true), [])
 
+  const [signOutFailed, setSignOutFailed] = useState(false)
+
   function onLogout() {
     closeAssistant()
     closeHelp()
-    logout()
-    navigate('/login', { replace: true })
+    setSignOutFailed(false)
+    void logout().then((done) => {
+      // Saying nothing would leave the next person at this computer signed in.
+      if (!done) return setSignOutFailed(true)
+      navigate('/login', { replace: true })
+      // A fresh page, so nothing of this user's stays in memory for the next.
+      window.location.reload()
+    })
+  }
+
+  // A starter board in place of the saved one would look like the work had gone.
+  if (loadFailed) {
+    return (
+      <>
+        <SessionDialog onSignedIn={() => void hydrate()} onStartOver={startOver} />
+        <Unreachable what="your saved dashboards" error={loadError} onRetry={() => void hydrate()} />
+      </>
+    )
   }
 
   return (
     <>
+      <SessionDialog onSignedIn={() => {}} onStartOver={startOver} />
+      <ErrorToast />
+      <SessionWatch />
       {!booted && (
         <BootScreen
           leaving={hydrated && minElapsed}
@@ -131,12 +166,29 @@ export function AppShell() {
                 <span className="rail-label">Help</span>
               </button>
               <ThemeToggle />
+              {!guest && (
+                <Link className="shell-button" to="/account/password" title="Change password">
+                  <Icon name="password" />
+                  <span className="rail-label">Password</span>
+                </Link>
+              )}
+              {admin && (
+                <Link className="shell-button" to="/users" title="Users">
+                  <Icon name="users" />
+                  <span className="rail-label">Users</span>
+                </Link>
+              )}
               <button type="button" className="shell-button" onClick={onLogout} title="Log out">
                 <Icon name="logout" />
                 <span className="rail-label">Log out</span>
               </button>
             </div>
-            <span className="environment-badge">Local demo</span>
+            {signOutFailed && (
+              <p role="alert" className="text-[12px] text-crit-ink">
+                Could not sign out. You are still signed in; try again.
+              </p>
+            )}
+            <span className="environment-badge">Demo data</span>
           </div>
         </aside>
         <HelpHost />
@@ -144,6 +196,7 @@ export function AppShell() {
         <GuideAssist overlay={overlay} />
         <div className="main-column">
           <main className="main-content" id="main-content">
+            {!guest && <BrowserImportOffer />}
             <Outlet />
           </main>
         </div>

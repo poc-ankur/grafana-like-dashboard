@@ -21,12 +21,27 @@ export function rangeMs(key: RangeKey): number {
   return RANGES.find((r) => r.key === key)?.ms ?? RANGES[2].ms;
 }
 
+/** Query windows end on a shared 30-second step, so everyone looking at the same
+ *  panel asks for the same address and one cached answer serves them all. */
+export const WINDOW_STEP_MS = 30_000;
+
 export function resolveRange(key: RangeKey, now: number): { from: number; to: number } {
-  return { from: now - rangeMs(key), to: now };
+  const to = Math.floor(now / WINDOW_STEP_MS) * WINDOW_STEP_MS;
+  return { from: to - rangeMs(key), to };
 }
 
+/* The server's clock decides what is stale: a laptop with a wrong clock must not
+ * make healthy devices look silent. */
+let clockOffset = 0;
+
+export function setServerClock(serverMs: number, localMs = Date.now()): void {
+  clockOffset = serverMs - localMs;
+}
+
+export const serverNow = (): number => Date.now() + clockOffset;
+
 /** "4m ago", "8s ago" — the wording every freshness badge uses. */
-export function ago(fromMs: number, now = Date.now()): string {
+export function ago(fromMs: number, now = serverNow()): string {
   const s = Math.max(Math.round((now - fromMs) / 1000), 0);
   if (s < 60) return `${s}s ago`;
   const m = Math.round(s / 60);

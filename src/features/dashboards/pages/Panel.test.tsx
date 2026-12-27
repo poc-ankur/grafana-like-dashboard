@@ -128,7 +128,7 @@ describe("Map panel", () => {
   it("words the never-reported empty for GPS", () => {
     query.result = { status: "empty", reason: "never-reported" };
     render(<Panel spec={spec} />);
-    expect(screen.getByText("No GPS from this project")).toBeInTheDocument();
+    expect(screen.getByText("No GPS from this fleet")).toBeInTheDocument();
   });
 });
 

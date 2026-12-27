@@ -4,7 +4,7 @@
  * words an answer itself. A test compares it with Help's own topics.
  */
 
-import { VIZ_IDS } from "../charts/vizIds";
+import { VIZ_IDS } from "../charts/vizIds.js";
 
 export const LESSON_IDS = ["wrong", "closer", "views", "ask", "yours", "investigate", "taster"] as const;
 export type LessonId = (typeof LESSON_IDS)[number];

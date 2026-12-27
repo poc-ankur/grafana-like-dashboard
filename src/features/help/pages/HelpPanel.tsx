@@ -145,7 +145,7 @@ export function HelpPanel({ at, overlay, examples, onAsk, onShow, missing, tipsO
 
               {section.id === "asking" && !searching && examples.length > 0 && (
                 <div className="pt-3">
-                  <h4 className="mb-1.5 text-[13px] font-medium">Try one for this project</h4>
+                  <h4 className="mb-1.5 text-[13px] font-medium">Try one for this fleet</h4>
                   <ul className="flex flex-col items-start gap-1.5">
                     {examples.map((text) => (
                       <li key={text}>

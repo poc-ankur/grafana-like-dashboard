@@ -43,7 +43,7 @@ const PHONE_QUERY = "(max-width: 639px)";
 
 export function ScopeBar({ actions }: { actions?: ReactNode }) {
   // One selector each, never the whole store: it carries `tick`, which the live
-  // ticker bumps every 5s, and a whole-store subscription re-rendered the scope
+  // ticker bumps on a timer, and a whole-store subscription re-rendered the scope
   // bar (and its 40 options) on every bump.
   const fleetId = useScope((s) => s.fleetId);
   const deviceId = useScope((s) => s.deviceId);
@@ -124,22 +124,27 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
         id="scope-controls"
         ref={controls}
         data-folded={folded ? "" : undefined}
-        className={`${folded ? "hidden" : "flex"} flex-wrap items-center gap-2 px-5 py-2.5 ${phone ? "pt-0" : ""} ${oneRow}`}
+        className={`${folded ? "hidden" : "flex"} flex-wrap items-end gap-2 px-5 py-2 ${phone ? "pt-0" : ""} ${oneRow}`}
       >
-        {/* Bytebeam's word for a tenant's device group is "project"; the id
-            stays fleetId in the store and URL so links keep working. */}
-        <label className="sr-only" htmlFor="fleet">
-          Project
-        </label>
-        <Select id="fleet" {...helpTarget("project")} className="w-full min-w-[12rem] sm:w-[15.5rem]" value={fleetId} onChange={(e) => setFleet(e.target.value)}>
-          {FLEETS.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name} · {f.size} devices
-            </option>
-          ))}
-        </Select>
+        {/* Each dropdown is titled: its value alone ("All devices") does not say
+            what it narrows. */}
+        <span className="flex w-full min-w-[12rem] flex-col gap-0.5 sm:w-[15.5rem]">
+          <label className="text-[11px] font-medium text-muted" htmlFor="fleet">
+            Fleet
+          </label>
+          <Select id="fleet" {...helpTarget("project")} className="w-full" value={fleetId} onChange={(e) => setFleet(e.target.value)}>
+            {FLEETS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name} · {f.size} devices
+              </option>
+            ))}
+          </Select>
+        </span>
 
-        <span {...helpTarget("device")} className="inline-flex w-full min-w-[10rem] sm:w-[13.5rem]">
+        <span {...helpTarget("device")} className="flex w-full min-w-[10rem] flex-col gap-0.5 sm:w-[13.5rem]">
+          <label className="text-[11px] font-medium text-muted" htmlFor="device">
+            Device
+          </label>
           <SearchSelect
             id="device"
             label="Device"
@@ -155,11 +160,11 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
             only be a dead choice. It still shows when a region filter is active
             (say, from a link), so that filter can be seen and cleared. */}
         {showRegion && (
-          <>
-            <label className="sr-only" htmlFor="region">
+          <span className="flex w-full min-w-[7rem] flex-col gap-0.5 sm:w-[10rem]">
+            <label className="text-[11px] font-medium text-muted" htmlFor="region">
               Region
             </label>
-            <Select id="region" {...helpTarget("region")} className="w-full min-w-[7rem] sm:w-[10rem]" value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
+            <Select id="region" {...helpTarget("region")} className="w-full" value={region ?? ""} onChange={(e) => setRegion(e.target.value || null)}>
               <option value="">All regions</option>
               {regions.map((r) => (
                 <option key={r} value={r}>
@@ -167,7 +172,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
                 </option>
               ))}
             </Select>
-          </>
+          </span>
         )}
 
         <div
@@ -221,7 +226,7 @@ export function ScopeBar({ actions }: { actions?: ReactNode }) {
             className={`${control} inline-flex items-center justify-center gap-2 whitespace-nowrap max-sm:flex-1 max-sm:px-2`}
           >
             <Icon name="dot" className={"text-[7px] " + (live ? "text-ok" : "text-muted")} />
-            {live ? "Live · 5s" : "Paused"}
+            {live ? "Live · 30s" : "Paused"}
             <Icon name={live ? "pause" : "play"} className="text-[11px] text-muted" />
           </button>
 

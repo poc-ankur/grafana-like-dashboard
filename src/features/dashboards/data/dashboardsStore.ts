@@ -15,7 +15,8 @@
  */
 
 import { create } from "zustand";
-import { get as idbGet } from "idb-keyval";
+import { ApiFailure, type ApiError } from "../../../shared/api/apiError";
+import { get as readDocument, set as writeDocument } from "../../../shared/storage/workspace";
 import {
   dashboardSchema,
   DASH_VIEWS,
@@ -90,6 +91,10 @@ interface DashboardState {
   dashboards: Dashboard[];
   activeId: string;
   hydrated: boolean;
+  /** The saved dashboards could not be read. Nothing is shown or saved. */
+  loadFailed: boolean;
+  /** Why, when it was the request that failed. */
+  loadError: ApiError | null;
   editingPanelId: string | null;
   /** What the user has to be told about their saved work, if anything. */
   notice: DashboardNotice | null;
@@ -101,6 +106,9 @@ interface DashboardState {
   endPractice: () => void;
 
   hydrate: () => Promise<void>;
+  /** Adds dashboards kept by an earlier, browser-only version. Rejects if they could not
+   *  be saved; resolves to false if some of them could not be read. */
+  importDashboards: (stored: Persisted) => Promise<boolean>;
   dismissNotice: () => void;
   addPanel: (spec: PanelSpec) => void;
   updatePanel: (id: string, patch: Partial<PanelSpec>) => void;
@@ -124,10 +132,63 @@ interface DashboardState {
   loadStressDashboard: () => void;
 }
 
+/** Reads a stored copy of any version: what loads, and what had to be set aside. */
+function readStored(stored: Persisted) {
+  const seeds = seedDashboards();
+  // v5 keeps a list; v1–v4 kept one dashboard, folded into the list.
+  const raws: unknown[] = Array.isArray(stored.dashboards) ? stored.dashboards : stored.dashboard !== undefined ? [stored.dashboard] : [];
+  const legacy = !Array.isArray(stored.dashboards);
+
+  // Each dashboard is read on its own, so one damaged dashboard never
+  // takes the others with it. A damaged one is salvaged the same way a
+  // single dashboard always was: valid panels kept, broken ones set
+  // aside, the original backed up before anything is overwritten.
+  const loaded: Dashboard[] = [];
+  let kept = 0;
+  let dropped = 0;
+  let damaged = false;
+  let lostCount = 0;
+  for (const raw of raws) {
+    const migrated = migrateOne(stored.version, raw);
+    const parsed = dashboardSchema.safeParse(migrated);
+    if (parsed.success) {
+      loaded.push(parsed.data);
+      continue;
+    }
+    damaged = true;
+    console.warn("A stored dashboard failed validation; salvaging what is valid.", parsed.error.issues);
+    const salvage = salvageDashboard(migrated);
+    dropped += salvage.dropped;
+    if (salvage.dashboard) {
+      kept += salvage.kept;
+      loaded.push(withMeta(salvage.dashboard, migrated, seeds));
+    } else {
+      lostCount++;
+    }
+  }
+
+  let list: Dashboard[];
+  if (legacy) {
+    list = loaded[0] ? mergeLegacy(loaded[0], seeds) : seeds;
+  } else {
+    list = loaded;
+    // Seeds the user has never had (added in a later release) appear too.
+    for (const seed of seeds) if (!list.some((d) => d.id === seed.id)) list.push(seed);
+  }
+  const activeId = legacy ? (loaded[0]?.id ?? seeds[0]!.id) : stored.activeId;
+  const active = list.find((d) => d.id === activeId) ?? list[0]!;
+  return { list, activeId: active.id, active, legacy, damaged, kept, dropped, lostCount };
+}
+
 export const useDashboard = create<DashboardState>((set, get) => {
+  /** The account has no saved copy yet, so this browser's old one may replace the starters. */
+  let neverSaved = false;
+
   /** Every write of the user's work goes through here, so practice cannot save. */
   function save(list: Dashboard[], activeId: string): void {
-    if (!get().practice) persist(list, activeId);
+    if (get().practice) return;
+    neverSaved = false;
+    persist(list, activeId);
   }
 
   /**
@@ -166,12 +227,38 @@ export const useDashboard = create<DashboardState>((set, get) => {
     save(nextList, parsed.data.id);
   }
 
+  /** Puts a stored copy on screen, backing it up first if any of it was damaged. */
+  async function adopt(stored: Persisted): Promise<void> {
+    const { list, active, legacy, damaged, kept, dropped, lostCount } = readStored(stored);
+    if (!damaged) {
+      set({ dashboards: list, dashboard: active, activeId: active.id, hydrated: true });
+      if (stored.version < SCHEMA_VERSION) persist(list, active.id);
+      return;
+    }
+    // The stored copy is replaced only once the backup is safe.
+    const backedUp = await saveBackup(stored);
+    // A single saved dashboard (v1–v4) keeps its original wording; in a
+    // list, a dashboard that could not be read at all is named as such,
+    // because the others loaded and "we started a fresh one" would be false.
+    const notice: DashboardNotice = legacy
+      ? lostCount > 0
+        ? { kind: "reset", dropped, backedUp }
+        : { kind: "salvaged", kept, dropped, backedUp }
+      : lostCount > 0
+        ? { kind: "dashboards-lost", count: lostCount, dropped, backedUp }
+        : { kind: "salvaged", kept, dropped, backedUp };
+    set({ dashboards: list, dashboard: active, activeId: active.id, hydrated: true, notice });
+    if (backedUp) persist(list, active.id);
+  }
+
   const initial = seedDashboards();
   return {
     dashboard: initial[0]!,
     dashboards: initial,
     activeId: initial[0]!.id,
     hydrated: false,
+    loadFailed: false,
+    loadError: null,
     editingPanelId: null,
     notice: null,
     undoable: null,
@@ -210,78 +297,47 @@ export const useDashboard = create<DashboardState>((set, get) => {
     dismissNotice: () => set({ notice: null }),
 
     hydrate: async () => {
+      set({ loadFailed: false, loadError: null });
+      let stored: Persisted | undefined;
       try {
-        const stored = (await idbGet(STORE_KEY)) as Persisted | undefined;
-        if (stored) {
-          const seeds = seedDashboards();
-          // v5 keeps a list; v1–v4 kept one dashboard, folded into the list.
-          const raws: unknown[] = Array.isArray(stored.dashboards) ? stored.dashboards : stored.dashboard !== undefined ? [stored.dashboard] : [];
-          const legacy = !Array.isArray(stored.dashboards);
-
-          // Each dashboard is read on its own, so one damaged dashboard never
-          // takes the others with it. A damaged one is salvaged the same way a
-          // single dashboard always was: valid panels kept, broken ones set
-          // aside, the original backed up before anything is overwritten.
-          const loaded: Dashboard[] = [];
-          let kept = 0;
-          let dropped = 0;
-          let damaged = false;
-          let lostCount = 0;
-          for (const raw of raws) {
-            const migrated = migrateOne(stored.version, raw);
-            const parsed = dashboardSchema.safeParse(migrated);
-            if (parsed.success) {
-              loaded.push(parsed.data);
-              continue;
-            }
-            damaged = true;
-            console.warn("A stored dashboard failed validation; salvaging what is valid.", parsed.error.issues);
-            const salvage = salvageDashboard(migrated);
-            dropped += salvage.dropped;
-            if (salvage.dashboard) {
-              kept += salvage.kept;
-              loaded.push(withMeta(salvage.dashboard, migrated, seeds));
-            } else {
-              lostCount++;
-            }
-          }
-
-          let list: Dashboard[];
-          if (legacy) {
-            list = loaded[0] ? mergeLegacy(loaded[0], seeds) : seeds;
-          } else {
-            list = loaded;
-            // Seeds the user has never had (added in a later release) appear too.
-            for (const seed of seeds) if (!list.some((d) => d.id === seed.id)) list.push(seed);
-          }
-          const activeId = legacy ? (loaded[0]?.id ?? seeds[0]!.id) : stored.activeId;
-          const active = list.find((d) => d.id === activeId) ?? list[0]!;
-
-          if (!damaged) {
-            set({ dashboards: list, dashboard: active, activeId: active.id, hydrated: true });
-            if (stored.version < SCHEMA_VERSION) persist(list, active.id);
-            return;
-          }
-          // The stored copy is replaced only once the backup is safe.
-          const backedUp = await saveBackup(stored);
-          // A single saved dashboard (v1–v4) keeps its original wording; in a
-          // list, a dashboard that could not be read at all is named as such,
-          // because the others loaded and "we started a fresh one" would be false.
-          const notice: DashboardNotice = legacy
-            ? lostCount > 0
-              ? { kind: "reset", dropped, backedUp }
-              : { kind: "salvaged", kept, dropped, backedUp }
-            : lostCount > 0
-              ? { kind: "dashboards-lost", count: lostCount, dropped, backedUp }
-              : { kind: "salvaged", kept, dropped, backedUp };
-          set({ dashboards: list, dashboard: active, activeId: active.id, hydrated: true, notice });
-          if (backedUp) persist(list, active.id);
-          return;
-        }
-      } catch {
-        // Ignore and fall through to the seed.
+        stored = (await readDocument(STORE_KEY)) as Persisted | undefined;
+      } catch (error) {
+        // Nothing is shown in its place: a starter board here would look like
+        // the user's work had gone, and the next edit would try to save it.
+        set({ loadFailed: true, loadError: error instanceof ApiFailure ? error.error : null });
+        return;
       }
-      set({ hydrated: true });
+      try {
+        if (stored) await adopt(stored);
+        else {
+          // The starter boards already on screen stand, with their panel ids.
+          neverSaved = true;
+          set({ hydrated: true });
+        }
+      } catch (error) {
+        console.warn("The saved dashboards could not be opened.", error);
+        set({ loadFailed: true });
+      }
+    },
+
+    importDashboards: async (stored) => {
+      const incoming = readStored(stored);
+      const list = [...get().dashboards];
+      for (const board of incoming.list) {
+        const same = list.findIndex((d) => d.id === board.id);
+        if (same < 0) list.push(board);
+        else if (neverSaved) list[same] = board;
+        // Both have been edited: keep the two, rather than choose for the user.
+        else {
+          const copy = dashboardSchema.safeParse({ ...board, id: `${board.id}-browser`, name: `${board.name} (from this browser)` });
+          if (copy.success && !list.some((d) => d.id === copy.data.id)) list.push(copy.data);
+        }
+      }
+      const active = list.find((d) => d.id === incoming.activeId) ?? list[0]!;
+      await writeDocument(STORE_KEY, { version: SCHEMA_VERSION, dashboards: list, activeId: active.id }, { hold: false });
+      neverSaved = false;
+      set({ dashboards: list, dashboard: active, activeId: active.id, undoable: null, editingPanelId: null });
+      return !incoming.damaged;
     },
 
     addPanel: (spec) => {

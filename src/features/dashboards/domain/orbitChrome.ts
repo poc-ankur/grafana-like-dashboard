@@ -76,7 +76,13 @@ export function countBreaching(signals: OrbitSignal[]): number {
   return signals.filter((s) => severity(s.stats) > 0).length;
 }
 
-export function summarizeOrbit(signals: OrbitSignal[]): OrbitSummary {
+/** Panels have thresholds, but none has readings to compare with them: not the
+ *  same as having none to watch, and not a healthy fleet either. */
+export function noDataLine(tracked: number): string {
+  return tracked === 1 ? "The one panel with a threshold returned no data here." : `None of the ${tracked} panels with thresholds returned data here.`;
+}
+
+export function summarizeOrbit(signals: OrbitSignal[], tracked = signals.length): OrbitSummary {
   const breachingCount = countBreaching(signals);
   const worst = pickWorstSignal(signals);
 
@@ -84,7 +90,9 @@ export function summarizeOrbit(signals: OrbitSignal[]): OrbitSummary {
     const headline =
       signals.length > 0
         ? `Steady across ${signals.length} tracked panel${signals.length === 1 ? "" : "s"}.`
-        : "Steady — no panels with thresholds to watch yet.";
+        : tracked > 0
+          ? noDataLine(tracked)
+          : "Steady — no panels with thresholds to watch yet.";
     return { headline, rootCause: null, worstPanelId: null, breachingCount: 0 };
   }
 

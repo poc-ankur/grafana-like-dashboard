@@ -117,8 +117,8 @@ The chat shows this notice when a model is set up: *"Your messages and panel set
 
 | Information | Kept where | Notes |
 | --- | --- | --- |
-| Dashboards | Your browser (IndexedDB) | |
-| Conversations | Your browser (IndexedDB) | The last 50 |
+| Dashboards | Your account, in the app’s database | |
+| Conversations | Your account, in the app’s database | The last 50 |
 | Answers | The question and its time are kept, not the readings | Reopening an old chat recalculates the same figures |
 | AI key | Server environment settings | Never in the browser |
 | Sensor readings | Not stored | Simulated each time they are needed |

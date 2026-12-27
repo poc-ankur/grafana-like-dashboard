@@ -9,7 +9,7 @@ import type { Place } from "../domain/control";
 import type { Reply } from "../domain/conversation";
 import { modelRequestSchema, redactDevices } from "../domain/intent";
 
-vi.mock("idb-keyval", () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => {}) }));
+vi.mock("../../../shared/storage/workspace", async (importOriginal) => ({ ...(await importOriginal()),  get: vi.fn(async () => undefined), set: vi.fn(async () => {}) }));
 
 const fetchMock = vi.fn();
 let useAssistant: (typeof import("./assistantStore"))["useAssistant"];
@@ -41,6 +41,7 @@ const VAGUE = "give me a sense of how warm things are getting";
 
 beforeEach(async () => {
   vi.resetModules();
+  await import("../../../test/catalog");
   ({ useAssistant } = await import("./assistantStore"));
   status = await import("./modelStatus");
   vi.clearAllMocks();
@@ -191,7 +192,7 @@ describe("without it", () => {
   });
 
   it("asks once, then leaves it, when no model is set up", async () => {
-    modelSays({ error: "not configured" }, 503);
+    modelSays({ error: "not configured", code: "not_configured" }, 503);
     expect(await say("average speed")).toMatchObject({ type: "preview", source: "recorded" });
     await say("pack voltage");
     expect(posts()).toHaveLength(1);
@@ -201,16 +202,24 @@ describe("without it", () => {
   // Regression: one bad answer to the first check turned the model off, silently,
   // until the page was reloaded.
   it.each([["a 502", () => new Response("{}", { status: 502 })], ["no network", () => Promise.reject(new TypeError("Failed to fetch"))]])("still uses the model after the first check meets %s", async (_name, answer) => {
-    fetchMock.mockImplementationOnce(async () => answer());
+    // Reads are tried twice.
+    fetchMock.mockImplementationOnce(async () => answer()).mockImplementationOnce(async () => answer());
     status.checkModel();
     // On, not unknown: messages will be sent, so the privacy note has to show.
-    await vi.waitFor(() => expect(status.useModelStatus.getState().on).toBe(true));
+    await vi.waitFor(() => expect(status.useModelStatus.getState().on).toBe(true), { timeout: 3_000 });
     modelSays({ intent: "ask", ask: "highest", stream: "battery", field: "cell_temp_max_c" });
     expect(await say(VAGUE)).toMatchObject({ type: "answer", source: "model" });
   });
 
+  // Regression: any 503 turned the model off until reload, a brief outage included.
+  it("keeps the model on through an outage", async () => {
+    modelSays({ error: "unavailable", code: "unavailable" }, 503);
+    await say("average speed");
+    expect(status.useModelStatus.getState().on).toBe(true);
+  });
+
   it.each([503, 404])("takes a %i as no model, and sends nothing", async (code) => {
-    modelSays({}, code);
+    modelSays(code === 503 ? { code: "not_configured" } : {}, code);
     status.checkModel();
     await vi.waitFor(() => expect(status.useModelStatus.getState().on).toBe(false));
     await say("average speed");
@@ -222,6 +231,6 @@ describe("without it", () => {
     status.checkModel();
     status.checkModel();
     await vi.waitFor(() => expect(status.useModelStatus.getState().on).toBe(true));
-    expect(fetchMock.mock.calls).toEqual([["/api/assistant"]]);
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init.method])).toEqual([["/api/assistant", "GET"]]);
   });
 });

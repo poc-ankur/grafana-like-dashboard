@@ -69,7 +69,7 @@ describe("readControl", () => {
 
   it("asks when a name fits several places", () => {
     const out = read("switch to trucks");
-    expect(out?.kind === "choose" && out.options.map((o) => o.label)).toEqual(["Truck Operations · dashboard", "Long-haul Trucks · project", "National Freight Trucks · project"]);
+    expect(out?.kind === "choose" && out.options.map((o) => o.label)).toEqual(["Truck Operations · dashboard", "Long-haul Trucks · fleet", "National Freight Trucks · fleet"]);
   });
 
   it("does what it can of a longer request and names the rest", () => {

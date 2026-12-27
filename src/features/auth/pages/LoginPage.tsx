@@ -7,11 +7,10 @@
  * is a token, so it follows the same neutral-surfaces rule as the app inside
  * (ADR 0004). Shown outside the app shell.
  *
- * Client-only mock: any well-formed email and non-empty password signs in, and
- * the page says so up front, with a one-tap demo account, instead of showing
- * SSO, password reset or sign-up affordances that do not exist. A product that
- * claims never to misrepresent its data should not start by misrepresenting its
- * own sign-in. A signed-in visitor is redirected straight inside.
+ * Email and password, checked by the server, with a one-tap private demo
+ * workspace. It offers no SSO or self-service password reset, because neither
+ * exists: a product that claims never to misrepresent its data should not start
+ * by misrepresenting its own sign-in. A signed-in visitor goes straight inside.
  */
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
@@ -20,7 +19,7 @@ import { useAuth } from '../data/authStore'
 import { BytebeamLogo } from '../../../shared/brand/BytebeamLogo'
 import { Icon } from '../../../shared/ui/Icon'
 import { ShowcaseCarousel } from './ShowcaseCarousel'
-import { DEMO_EMAIL, DEMO_PASSWORD, HANDOFF_MS, validateSignIn, type FieldErrors } from '../domain/signIn'
+import { HANDOFF_MS, MIN_PASSWORD, validateSignIn, type FieldErrors } from '../domain/signIn'
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
@@ -32,48 +31,57 @@ const inputClass =
 export function LoginPage() {
   const user = useAuth((s) => s.user)
   const login = useAuth((s) => s.login)
+  const signup = useAuth((s) => s.signup)
+  const startDemo = useAuth((s) => s.startDemo)
+  const [creating, setCreating] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [capsLock, setCapsLock] = useState(false)
   const emailRef = useRef<HTMLInputElement | null>(null)
   const passwordRef = useRef<HTMLInputElement | null>(null)
-  const submitRef = useRef<HTMLButtonElement | null>(null)
   const [leaving, setLeaving] = useState(false)
   const handoffTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(handoffTimer.current), [])
 
   const from = (location.state as { from?: string } | null)?.from ?? '/dashboards'
 
-  if (user) return <Navigate to={from} replace />
+  if (user && !leaving) return <Navigate to={from} replace />
+
+  /** Signs in through `attempt`, then fades out and goes where the visitor was headed. */
+  async function enter(attempt: () => Promise<string | null>) {
+    setBusy(true)
+    setFailure(null)
+    // Held before the request: a signed-in user would otherwise be redirected
+    // the instant the store changed, with no hand-off.
+    setLeaving(true)
+    const problem = await attempt()
+    setBusy(false)
+    if (problem) {
+      setLeaving(false)
+      setFailure(problem)
+      return
+    }
+    const go = () => navigate(from, { replace: true })
+    // Reduced motion: no fade to wait for, so go straight in.
+    if (prefersReducedMotion()) return go()
+    handoffTimer.current = window.setTimeout(go, HANDOFF_MS)
+  }
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const next = validateSignIn(email, password)
+    const next = validateSignIn(email, password, creating)
     setErrors(next)
     // Focus the first field that needs fixing: its error is wired through
     // aria-describedby, so moving focus is also what announces it.
     if (next.email) return emailRef.current?.focus()
     if (next.password) return passwordRef.current?.focus()
-    const enter = () => {
-      login(email.trim(), remember)
-      navigate(from, { replace: true })
-    }
-    // Reduced motion: no fade to wait for, so go straight in.
-    if (prefersReducedMotion()) return enter()
-    setLeaving(true)
-    handoffTimer.current = window.setTimeout(enter, HANDOFF_MS)
-  }
-
-  function useDemoAccount() {
-    setEmail(DEMO_EMAIL)
-    setPassword(DEMO_PASSWORD)
-    setErrors({})
-    submitRef.current?.focus()
+    void enter(() => (creating ? signup : login)(email.trim(), password))
   }
 
   function trackCapsLock(event: KeyboardEvent<HTMLInputElement>) {
@@ -93,7 +101,7 @@ export function LoginPage() {
         data-theme="dark"
         className={
           "hidden justify-center border-r border-shell-line bg-shell-panel [color-scheme:dark] transition-opacity duration-[320ms] ease-out" +
-          (leaving ? " opacity-0" : "") +
+          (leaving && !busy ? " opacity-0" : "") +
           " px-12 py-10 text-shell-ink lg:sticky lg:top-0 lg:flex lg:h-svh xl:px-16"
         }
       >
@@ -121,7 +129,7 @@ export function LoginPage() {
             <ShowcaseCarousel theme="dark" />
           </div>
 
-          <p className="shrink-0 text-[12px] text-shell-muted">Product screenshots over generated demo data · nothing leaves your browser</p>
+          <p className="shrink-0 text-[12px] text-shell-muted">Product screenshots over generated demo data · readings are simulated</p>
         </div>
       </aside>
 
@@ -138,28 +146,28 @@ export function LoginPage() {
         <div
           className={
             "flex flex-1 items-center justify-center py-10 transition-opacity duration-[320ms] ease-out lg:py-0" +
-            (leaving ? " pointer-events-none opacity-0" : "")
+            (leaving && !busy ? " pointer-events-none opacity-0" : "")
           }
           aria-busy={leaving || undefined}
         >
           <form onSubmit={onSubmit} noValidate aria-labelledby="login-heading" className="w-full max-w-[384px]">
             <h1 id="login-heading" className="text-[24px] leading-tight font-semibold tracking-[-0.01em]">
-              Sign in to BytePrism
+              {creating ? 'Create your BytePrism account' : 'Sign in to BytePrism'}
             </h1>
             <p className="mt-2 text-[14px] text-muted">Use your Bytebeam fleet workspace account.</p>
 
-            {/* The one true fact about this sign-in, said first and plainly. */}
             <div className="mt-6 flex flex-col items-start gap-2.5 rounded-[var(--radius-control)] bg-accent-weak p-3.5">
               <p className="flex items-start gap-2 text-[13px] text-ink">
                 <Icon name="sparkle" className="mt-0.5 text-[12px]" />
-                Demo workspace: any email and password signs you in.
+                No account needed to look around: a private demo workspace that lasts up to 2 hours.
               </p>
               <button
                 type="button"
-                onClick={useDemoAccount}
+                disabled={leaving}
+                onClick={() => void enter(startDemo)}
                 className="min-h-[36px] rounded-[var(--radius-control)] border border-accent-mark bg-surface px-3 text-[13px] font-medium text-accent-text hover:bg-sunken"
               >
-                Use demo account
+                Try the demo
               </button>
             </div>
 
@@ -202,8 +210,8 @@ export function LoginPage() {
                   ref={passwordRef}
                   name="password"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  placeholder="Enter your password"
+                  autoComplete={creating ? 'new-password' : 'current-password'}
+                  placeholder={creating ? `At least ${MIN_PASSWORD} characters` : 'Enter your password'}
                   value={password}
                   aria-invalid={errors.password ? true : undefined}
                   aria-describedby={
@@ -242,24 +250,32 @@ export function LoginPage() {
               )}
             </div>
 
-            {/* The whole row is the target: 44px tall for a gloved thumb on a tablet. */}
-            <label className="mt-2 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[14px] text-ink">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="h-[18px] w-[18px] accent-[var(--color-accent-mark)]"
-              />
-              Keep me signed in
-            </label>
+            {failure && (
+              <p role="alert" className="mt-2 flex items-center gap-1.5 text-[13px] text-crit-ink">
+                <Icon name="error" className="text-[12px]" />
+                {failure}
+              </p>
+            )}
 
             <button
-              ref={submitRef}
               type="submit"
+              disabled={leaving}
               className="mt-4 min-h-[44px] w-full rounded-[var(--radius-control)] bg-accent px-3 text-[15px] font-semibold text-accent-ink hover:bg-[color-mix(in_oklab,var(--color-accent)_88%,var(--color-ink))]"
             >
-              Sign in
+              {creating ? 'Create account' : 'Sign in'}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCreating((v) => !v)
+                setErrors({})
+                setFailure(null)
+              }}
+              className="mt-2 min-h-[44px] w-full text-[14px] font-medium text-accent-text underline"
+            >
+              {creating ? 'I already have an account' : 'Create an account'}
+            </button>
+            {!creating && <p className="mt-1 text-[12px] text-muted">Forgot your password? Ask the workspace owner to reset it.</p>}
           </form>
         </div>
       </div>

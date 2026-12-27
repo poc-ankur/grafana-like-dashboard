@@ -13,7 +13,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const store: Record<string, unknown> = {};
-vi.mock("idb-keyval", () => ({
+vi.mock("../../../shared/storage/workspace", async (importOriginal) => ({ ...(await importOriginal()), 
   get: vi.fn((key: string) => Promise.resolve(store[key])),
   set: vi.fn((key: string, value: unknown) => {
     store[key] = value;
@@ -25,7 +25,7 @@ const { useDashboard } = await import("./dashboardsStore");
 const { SCHEMA_VERSION } = await import("./migrate");
 const { dashboardSchema, makePanel, readableMin } = await import("../domain/panelSpec");
 const { seedDashboards } = await import("./seed");
-const { handle } = await import("../../../shared/query/worker/query.worker");
+const { handle } = await import("../../../../api/_lib/engine/query");
 const { buildPanelRequest } = await import("../domain/panelQuery");
 const { getFleet } = await import("../../../shared/catalog/fleet");
 
@@ -253,12 +253,47 @@ describe("hydrate", () => {
     expect(dashboardSchema.safeParse(state.dashboard).success).toBe(true);
   });
 
-  it("falls back to the seed when idb-keyval itself throws", async () => {
-    const idb = await import("idb-keyval");
-    vi.mocked(idb.get).mockRejectedValueOnce(new Error("IndexedDB disabled"));
+  it("shows nothing in its place, and saves nothing, when storage cannot be read", async () => {
+    const storage = await import("../../../shared/storage/workspace");
+    vi.mocked(storage.get).mockRejectedValueOnce(new Error("offline"));
+    const before = store["byteprism.dashboard"];
 
     await expect(useDashboard.getState().hydrate()).resolves.toBeUndefined();
-    expect(useDashboard.getState().hydrated).toBe(true);
+    expect(useDashboard.getState().loadFailed).toBe(true);
+    expect(store["byteprism.dashboard"]).toBe(before);
+    useDashboard.setState({ loadFailed: false });
+  });
+});
+
+describe("dashboards from the browser-only version", () => {
+  const mine = () => ({ id: "mine", name: "Mine", projectId: "haul-trk", panels: [makePanel({ title: "Old", viz: "stat", stream: "battery", field: "soc_pct" })] });
+  const old = () => ({ version: SCHEMA_VERSION, dashboards: [mine()], activeId: "mine" });
+
+  it("adds them to the account and opens the one that was open", async () => {
+    await expect(useDashboard.getState().importDashboards(old())).resolves.toBe(true);
+    expect(useDashboard.getState().dashboard.name).toBe("Mine");
+    expect(JSON.stringify(store["byteprism.dashboard"])).toContain("Mine");
+  });
+
+  it("keeps both when the same board was edited in both places", async () => {
+    useDashboard.getState().addPanel(mine().panels[0]!);
+    const account = useDashboard.getState().dashboard;
+    await useDashboard.getState().importDashboards({ version: SCHEMA_VERSION, dashboards: [{ ...mine(), id: account.id }], activeId: account.id });
+    const ids = useDashboard.getState().dashboards.map((d) => d.id);
+    expect(ids).toContain(account.id);
+    expect(ids).toContain(`${account.id}-browser`);
+  });
+
+  it("says it was incomplete when a panel could not be read, so the old copy is kept", async () => {
+    const damaged = { ...mine(), panels: [...mine().panels, { ...mine().panels[0]!, viz: "nope" }] };
+    await expect(useDashboard.getState().importDashboards({ version: SCHEMA_VERSION, dashboards: [damaged], activeId: "mine" })).resolves.toBe(false);
+  });
+
+  it("rejects when the account could not be written", async () => {
+    const storage = await import("../../../shared/storage/workspace");
+    vi.mocked(storage.set).mockRejectedValueOnce(new Error("offline"));
+    await expect(useDashboard.getState().importDashboards(old())).rejects.toThrow("offline");
+    expect(useDashboard.getState().dashboards.map((d) => d.id)).not.toContain("mine");
   });
 });
 
@@ -328,7 +363,7 @@ describe("a saved dashboard that cannot be read is recovered, never silently los
   it("does not overwrite the stored copy when the backup could not be written", async () => {
     const original = { version: SCHEMA_VERSION, dashboard: { nonsense: true } };
     store["byteprism.dashboard"] = original;
-    const idb = await import("idb-keyval");
+    const idb = await import("../../../shared/storage/workspace");
     vi.mocked(idb.set).mockRejectedValueOnce(new Error("quota"));
 
     await useDashboard.getState().hydrate();

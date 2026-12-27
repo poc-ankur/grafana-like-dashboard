@@ -8,7 +8,7 @@
  */
 
 import { create } from "zustand";
-import type { RangeKey } from "../time";
+import { serverNow, type RangeKey } from "../time";
 
 export type DashboardScope = "fleet" | "device";
 
@@ -45,7 +45,7 @@ export const useScope = create<ScopeState>((set) => ({
   region: null,
   range: "6h",
   tick: 0,
-  now: Date.now(),
+  now: serverNow(),
   live: true,
 
   // Region is cleared along with device: a region from the old fleet is not
@@ -57,14 +57,14 @@ export const useScope = create<ScopeState>((set) => ({
       // (see `now`): the URL is applied on load through these setters.
       s.fleetId === fleetId && s.deviceId === null && s.region === null && s.scope === "fleet"
         ? s
-        : { fleetId, deviceId: null, region: null, scope: "fleet", now: Date.now() },
+        : { fleetId, deviceId: null, region: null, scope: "fleet", now: serverNow() },
     ),
   // Picking a device is what switches the dashboard into device scope — one
   // dashboard definition, two reading levels.
   setDevice: (deviceId) =>
-    set((s) => (s.deviceId === deviceId ? s : { deviceId, scope: deviceId ? "device" : "fleet", now: Date.now() })),
-  setRegion: (region) => set((s) => (s.region === region ? s : { region, now: Date.now() })),
-  setRange: (range) => set((s) => (s.range === range ? s : { range, now: Date.now() })),
-  toggleLive: () => set((s) => ({ live: !s.live, now: Date.now() })),
-  bump: () => set((s) => ({ tick: s.tick + 1, now: Date.now() })),
+    set((s) => (s.deviceId === deviceId ? s : { deviceId, scope: deviceId ? "device" : "fleet", now: serverNow() })),
+  setRegion: (region) => set((s) => (s.region === region ? s : { region, now: serverNow() })),
+  setRange: (range) => set((s) => (s.range === range ? s : { range, now: serverNow() })),
+  toggleLive: () => set((s) => ({ live: !s.live, now: serverNow() })),
+  bump: () => set((s) => ({ tick: s.tick + 1, now: serverNow() })),
 }));

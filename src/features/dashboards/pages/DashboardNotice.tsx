@@ -9,6 +9,10 @@
  */
 
 import { useState } from "react";
+import { errorCopy } from "../../../shared/api/errorCopy";
+import { askToSignIn, useSessionStatus } from "../../../shared/api/sessionStatus";
+import { useSaveStatus, workProblem, type SaveProblem } from "../../../shared/storage/workspace";
+import { showErrorToast } from "../../../shared/ui/errorToast";
 import { useDashboard, type DashboardNotice as Notice } from "../data/dashboardsStore";
 import { readBackup } from "../data/persistence";
 import { Icon } from "../../../shared/ui/Icon";
@@ -38,7 +42,55 @@ function messageFor(notice: Notice): string {
   }
 }
 
+function saveMessage({ type, error }: SaveProblem): string {
+  if (type === "conflict") return "Your saved work was changed somewhere else, so this change was not saved. Reload to see the latest.";
+  if (type === "unread") return "Your saved work could not be read, so this change was not saved over it. Reload to try again.";
+  if (error?.kind === "too-large") return "Your latest change was not saved: this is now too large to store. Remove something, and it will be saved again.";
+  const reason = error ? `${errorCopy(error).heading} ` : "";
+  const ref = error?.ref ? ` Ref ${error.ref}` : "";
+  return `${reason}Your latest change could not be saved. It is still on screen, and your next change will try again.${ref}`;
+}
+
+const noticeButton = "min-h-[32px] rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 text-[13px] font-medium";
+
+/** A save that did not happen is said, not left to be discovered on the next visit. */
+function SaveNotice() {
+  const problem = useSaveStatus(workProblem);
+  const signedOut = useSessionStatus((s) => s.expired && !s.asking);
+  if (!problem && !signedOut) return null;
+  return (
+    <div className="px-5 pt-4">
+      <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-control)] border border-line-strong bg-warn/15 px-3.5 py-2.5 text-[13px] text-ink">
+        <Icon name="error" className="text-[13px] text-warn-ink" />
+        <p className="min-w-0 flex-1">
+          {signedOut || !problem ? "You are signed out, so your changes are not being saved." : saveMessage(problem)}
+        </p>
+        {signedOut ? (
+          <button type="button" onClick={askToSignIn} className={noticeButton}>
+            Sign in
+          </button>
+        ) : (
+          (problem?.type === "conflict" || problem?.type === "unread") && (
+            <button type="button" onClick={() => window.location.reload()} className={noticeButton}>
+              Reload
+            </button>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function DashboardNotice() {
+  return (
+    <>
+      <SaveNotice />
+      <SavedCopyNotice />
+    </>
+  );
+}
+
+function SavedCopyNotice() {
   const notice = useDashboard((s) => s.notice);
   const dismiss = useDashboard((s) => s.dismissNotice);
   const [noBackup, setNoBackup] = useState(false);
@@ -46,7 +98,13 @@ export function DashboardNotice() {
   if (!notice) return null;
 
   async function download() {
-    const text = await readBackup();
+    let text: string | null;
+    try {
+      text = await readBackup();
+    } catch {
+      // Not the same as there being none.
+      return showErrorToast({ message: "Your backup could not be fetched just now. It has not been touched.", action: { label: "Try again", run: () => void download() } });
+    }
     if (!text) return setNoBackup(true);
     setNoBackup(false);
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));

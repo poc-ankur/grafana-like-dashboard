@@ -24,8 +24,8 @@ import { computeStats } from "../../../shared/analytics/stats";
 
 const MAP_EMPTY = {
   "never-reported": {
-    title: "No GPS from this project",
-    body: "None of the devices in scope has a location to show. Switch to a project with vehicles.",
+    title: "No GPS from this fleet",
+    body: "None of the devices in scope has a location to show. Switch to a fleet with vehicles.",
   },
 };
 

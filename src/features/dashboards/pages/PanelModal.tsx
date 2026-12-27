@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Panel } from "./Panel";
 import { Icon } from "../../../shared/ui/Icon";
+import { keepTabInside } from "../../../shared/ui/keepTabInside";
 import { VIZ_LABELS } from "../../../shared/charts/registry";
 import { VIZ_HELP } from "../../../shared/charts/vizHelp";
 import { effectiveThresholds, unitFor, type PanelSpec } from "../domain/panelSpec";
@@ -36,7 +37,7 @@ interface ResultSummary {
   freshness: Freshness | null;
 }
 
-const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -105,7 +106,7 @@ function Details({ spec, result }: { spec: PanelSpec; result: ResultSummary | nu
       </Section>
 
       <Section title="Reading now">
-        <Row label="Project">{getFleet(fleetId)?.name ?? fleetId}</Row>
+        <Row label="Fleet">{getFleet(fleetId)?.name ?? fleetId}</Row>
         <Row label="Device">{deviceId ?? "all devices"}</Row>
         <Row label="Region">{region ?? "all"}</Row>
         <Row label="Range">{range}</Row>
@@ -160,18 +161,7 @@ export function PanelModal({ spec, onClose, opener }: { spec: PanelSpec; onClose
       onClose();
       return;
     }
-    if (event.key !== "Tab") return;
-    const items = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter((el) => !el.hasAttribute("disabled"));
-    if (items.length === 0) return;
-    const first = items[0]!;
-    const last = items.at(-1)!;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    keepTabInside(event, dialogRef.current);
   };
 
   return (

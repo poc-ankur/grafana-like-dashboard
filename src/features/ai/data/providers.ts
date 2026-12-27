@@ -187,7 +187,7 @@ export function draftToResult(draft: PanelDraft, prompt: string, source: Provide
       what: "unavailable",
       from: matchedField.label,
       to: "",
-      note: `This project doesn't send “${matchedField.label}”, so the panel will be empty here`,
+      note: `This fleet doesn't send “${matchedField.label}”, so the panel will be empty here`,
     });
   }
   return { kind: "panel", spec, repairs, source, range: asRange(draft.range) };

@@ -11,7 +11,7 @@ import { FLEETS } from "../../../shared/catalog/fleet";
 import { parsePrompt } from "./providers";
 
 const idb = vi.hoisted(() => ({ data: new Map<string, unknown>() }));
-vi.mock("idb-keyval", () => ({
+vi.mock("../../../shared/storage/workspace", async (importOriginal) => ({ ...(await importOriginal()), 
   get: vi.fn(async (key: string) => structuredClone(idb.data.get(key))),
   set: vi.fn(async (key: string, value: unknown) => void idb.data.set(key, structuredClone(value))),
 }));
@@ -23,6 +23,7 @@ const fetchMock = vi.fn();
 /** A fresh copy of the module is a fresh page load over the same storage. */
 async function reload() {
   vi.resetModules();
+  await import("../../../test/catalog");
   ({ useAssistant } = await import("./assistantStore"));
 }
 
@@ -30,7 +31,7 @@ beforeEach(async () => {
   idb.data.clear();
   place = START;
   board = [];
-  fetchMock.mockReset().mockImplementation(async () => new Response("{}", { status: 503 }));
+  fetchMock.mockReset().mockImplementation(async () => new Response('{"code":"not_configured"}', { status: 503 }));
   vi.stubGlobal("fetch", fetchMock);
   await reload();
 });
@@ -162,7 +163,7 @@ describe("moving the dashboard", () => {
 
   it("does it at once, says everything that changed, and undoes exactly that", async () => {
     place = { ...START, region: "Delhi NCR" };
-    expect(did(await say("open truck operations"))).toEqual(["Dashboard: Truck Operations", "Project: Long-haul Trucks", "All regions"]);
+    expect(did(await say("open truck operations"))).toEqual(["Dashboard: Truck Operations", "Fleet: Long-haul Trucks", "All regions"]);
     expect(place).toMatchObject({ dashboardId: "truck-operations", fleetId: "haul-trk", region: null });
     await say("undo");
     expect(place).toEqual({ ...START, region: "Delhi NCR" });
@@ -352,6 +353,22 @@ describe("between visits", () => {
     await useAssistant.getState().hydrate();
     expect(useAssistant.getState().conversation.title).toBe("motor temperature");
     expect(useAssistant.getState().others.map((c) => c.title)).toEqual(["speed"]);
+  });
+
+  // Regression: a failed request looked exactly like having no conversations.
+  it("says when the saved ones could not be loaded, and loads them on a second try", async () => {
+    await say("speed");
+    await reload();
+    const { get } = await import("../../../shared/storage/workspace");
+    const { useErrorToast } = await import("../../../shared/ui/errorToast");
+    vi.mocked(get).mockRejectedValueOnce(new Error("offline"));
+    await useAssistant.getState().hydrate();
+    expect(messages()).toEqual([]);
+    const shown = useErrorToast.getState().shown;
+    expect(shown?.message).toContain("could not be loaded");
+    shown!.action!.run();
+    await useAssistant.getState().hydrate();
+    expect(messages()).toHaveLength(2);
   });
 
   it("starts fresh over data it cannot read", async () => {

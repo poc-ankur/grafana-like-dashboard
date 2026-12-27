@@ -143,7 +143,7 @@ export function scopeWords({ place, spec }: Pick<AskedOf, "place" | "spec">): st
 export function emptyWords(reason: EmptyReason, { spec, place }: Pick<AskedOf, "spec" | "place">): string {
   const reading = spec ? (fieldOf(spec)?.label ?? spec.title) : "This";
   if (reason === "no-devices") return "No devices match this scope, so there is nothing to answer from.";
-  if (reason === "never-reported") return `${place.deviceId ?? "This project"} never sends “${reading}”, so there is no answer. That is different from zero.`;
+  if (reason === "never-reported") return `${place.deviceId ?? "This fleet"} never sends “${reading}”, so there is no answer. That is different from zero.`;
   return `Nothing was recorded for “${reading}” in the ${rangeLabel(place.range)}. That is different from zero.`;
 }
 

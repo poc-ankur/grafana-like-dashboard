@@ -76,6 +76,11 @@ describe('conventions (CLAUDE.md section 4)', () => {
     expect(offenders).toEqual([])
   })
 
+  it('only shared/api/ calls fetch, so no caller decides alone what a failure means', () => {
+    const offenders = sources.filter((s) => !s.rel.startsWith('shared/api/') && /\bfetch\(/.test(code(s.text))).map((s) => s.rel)
+    expect(offenders).toEqual([])
+  })
+
   it('no `any`', () => {
     const offenders = sources.filter((s) => /(:\s*any(?=\s*[;,)=|&\]>[])|\bas any\b|<any>)/.test(code(s.text))).map((s) => s.rel)
     expect(offenders).toEqual([])

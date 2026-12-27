@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { makePanel, type PanelSpec } from "../../dashboards/domain/panelSpec";
 import { getField } from "../../../shared/catalog/streams";
-import { handle } from "../../../shared/query/worker/query.worker";
+import { handle } from "../../../../api/_lib/engine/query";
 import type { QueryResponse } from "../../../shared/query/types";
 import { answerRequest, answerWords, emptyWords, moment, nextQuestions, offlinePanel, panelForAnswer, readsDevices, scopeWords, type AskedOf } from "./answer";
 import { readQuestion, type Ask } from "./question";

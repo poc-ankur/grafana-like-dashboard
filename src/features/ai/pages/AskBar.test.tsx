@@ -46,6 +46,6 @@ describe('AskBar', () => {
     expect(fetch).not.toHaveBeenCalled()
     await userEvent.click(box())
     expect(await screen.findByText('Your messages and panel setup are sent to the AI model. Readings are not.')).toBeInTheDocument()
-    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/assistant')
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/assistant', expect.objectContaining({ method: 'GET' }))
   })
 })

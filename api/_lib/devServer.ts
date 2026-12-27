@@ -1,16 +1,17 @@
 /**
- * Runs /api/assistant under `npm run dev`.
+ * Runs the files in api/ under `npm run dev`.
  *
- * Vercel runs the files in api/ in production, but Vite's dev server knows
- * nothing about them, so locally the ask bar would always fall back to its
- * local grammar. This is a dev-only Vite plugin that answers /api/assistant with
- * the very same handler, reading the keys from .env.local (which git ignores).
- * It never ships: it is not part of the production build, and it only forwards
- * to the handler, so the handler's own checks still apply.
+ * Vercel runs them in production, but Vite's dev server knows nothing about
+ * them. This is a dev-only Vite plugin that answers /api/<name> with the very
+ * same handler, reading settings from .env.local (which git ignores). With no
+ * DATABASE_URL it gives them an in-process Postgres under .data/, so the app
+ * works from a fresh checkout. It never ships: it is not part of the production
+ * build, and it only forwards to the handlers, whose own checks still apply.
  */
 
-import type { Plugin } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 import { loadEnv } from "vite";
+import { fault } from "./http.js";
 
 interface NodeRequestLike {
   method?: string;
@@ -22,15 +23,15 @@ interface NodeRequestLike {
 
 interface NodeResponseLike {
   statusCode: number;
-  setHeader(name: string, value: string): void;
+  setHeader(name: string, value: string | string[]): void;
   end(body?: Uint8Array | string): void;
 }
 
-/** Node's request as a Fetch API Request, which is what the handler takes. */
+/** Node's request as a Fetch API Request, which is what the handlers take. */
 export async function toWebRequest(req: NodeRequestLike): Promise<Request> {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
-    if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+    if (value !== undefined && !name.startsWith(":")) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
   }
 
   let body: string | undefined;
@@ -51,27 +52,51 @@ export async function writeWebResponse(res: NodeResponseLike, response: Response
   res.end(new Uint8Array(await response.arrayBuffer()));
 }
 
-export function assistantDevPlugin(): Plugin {
+/** The endpoint a path asks for, or null. Folders starting with _ are not routes. */
+export function routeName(path: string): string | null {
+  return /^\/api\/([a-z][a-z-]*)(?:\?|$)/.exec(path)?.[1] ?? null;
+}
+
+type Handler = (request: Request) => Promise<Response>;
+
+/** The edge function exports a function; the Node ones export { fetch }. */
+export function handlerOf(module: { default?: unknown }): Handler {
+  const exported = module.default;
+  return typeof exported === "function" ? (exported as Handler) : (exported as { fetch: Handler }).fetch;
+}
+
+async function startLocalDb(server: ViteDevServer): Promise<void> {
+  const mode = process.env.BYTEPRISM_LOCAL_DB;
+  if (!mode && process.env.DATABASE_URL) return;
+  const local = (await server.ssrLoadModule("/db/local.ts")) as typeof import("../../db/local.js");
+  const { setDb } = (await server.ssrLoadModule("/api/_lib/db.ts")) as typeof import("./db.js");
+  setDb(await local.createLocalDb(mode === "memory" ? undefined : ".data/db"), { local: true });
+}
+
+export function apiDevPlugin(): Plugin {
   return {
-    name: "assistant-api-dev",
+    name: "api-dev",
     apply: "serve",
     configureServer(server) {
-      // Keys from .env.local reach the handler through process.env, as they do on
-      // Vercel. Anything already in the environment wins, and none of it is sent
-      // to the browser (only VITE_-prefixed values ever are).
+      // Settings from .env.local reach the handlers through process.env, as
+      // they do on Vercel. Anything already in the environment wins, and none of
+      // it is sent to the browser (only VITE_-prefixed values ever are).
       const fromFiles = loadEnv(server.config.mode, server.config.envDir || server.config.root, "");
       for (const [name, value] of Object.entries(fromFiles)) if (process.env[name] === undefined) process.env[name] = value;
 
-      server.middlewares.use("/api/assistant", (req, res) => {
+      // Started by the first request that needs it, and only once.
+      let database: Promise<void> | null = null;
+
+      server.middlewares.use((req, res, next) => {
+        const name = routeName(req.url ?? "");
+        if (!name) return next();
         void (async () => {
           try {
-            const handler = (await server.ssrLoadModule("/api/assistant.ts")).default as (r: Request) => Promise<Response>;
+            await (database ??= startLocalDb(server));
+            const handler = handlerOf(await server.ssrLoadModule(`/api/${name}.ts`));
             await writeWebResponse(res, await handler(await toWebRequest(req as unknown as NodeRequestLike)));
           } catch (error) {
-            server.config.logger.error(`/api/assistant failed: ${error instanceof Error ? error.message : String(error)}`);
-            res.statusCode = 500;
-            res.setHeader("content-type", "application/json");
-            res.end(JSON.stringify({ error: "handler failed" }));
+            await writeWebResponse(res, fault(name, 500, "server_fault", "handler failed", error));
           }
         })();
       });

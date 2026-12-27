@@ -1,28 +1,29 @@
 /**
  * Query client.
  *
- * A thin lifecycle in front of the Worker: one promise per request, cancellable
- * through an AbortSignal, with injected latency and a fault rate so loading and
- * error are genuine async states rather than booleans on a component.
+ * A thin lifecycle in front of GET /api/query: one promise per request,
+ * cancellable through an AbortSignal, with a fault switch so loading and error
+ * can be seen on demand.
  *
  * The abort path matters more than it looks. Without it, changing a filter
  * twice quickly can let the first response land after the second and paint data
  * that does not match the controls on screen — which is exactly the dishonesty
  * this product is built to avoid.
  *
- * Scheduling: the Worker answers strictly in arrival order, so on a page with
- * a couple of dozen panels a small, important query (the header's reporting
- * share, a KPI tile) used to sit behind every panel posted before it — seconds
- * of staring at a spinner. Requests now wait here and go to the Worker one at
- * a time, "high" priority first, then first-come-first-served. One in flight
- * is deliberate: the Worker is single-threaded, so more would only move the
- * queue somewhere we cannot reorder it.
+ * Scheduling: requests wait here and go out a few at a time, "high" priority
+ * first, then first-come-first-served, so the small queries a view's chrome
+ * depends on are not stuck behind a page full of panels.
  */
 
-import type { QueryRequest, QueryResponse, WorkerRequestMessage, WorkerResponseMessage } from "./types";
+import { errorWithoutReply, type ApiError } from "../api/apiError";
+import { errorCopy } from "../api/errorCopy";
+import { request as send } from "../api/request";
+import { loadedCatalogVersion } from "../catalog/snapshot";
+import { decodeResponse, queryUrl, type WireResponse } from "./wire";
+import type { QueryRequest, QueryResponse } from "./types";
 
 export interface FaultSettings {
-  /** Extra latency range in ms, to make loading states visible and real. */
+  /** Extra latency range in ms, to make loading states visible on demand. */
   latencyMs: [number, number];
   /** Probability 0..1 that a request fails. */
   errorRate: number;
@@ -31,7 +32,7 @@ export interface FaultSettings {
 }
 
 export const defaultFaults: FaultSettings = {
-  latencyMs: [120, 400],
+  latencyMs: [0, 0],
   errorRate: 0,
   forced: null,
 };
@@ -61,18 +62,16 @@ interface Waiting {
   send: () => void;
 }
 
-/** If the Worker never answers (a thrown handler posts nothing), give the slot
- *  back after this long so one lost reply cannot freeze every later query. */
-export const WATCHDOG_MS = 10_000;
-const MAX_IN_FLIGHT = 1;
+/** A request unanswered this long, second try included, is abandoned and
+ *  reported as an error. */
+export const WATCHDOG_MS = 15_000;
+/** A browser opens about this many connections to one host anyway. */
+export const MAX_IN_FLIGHT = 6;
 
-let worker: Worker | null = null;
 let nextId = 1;
 let nextSeq = 1;
 let inFlight = 0;
 const waiting: Waiting[] = [];
-const sent = new Map<number, ReturnType<typeof setTimeout>>();
-const pending = new Map<number, (response: QueryResponse) => void>();
 
 /**
  * Queries asked for and not yet answered or aborted, by when they were asked.
@@ -105,48 +104,15 @@ function dispatch(): void {
     }
     const [next] = waiting.splice(best, 1);
     inFlight++;
-    sent.set(
-      next!.id,
-      setTimeout(() => release(next!.id), WATCHDOG_MS),
-    );
     next!.send();
   }
 }
 
-/** Free the Worker slot for a request that has answered (or been given up on). */
-function release(id: number): void {
-  const timer = sent.get(id);
-  if (timer === undefined) return;
-  clearTimeout(timer);
-  sent.delete(id);
-  inFlight--;
-  dispatch();
-}
-
-/** Test seam: forget all scheduler state and the Worker. */
+/** Test seam: forget all scheduler state. */
 export function resetQueryClientForTests(): void {
-  for (const timer of sent.values()) clearTimeout(timer);
-  sent.clear();
   waiting.length = 0;
-  pending.clear();
   active.clear();
   inFlight = 0;
-  worker = null;
-}
-
-function ensureWorker(): Worker {
-  if (worker) return worker;
-  worker = new Worker(new URL("./worker/query.worker.ts", import.meta.url), { type: "module" });
-  worker.onmessage = (event: MessageEvent<WorkerResponseMessage>) => {
-    const resolve = pending.get(event.data.id);
-    if (resolve) {
-      pending.delete(event.data.id);
-      resolve(event.data.response);
-    }
-    // An aborted request's reply still frees the slot, even with no one left to hear it.
-    release(event.data.id);
-  };
-  return worker;
 }
 
 /** Deterministic-ish jitter so repeated runs feel alive without being random per render. */
@@ -163,26 +129,43 @@ export class AbortError extends Error {
   }
 }
 
+const failure = (message: string): QueryResponse => ({ status: "error", error: { code: "server-fault", message }, tookMs: 0 });
+
+function requestFailure(error: ApiError): QueryResponse {
+  const { heading, body } = errorCopy(error);
+  return { status: "error", error: { code: error.kind === "bad-request" ? "bad-request" : "server-fault", heading, message: body }, tookMs: 0 };
+}
+
+async function fetchResponse(request: QueryRequest, signal: AbortSignal): Promise<QueryResponse> {
+  const reply = await send<WireResponse>(queryUrl(request, loadedCatalogVersion()), { signal, timeoutMs: WATCHDOG_MS });
+  if (!reply.ok) return requestFailure(reply.error);
+  try {
+    return decodeResponse(reply.data);
+  } catch {
+    return requestFailure(errorWithoutReply("bad-reply"));
+  }
+}
+
 export function query(request: QueryRequest, signal?: AbortSignal, options: QueryOptions = {}): Promise<QueryResponse> {
   if (signal?.aborted) return Promise.reject(new AbortError());
 
   const id = nextId++;
-  const w = ensureWorker();
   active.set(id, Date.now());
 
   return new Promise<QueryResponse>((resolve, reject) => {
     let settled = false;
+    const transport = new AbortController();
 
     const onAbort = () => {
       if (settled) return;
       settled = true;
       active.delete(id);
-      pending.delete(id);
       clearTimeout(timer);
-      // Not yet sent: drop it from the queue. Already sent: its reply (or the
-      // watchdog) frees the slot, so nothing to do here.
+      // Not yet sent: drop it from the queue. Already sent: cancelling the
+      // fetch gives the slot back.
       const queued = waiting.findIndex((w) => w.id === id);
       if (queued >= 0) waiting.splice(queued, 1);
+      transport.abort();
       reject(new AbortError());
     };
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -197,24 +180,29 @@ export function query(request: QueryRequest, signal?: AbortSignal, options: Quer
 
     const timer = setTimeout(() => {
       if (settled) return;
-
-      if (faults.forced !== "error" && faults.errorRate > 0 && Math.random() < faults.errorRate) {
-        finish({
-          status: "error",
-          error: { code: "worker-fault", message: "The data could not be loaded" },
-          tookMs: 0,
-        });
+      if (faults.forced === "error") {
+        finish(failure("This error was triggered by a demo control."));
+        return;
+      }
+      if (faults.forced === "empty") {
+        finish({ status: "empty", reason: "no-data-in-range", tookMs: 0 });
+        return;
+      }
+      if (faults.errorRate > 0 && Math.random() < faults.errorRate) {
+        finish(failure("The data could not be loaded"));
         return;
       }
 
-      pending.set(id, finish);
       waiting.push({
         id,
         priority: options.priority ?? "normal",
         seq: nextSeq++,
         send: () => {
-          const message: WorkerRequestMessage = { id, request, fault: faults.forced };
-          w.postMessage(message);
+          void fetchResponse(request, transport.signal).then((response) => {
+            inFlight--;
+            finish(response);
+            dispatch();
+          });
         },
       });
       dispatch();

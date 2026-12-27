@@ -25,5 +25,5 @@
      "src" is included because the function's tests import the panel schema to
      prove the prompt stays in step with it, which reaches the chart code, hence
      jsx and the Vite client types above. */
-  "include": ["api", "src"]
+  "include": ["api", "src", "db"]
 }

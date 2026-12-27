@@ -27,7 +27,7 @@ describe('PanelShell — loading and error', () => {
   it('shows the error message and calls retry', async () => {
     const retry = vi.fn()
     render(
-      <PanelShell title="Pack voltage" result={{ status: 'error', error: { code: 'worker-fault', message: 'Worker stopped responding' }, retry }}>
+      <PanelShell title="Pack voltage" result={{ status: 'error', error: { code: 'server-fault', message: 'Worker stopped responding' }, retry }}>
         {renderNothing}
       </PanelShell>,
     )
@@ -35,6 +35,19 @@ describe('PanelShell — loading and error', () => {
     expect(screen.getByText('Worker stopped responding')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(retry).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('PanelShell — a request that failed', () => {
+  it('names the failure in place of the general heading', () => {
+    render(
+      <PanelShell title="x" result={{ status: 'error', error: { code: 'server-fault', heading: 'The server is on charge.', message: 'It is unavailable right now. Ref 7f3a91c2' }, retry: noop }}>
+        {renderNothing}
+      </PanelShell>,
+    )
+    expect(screen.getByText('The server is on charge.')).toBeVisible()
+    expect(screen.getByText(/Ref 7f3a91c2/)).toBeVisible()
+    expect(screen.queryByText('Query failed')).toBeNull()
   })
 })
 
@@ -72,7 +85,7 @@ describe('PanelShell — the three empty reasons read and act differently', () =
         {renderNothing}
       </PanelShell>,
     )
-    expect(screen.getByText("This project doesn't send this stream")).toBeVisible()
+    expect(screen.getByText("This fleet doesn't send this stream")).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Widen to the next range' })).toBeNull()
   })
@@ -86,14 +99,14 @@ describe('PanelShell — the three empty reasons read and act differently', () =
         {renderNothing}
       </PanelShell>,
     )
-    const heading = screen.getByText("This project doesn't send this stream")
+    const heading = screen.getByText("This fleet doesn't send this stream")
     expect(heading).toHaveAttribute('title', expect.stringMatching(/^None of the devices in scope has ever reported it/))
     expect(screen.getByText(/^None of the devices in scope has ever reported it/)).toBeInTheDocument()
   })
 
   it('gives the error and the all-silent states the same tooltip', () => {
     const { unmount } = render(
-      <PanelShell title="x" result={{ status: 'error', error: { code: 'worker-fault', message: 'Worker stopped responding' }, retry: noop }}>
+      <PanelShell title="x" result={{ status: 'error', error: { code: 'server-fault', message: 'Worker stopped responding' }, retry: noop }}>
         {renderNothing}
       </PanelShell>,
     )

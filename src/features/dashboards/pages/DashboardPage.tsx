@@ -19,6 +19,8 @@ import { AskBar } from '../../ai/pages/AskBar'
 import { AssistantHost } from './AssistantHost'
 import { PanelEditor } from './PanelEditor'
 import { DashboardNotice } from './DashboardNotice'
+import { oldestStuck, useRefreshHealth } from '../../../shared/query/refreshHealth'
+import { clockHM } from '../../../shared/time'
 import { TipToast } from '../../../app/TipToast'
 import { Welcome } from '../../../app/Welcome'
 import { helpTarget } from '../../../shared/help/targets'
@@ -35,6 +37,22 @@ import { Icon } from '../../../shared/ui/Icon'
 import { useMediaQuery } from '../../../shared/ui/useMediaQuery'
 import { busyQueryCount } from '../../../shared/query/queryClient'
 import { snapshot, startMeasuring, type PerfSnapshot } from '../../../shared/perf'
+
+/** How often live data is asked for again. */
+const REFRESH_MS = 30_000
+
+function RefreshNotice() {
+  const dataFrom = useRefreshHealth(oldestStuck)
+  if (dataFrom === null) return null
+  return (
+    <div className="px-5 pt-4">
+      <p role="alert" className="rounded-[var(--radius-control)] border border-line-strong bg-warn/15 px-3.5 py-2.5 text-[13px] text-ink">
+        <Icon name="error" className="mr-2 text-[13px] text-warn-ink" />
+        Couldn’t refresh. Some figures show data from {clockHM(dataFrom)}.
+      </p>
+    </div>
+  )
+}
 
 function LiveTicker() {
   const live = useScope((s) => s.live)
@@ -54,10 +72,17 @@ function LiveTicker() {
     // busy server) that cancels the queries at the back of the line before they
     // get a turn, and they never load. So a tick is skipped while any query is
     // outstanding, and the next one lands once things are idle.
-    const id = window.setInterval(() => {
-      if (busyQueryCount() === 0) bump()
-    }, 5000)
-    return () => window.clearInterval(id)
+    // A hidden tab asks for nothing, which is most of what keeps a free plan
+    // free, and catches up the moment it is looked at again.
+    const refresh = () => {
+      if (!document.hidden && busyQueryCount() === 0) bump()
+    }
+    const id = window.setInterval(refresh, REFRESH_MS)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [live, bump])
 
   return null
@@ -98,7 +123,7 @@ function CommandsButton() {
     <button
       type="button"
       onClick={() => setPaletteOpen(true)}
-      title="Search commands, dashboards and projects"
+      title="Search commands, dashboards and fleets"
       className="inline-flex min-h-[var(--control-height)] min-w-[var(--control-height)] shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-surface text-[13px] text-ink hover:bg-sunken sm:px-3"
     >
       <Icon name="search" className="text-[12px]" />
@@ -231,6 +256,7 @@ export function DashboardPage() {
       <ScopeBar actions={<HeaderActions />} />
 
       <DashboardNotice />
+      <RefreshNotice />
 
       <Welcome />
 

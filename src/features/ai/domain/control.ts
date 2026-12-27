@@ -62,7 +62,7 @@ const KEYS = ["dashboardId", "fleetId", "region", "deviceId", "range", "view"] a
 export function describeMove(before: Place, after: Place, dashboards: readonly DashboardInfo[]): string[] {
   const words: Record<(typeof KEYS)[number], string> = {
     dashboardId: `Dashboard: ${dashboards.find((d) => d.id === after.dashboardId)?.name ?? after.dashboardId}`,
-    fleetId: `Project: ${getFleet(after.fleetId)?.name ?? after.fleetId}`,
+    fleetId: `Fleet: ${getFleet(after.fleetId)?.name ?? after.fleetId}`,
     region: after.region ? `Region: ${after.region}` : "All regions",
     deviceId: after.deviceId ? `Device: ${after.deviceId}` : "All devices",
     range: `Time range: ${rangeLabel(after.range)}`,
@@ -173,7 +173,7 @@ function readDevice(prompt: string, { place }: ControlContext): ControlReading |
   if (numbered?.[1] && only(numbered[0])) {
     const ending = `-${numbered[1].padStart(4, "0")}`;
     const found = devicesIn(place.fleetId).find((d) => d.id.endsWith(ending));
-    return found ? go({ deviceId: found.id }) : { kind: "say", text: `This project has no device ${numbered[1]}.` };
+    return found ? go({ deviceId: found.id }) : { kind: "say", text: `This fleet has no device ${numbered[1]}.` };
   }
   const unknown = ID_SHAPED.exec(prompt)?.[0];
   return unknown && only(unknown) ? { kind: "say", text: `There is no device called ${unknown.toUpperCase()}.` } : null;
@@ -232,7 +232,7 @@ function readNamed(prompt: string, { place, dashboards }: ControlContext): Contr
 function pick(hits: readonly Candidate[]): ControlReading {
   const [first] = hits;
   if (first && hits.length === 1) return go(first.go);
-  return { kind: "choose", question: "Which one do you mean?", options: hits.slice(0, 6).map((c) => ({ label: `${c.name} · ${c.type}`, go: c.go })) };
+  return { kind: "choose", question: "Which one do you mean?", options: hits.slice(0, 6).map((c) => ({ label: `${c.name} · ${c.type === "project" ? "fleet" : c.type}`, go: c.go })) };
 }
 
 /* ----------------------------------------------------------- deleting */

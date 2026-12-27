@@ -29,8 +29,8 @@ Two claims drive every decision in the codebase. Do not break either:
 | State | Zustand 5 (one store per slice) |
 | Charts | uPlot 1.6 (wrapped in `shared/charts/UplotChart.tsx`) |
 | Validation | Zod 4 |
-| Persistence | IndexedDB via `idb-keyval`, schema-versioned |
-| Data | Deterministic generator in a Web Worker — no backend |
+| Persistence | Per-user documents via `shared/storage/workspace.ts`, schema-versioned |
+| Data | Vercel functions in `api/` over Neon Postgres (PGlite locally); readings computed on the server ([ADR 0009](docs/adr/0009-backend-on-vercel-and-postgres.md)) |
 | Styling | Tailwind 4 + CSS custom properties in `shared/design/tokens.css` |
 | Lint | oxlint |
 | Tests | Vitest 5 (unit + component), Playwright (E2E) |
@@ -107,7 +107,7 @@ stale series render as if it were live.
 
 `src/app/dependencies.ts` is the only seam where data access is wired. Features
 call `useQuery`; they never import a transport. Keep it that way — it is what
-makes swapping the Worker for a real HTTP backend a one-file change.
+is what let the generator move from a Web Worker to a server without features changing.
 
 ---
 
@@ -231,10 +231,12 @@ rationale is in [`docs/templates/definition-of-done.md`](docs/templates/definiti
 
 ## 8. What not to do
 
-- Do not add a backend, auth provider, or network call. The app is deliberately
-  client-only with a Worker-backed deterministic generator. The one agreed
-  exception is `api/assistant.ts`
-  ([ADR 0006](docs/adr/0006-assistant-conversation.md)).
+- Do not add a database, auth provider, third-party service or endpoint beyond
+  what `api/` already has without an ADR
+  ([0006](docs/adr/0006-assistant-conversation.md),
+  [0009](docs/adr/0009-backend-on-vercel-and-postgres.md)). Running cost stays zero.
+- Imports reachable from `api/` carry explicit `.js` extensions; Vercel's Node
+  runtime needs them and `api/imports.test.ts` checks.
 - Do not introduce a component library or a CSS-in-JS runtime. Tailwind + tokens.
 - Do not replace uPlot. It was chosen for the 20+ panel performance target.
 - Do not weaken, disable, or route around the test-enforcement hook.

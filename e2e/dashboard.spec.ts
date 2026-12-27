@@ -15,7 +15,7 @@ test.describe('dashboard', () => {
     // The exact count from Fleet Overview's seed — "more than zero" would still
     // pass with panels silently missing.
     await expect(panels).toHaveCount(28)
-    await expect(page.getByText('Query failed')).toHaveCount(0)
+    await expect(page.locator('[data-panel-state="error"]')).toHaveCount(0)
   })
 
   test('a panel can be deleted and stays deleted', async ({ page }) => {

@@ -1,7 +1,7 @@
 /** OrbitChrome — headline, root-cause card and hero ring, computed over whatever
  *  panels currently sit in Orbit's layout, never stored or editable itself. */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { QueryOutcome } from "../../../shared/query/useQuery";
@@ -327,5 +327,49 @@ describe("OrbitChrome — Share button flag", () => {
     render(<OrbitChrome />);
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Investigate/ })).toBeInTheDocument();
+  });
+});
+
+describe("OrbitChrome when the panels with thresholds return nothing", () => {
+  beforeEach(() => {
+    resetStores();
+    mockedUseQuery.mockReset();
+  });
+
+  const EMPTY: QueryOutcome = { refreshing: false, result: { status: "empty", reason: "never-reported" } };
+  const breaching = (view: "orbit" | "ledger") => {
+    const panel = makePanel({ title: "Pack temperature", viz: "timeseries", stream: "battery", field: "cell_temp_max_c" });
+    return {
+      ...panel,
+      options: { ...panel.options, thresholds: [{ value: 60, level: "crit" as const }] },
+      layouts: { ...panel.layouts, [view]: { x: 0, y: 0, w: 6, h: 7 } },
+    };
+  };
+  const now = Date.now();
+  const hot = okOutcome({
+    series: [{ key: "all", label: "avg", points: [[now - 60_000, 50], [now, 72]], lastAt: now, stale: false, deviceCount: 10, staleCount: 0 }],
+  });
+
+  it("does not call the fleet steady or clear", async () => {
+    useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [breaching("orbit")] } }));
+    setResponder({ battery: EMPTY }, okOutcome({}));
+    render(<OrbitChrome />);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "The one panel with a threshold returned no data here." })).toBeInTheDocument();
+    expect(screen.queryByText(/Steady/)).toBeNull();
+    expect(screen.queryByText("Nothing above a threshold right now.")).toBeNull();
+  });
+
+  it("drops the previous project's breach once the panel comes back empty", async () => {
+    useDashboard.setState((prev) => ({ dashboard: { ...prev.dashboard, panels: [breaching("orbit")] } }));
+    setResponder({ battery: hot }, okOutcome({}));
+    const { rerender } = render(<OrbitChrome />);
+    await screen.findByRole("heading", { level: 2, name: /Pack temperature/ });
+
+    setResponder({ battery: EMPTY }, okOutcome({}));
+    act(() => useScope.setState({ fleetId: "freight-ind" }));
+    rerender(<OrbitChrome />);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "The one panel with a threshold returned no data here." })).toBeInTheDocument();
   });
 });

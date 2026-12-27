@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const saved = vi.fn(() => Promise.resolve());
-vi.mock("idb-keyval", () => ({ get: vi.fn(() => Promise.resolve(undefined)), set: saved }));
+vi.mock("../shared/storage/workspace", async (importOriginal) => ({ ...(await importOriginal()),  get: vi.fn(() => Promise.resolve(undefined)), set: saved }));
 
 const { useCoach, PROGRESS_KEY } = await import("../features/guide/data/coachStore");
 const { useDashboard, PRACTICE_ID } = await import("../features/dashboards/data/dashboardsStore");

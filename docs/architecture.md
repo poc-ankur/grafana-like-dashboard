@@ -41,10 +41,11 @@ The proof of concept (POC) is a web application that runs almost entirely in the
 | Part | Runs in | Job |
 | --- | --- | --- |
 | React application | Browser | Screens and interaction |
-| Query client and Web Worker | Browser, background thread | Simulates telemetry; filters, aggregates and downsamples it |
+| Query client | Browser | Asks the server, cancels what is out of date |
+| `api/` functions | Vercel | Catalog, sign-in, saved work; simulates telemetry, aggregates and downsamples it |
+| Postgres | Neon | Projects, devices, streams, accounts, sessions, saved documents |
 | Assistant logic | Browser | Reads requests, computes answers, applies changes |
-| IndexedDB | Browser | Saved dashboards and conversations |
-| `localStorage` / `sessionStorage` | Browser | Signed-in name, theme |
+| `localStorage` | Browser | A copy of theme and layout choices, guide progress |
 | `api/assistant.ts` | Vercel edge function | Keeps the AI key private and forwards a narrow request |
 | AI model service | External, optional | Says what a message is asking for |
 
@@ -58,7 +59,7 @@ The proof of concept (POC) is a web application that runs almost entirely in the
 | Charts | uPlot (canvas) for time series, hand-written SVG for the rest |
 | Drag and drop | dnd-kit with a custom grid engine |
 | Validation | Zod |
-| Storage | IndexedDB through `idb-keyval`, schema-versioned |
+| Storage | Neon Postgres; saved work as schema-versioned documents |
 | Tests | Vitest (unit and component), Playwright (end to end) |
 
 ## 5. Code structure
@@ -86,7 +87,7 @@ Two rules hold the structure together, and `src/architecture.test.ts` checks the
 
 ## 6. The two central contracts
 
-**`PanelSpec`** (`src/features/dashboards/domain/panelSpec.ts`) describes one panel. The editor writes it, IndexedDB stores it, the query layer reads it, and the assistant produces it.
+**`PanelSpec`** (`src/features/dashboards/domain/panelSpec.ts`) describes one panel. The editor writes it, the server stores it, the query layer reads it, and the assistant produces it.
 
 ```ts
 { id, title, viz,
@@ -131,6 +132,7 @@ Full explanation: [How AI works in BytePrism](how-ai-works.md).
 | Control | Where | Limit of the control |
 | --- | --- | --- |
 | AI key only on the server | `api/assistant.ts` | none known |
+| Failures say what, never why; a reference finds the cause in the log | `api/_lib/http.ts` | none known |
 | Same-site requests only | `api/_lib/assistant.ts` | A script can forge the headers; this is not authentication |
 | Body limit 16 kB, closed schema | `api/_lib/assistant.ts` | none known |
 | Device IDs removed before sending | `features/ai/domain/intent.ts` | Pattern and catalog based; other sensitive free text is sent as typed |
@@ -146,8 +148,8 @@ CI (`.github/workflows/ci.yml`) runs `npm run verify` (type check, lint, unit, c
 | --- | --- |
 | "Silent" counts differ between places | A device is stale after three missed reports of the stream being shown. The Orbit header counts heartbeats (every 60 s) while a battery panel counts battery readings (every 10 s), so the two show different numbers (20 and 59 in the screenshots) |
 | Data is simulated | No statement about real ingestion or query performance can be made from the POC |
-| No backend or accounts | Dashboards and chats exist only in one browser; nothing is shared between users |
-| Mock sign-in | No access control at all |
+| Accounts have no roles or sharing | Each user sees their own dashboards; the fleet data is the same for everyone |
+| Free plans | The database sleeps when idle, so the first request is slow |
 | Frame-time target not met at 24 panels | Measured at 33 to 334 ms against a target of 16.7 ms (p95); needs a performance pass |
 | Rate limit is per instance | Add a platform firewall rule before any public use with a paid key |
 | Map covers India only | Bundled outlines, no streets or geofences |
@@ -164,12 +166,12 @@ Vendor-neutral, sized for **100,000 devices or more**. Product names are example
 
 | POC today | Production proposal |
 | --- | --- |
-| Web Worker generates data | Devices publish over MQTT/TLS into a broker cluster and event log |
-| Aggregation in the browser | Stream processor builds rollups; a time-series database answers queries |
+| Server function generates data | Devices publish over MQTT/TLS into a broker cluster and event log |
+| Aggregation per request | Stream processor builds rollups; a time-series database answers queries |
 | Staleness computed from generated times | A latest-state cache holds each device's last-seen time |
-| Static catalog in the code | Per-customer device and stream registry in a database |
-| IndexedDB per browser | Dashboards and conversations stored per user in PostgreSQL |
-| Mock sign-in | OIDC identity provider, roles, separation between customers |
+| One shared catalog in Postgres | Per-customer device and stream registry in a database |
+| Saved work as one document per user | Dashboards and conversations in their own tables |
+| Email and password | OIDC identity provider, roles, separation between customers |
 | One edge function | API gateway plus an AI gateway with redaction, limits and audit |
 
 **What can be kept:** the React application, `PanelSpec`, the `QueryRequest` and `QueryResult` shapes, the six data states and the closed intent contract.
@@ -178,7 +180,6 @@ Vendor-neutral, sized for **100,000 devices or more**. Product names are example
 
 - Device-ID redaction uses the built-in catalog; it would have to use the live registry.
 - The AI prompt contains the whole catalog; with many customers it must contain only that customer's streams, both for isolation and to keep requests small.
-- The query client runs one request at a time, which suits a single Worker and would be too slow against a server.
 - Answers that are recomputed "as of" a past time need that history to still be stored.
 
 ### 11.2 Sizing

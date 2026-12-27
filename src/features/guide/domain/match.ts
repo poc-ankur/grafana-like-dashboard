@@ -9,7 +9,7 @@
 export const ASK_WORDS: Record<string, readonly string[]> = {
   "lesson-taster": ["walk me through", "show me around", "teach me", "tour", "walkthrough", "get started"],
   "start-ask": ["ask a question", "ask for", "what can i ask", "what can i type"],
-  project: ["project", "tenant"],
+  project: ["project", "tenant", "fleet"],
   device: ["one device", "single device", "one vehicle", "back to fleet", "all devices"],
   region: ["region"],
   range: ["time range", "change the range", "change the time", "time window", "period"],

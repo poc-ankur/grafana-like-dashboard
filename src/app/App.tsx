@@ -1,20 +1,32 @@
 import { lazy, Suspense, useEffect, type ReactElement } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { LoginPage } from '../features/auth/pages/LoginPage'
+// Not lazy, though small: while a chunk loaded the dashboard would stay mounted,
+// and its URL sync would pull the address back to itself.
+import { ChangePasswordPage } from '../features/auth/pages/ChangePasswordPage'
+import { UsersPage } from '../features/auth/pages/UsersPage'
 import { useAuth } from '../features/auth/data/authStore'
 import { ErrorBoundary } from './ErrorBoundary'
 import { NotFoundPage } from './NotFoundPage'
+import { CatalogGate, Unreachable } from './CatalogGate'
+import { ensureCatalog } from './ensureCatalog'
 
 /** Gates everything behind sign-in; an unauthenticated visit is sent to /login
  *  with the attempted location, so sign-in returns the user there. */
 function RequireAuth({ children }: { children: ReactElement }) {
   const user = useAuth((s) => s.user)
+  const status = useAuth((s) => s.status)
+  const restore = useAuth((s) => s.restore)
+  const problem = useAuth((s) => s.problem)
   const location = useLocation()
 
+  // Who this is has to be known before deciding whether to send them away.
+  if (status === 'checking' && !user) return <div role="status" aria-label="Loading BytePrism" className="min-h-screen bg-canvas" />
+  if (status === 'unreachable' && !user) return <Unreachable what="your account" error={problem} onRetry={() => void restore()} />
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
-  return children
+  return <CatalogGate>{children}</CatalogGate>
 }
 
 // The app shell and the dashboard (charts, drag-and-drop, the editor, the schema
@@ -32,8 +44,11 @@ function usePreloadAfterSignInPage() {
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500))
     const handle = idle(() => {
-      void loadShell()
-      void loadDashboard()
+      // Catalog first: these modules build starter dashboards from it.
+      ensureCatalog().then(
+        () => Promise.all([loadShell(), loadDashboard()]),
+        () => {},
+      )
     })
     return () => (window.cancelIdleCallback ?? window.clearTimeout)(handle as number)
   }, [])
@@ -41,6 +56,10 @@ function usePreloadAfterSignInPage() {
 
 export default function App() {
   usePreloadAfterSignInPage()
+  const restore = useAuth((s) => s.restore)
+  useEffect(() => {
+    void restore()
+  }, [restore])
   return (
     // Outermost, so a crash in any screen (or in the router itself) lands on the
     // error page instead of a blank white window.
@@ -68,6 +87,8 @@ export default function App() {
                 </Suspense>
               }
             />
+            <Route path="/account/password" element={<ChangePasswordPage />} />
+            <Route path="/users" element={<UsersPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

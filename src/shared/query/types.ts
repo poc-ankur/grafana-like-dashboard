@@ -126,7 +126,9 @@ export interface Freshness {
 export type EmptyReason = "no-devices" | "no-data-in-range" | "never-reported";
 
 export interface QueryError {
-  code: "worker-fault" | "bad-request" | "aborted";
+  code: "server-fault" | "bad-request" | "aborted";
+  /** A short name for it, when the request itself failed. */
+  heading?: string;
   message: string;
 }
 
@@ -139,19 +141,15 @@ export type QueryResponse =
 /** What a panel actually renders against — the response plus the in-flight state. */
 export type QueryResult =
   | { status: "loading" }
-  | { status: "ok"; series: Series[]; rows: SnapshotRow[]; track?: TrackData; freshness: Freshness; tookMs: number }
+  | {
+      status: "ok";
+      series: Series[];
+      rows: SnapshotRow[];
+      track?: TrackData;
+      freshness: Freshness;
+      tookMs: number;
+      /** The latest refresh failed, so this is what was last received. */
+      refreshFailed?: { dataFrom: number; retry: () => void };
+    }
   | { status: "empty"; reason: EmptyReason }
   | { status: "error"; error: QueryError; retry: () => void };
-
-/** Worker wire protocol. */
-export interface WorkerRequestMessage {
-  id: number;
-  request: QueryRequest;
-  /** Demo affordance: force a state so the review can see it on demand. */
-  fault?: "error" | "empty" | "slow" | null;
-}
-
-export interface WorkerResponseMessage {
-  id: number;
-  response: QueryResponse;
-}

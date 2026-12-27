@@ -96,7 +96,7 @@ export const result = {
 
   error: (message = 'Worker stopped responding'): QueryResult => ({
     status: 'error',
-    error: { code: 'worker-fault', message },
+    error: { code: 'server-fault', message },
     retry: () => {},
   }),
 }

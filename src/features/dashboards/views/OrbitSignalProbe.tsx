@@ -18,7 +18,8 @@ import type { OrbitSignal } from "../domain/orbitChrome";
 interface OrbitSignalProbeProps {
   spec: PanelSpec;
   ctx: ScopeContext;
-  onSignal: (panelId: string, signal: OrbitSignal) => void;
+  /** Null when the panel no longer has anything to compare with its threshold. */
+  onSignal: (panelId: string, signal: OrbitSignal | null) => void;
   /** Called once the query has an answer of any kind (ok, empty, error), so
    *  chrome can tell "nothing to report" from "not heard back yet". */
   onSettle?: (panelId: string) => void;
@@ -35,7 +36,10 @@ export function OrbitSignalProbe({ spec, ctx, onSignal, onSettle }: OrbitSignalP
 
   useEffect(() => {
     if (result.status !== "loading") onSettle?.(spec.id);
-    if (result.status !== "ok") return;
+    // Loading keeps what was last reported. Any other answer without readings
+    // withdraws it, or the header would go on quoting another project or range.
+    if (result.status === "loading") return;
+    if (result.status !== "ok" || (result.series.length === 0 && result.rows.length === 0)) return onSignal(spec.id, null);
     const stats = computeStats(result.series, result.rows, result.freshness, thresholds);
     onSignal(spec.id, { panelId: spec.id, title: spec.title, unit, decimals: spec.options.decimals, stats, series: result.series });
     // onSignal is a stable setState-backed callback from OrbitChrome; omitting

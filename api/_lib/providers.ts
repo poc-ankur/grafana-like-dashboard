@@ -11,7 +11,7 @@
  * name) to the model service: only the request and the catalog.
  */
 
-import { DEFAULT_MODEL, MAX_OUTPUT_TOKENS } from "./assistant";
+import { DEFAULT_MODEL, MAX_OUTPUT_TOKENS } from "./assistant.js";
 
 export type Provider = "openrouter" | "anthropic";
 

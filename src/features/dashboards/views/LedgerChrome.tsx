@@ -209,7 +209,7 @@ function ScoreCard({ health }: { health: ReturnType<typeof fleetHealthScore> }) 
   return (
     <div className="card-edge rounded-[var(--radius-panel)] p-5 lg:w-[340px] lg:shrink-0">
       <h3 className="text-[16px] font-medium text-ink">Fleet health</h3>
-      <p className="mt-0.5 text-[12px] text-muted">Mean of {health.parts.length || 4} signals</p>
+      <p className="mt-0.5 text-[12px] text-muted">Mean of {health.parts.length || 4} signal{health.parts.length === 1 ? "" : "s"}</p>
       <div className="mt-3">
         <ScoreRing score={health.score} />
       </div>
@@ -273,8 +273,14 @@ export function LedgerChrome() {
   const trackedIds = useMemo(() => new Set(trackedPanels.map((p) => p.id)), [trackedPanels]);
 
   const [signals, setSignals] = useState<Record<string, OrbitSignal>>({});
-  const handleSignal = useCallback((panelId: string, signal: OrbitSignal) => {
-    setSignals((prev) => (prev[panelId] === signal ? prev : { ...prev, [panelId]: signal }));
+  const handleSignal = useCallback((panelId: string, signal: OrbitSignal | null) => {
+    setSignals((prev) => {
+      if ((prev[panelId] ?? null) === signal) return prev;
+      const next = { ...prev };
+      if (signal) next[panelId] = signal;
+      else delete next[panelId];
+      return next;
+    });
   }, []);
 
   // Which tracked panels have answered at all — gates the headline and hero so
@@ -290,7 +296,8 @@ export function LedgerChrome() {
     [signals, trackedIds],
   );
   const budget = heartbeat.status === "ok" ? reportingBudget(heartbeat.freshness) : null;
-  const summary = summarizeLedger(liveSignals, budget ?? { reportingPct: 0, staleCount: 0, totalCount: 0, withinTarget: false });
+  const summary = summarizeLedger(liveSignals, budget ?? { reportingPct: 0, staleCount: 0, totalCount: 0, withinTarget: false }, trackedPanels.length);
+  const noData = !pending && trackedPanels.length > 0 && liveSignals.length === 0;
   const hero = liveSignals.find((s) => s.panelId === summary.heroPanelId) ?? null;
   const firstBreach = hero?.stats.breaches[0];
   const cellField = getStream("battery")?.fields.find((f) => f.key === "cell_temp_max_c");
@@ -328,17 +335,17 @@ export function LedgerChrome() {
           label="Peak value"
           value={hero && hero.series[0] ? formatValue(Math.max(...hero.series[0].points.map((p) => p[1])), hero.unit, hero.decimals) : "—"}
         />
-        <Kpi label="Breaches" value={pending ? "—" : String(summary.breachingCount)} level={!pending && liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
+        <Kpi label="Breaches" value={pending || noData ? "—" : String(summary.breachingCount)} level={!pending && liveSignals.length > 0 ? breachLevel(liveSignals) : undefined} />
         <Kpi label="First breach" value={firstBreach ? ago(firstBreach.firstAt) : "—"} />
       </div>
 
       <div className="mt-4 rounded-[var(--radius-panel)] border border-line bg-sunken p-4">
-        <p className="mb-2 text-[13px] font-medium text-ink">{hero ? hero.title : pending ? "Reading panels…" : "No panel to show yet"}</p>
+        <p className="mb-2 text-[13px] font-medium text-ink">{hero ? hero.title : pending ? "Reading panels…" : noData ? "No data to chart" : "No panel to show yet"}</p>
         {hero ? (
           <HeroChart hero={hero} unit={hero.unit} decimals={hero.decimals} />
         ) : (
           <p className="flex h-[160px] items-center justify-center text-[13px] text-muted">
-            {pending ? "Reading thresholds…" : "Give a panel in this view a threshold to make it the hero chart."}
+            {pending ? "Reading thresholds…" : noData ? "Try another fleet, range or filter." : "Give a panel in this view a threshold to make it the hero chart."}
           </p>
         )}
       </div>

@@ -6,8 +6,8 @@
  * one goes through here and the stored values never have to change.
  */
 
-import type { Threshold } from "../analytics/types";
-import type { Aggregation } from "./types";
+import type { Threshold } from "../analytics/types.js";
+import type { Aggregation } from "./types.js";
 
 export const AGGREGATION_LABELS: Record<Aggregation, string> = {
   avg: "average",

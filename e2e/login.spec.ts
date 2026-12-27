@@ -20,12 +20,11 @@ for (const viewport of [
       await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeInViewport()
     })
 
-    test('inputs, the keep-signed-in row and the sign-in button are at least 44px tall', async ({ page }) => {
+    test('inputs and the sign-in button are at least 44px tall', async ({ page }) => {
       await page.goto('/login')
       const targets = [
         page.getByLabel('Email', { exact: true }),
         page.getByLabel('Password', { exact: true }),
-        page.locator('label', { hasText: 'Keep me signed in' }),
         page.getByRole('button', { name: 'Sign in', exact: true }),
       ]
       for (const target of targets) {
@@ -35,10 +34,9 @@ for (const viewport of [
   })
 }
 
-test('"Use demo account" signs in with one more tap', async ({ page }) => {
+test('"Try the demo" signs in with one tap', async ({ page }) => {
   await page.goto('/login')
-  await page.getByRole('button', { name: 'Use demo account' }).click()
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Try the demo' }).click()
   await expect(page.getByRole('heading', { name: 'Fleet Overview' })).toBeVisible()
 })
 
@@ -126,8 +124,7 @@ test.describe('theme handoff', () => {
     await expect(page.getByRole('complementary', { name: 'About BytePrism' })).toHaveAttribute('data-theme', 'dark')
 
     const formCanvas = await page.locator('main').evaluate((el) => getComputedStyle(el).backgroundColor)
-    await page.getByRole('button', { name: 'Use demo account' }).click()
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.getByRole('button', { name: 'Try the demo' }).click()
 
     // The first thing after sign-in is the boot screen, on the very canvas the
     // form sat on: nothing under the form changes brightness.

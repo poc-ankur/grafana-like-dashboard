@@ -12,10 +12,10 @@
  */
 
 import { z } from "zod";
-import { GUIDE_IDS } from "../../../shared/help/guideIds";
-import { getDevice } from "../../../shared/catalog/fleet";
-import { VIZ_IDS } from "../../../shared/charts/vizIds";
-import { RANGES, type RangeKey } from "../../../shared/time";
+import { GUIDE_IDS } from "../../../shared/help/guideIds.js";
+import { getDevice } from "../../../shared/catalog/fleet.js";
+import { VIZ_IDS } from "../../../shared/charts/vizIds.js";
+import { RANGES, type RangeKey } from "../../../shared/time.js";
 
 export const AGGREGATIONS = ["avg", "min", "max", "sum", "count", "last", "p95"] as const;
 export const GROUPINGS = ["fleet", "region", "model", "firmware", "cohort", "device"] as const;

@@ -14,7 +14,7 @@ import { UNDO_MS, UndoToast } from "./UndoToast";
 vi.mock("../../../shared/query/useQuery", () => ({
   useQuery: () => ({ result: { status: "loading" }, refreshing: false }),
 }));
-vi.mock("idb-keyval", () => ({
+vi.mock("../../../shared/storage/workspace", async (importOriginal) => ({ ...(await importOriginal()), 
   get: vi.fn(() => Promise.resolve(undefined)),
   set: vi.fn(() => Promise.resolve()),
 }));

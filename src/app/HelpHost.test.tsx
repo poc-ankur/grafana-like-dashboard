@@ -20,7 +20,7 @@ function setup({ narrow = false } = {}) {
       </button>
       <input aria-label="Note" />
       <div role="group" aria-label="Range" {...helpTarget("range")} />
-      <select aria-label="Project" {...helpTarget("project")} />
+      <select aria-label="Fleet" {...helpTarget("project")} />
       <HelpHost />
     </MemoryRouter>,
   );
@@ -127,9 +127,9 @@ describe("Help — Show me", () => {
     setup();
     const scope = useScope.getState();
     await open();
-    await showMe("Choose a project");
-    await waitFor(() => expect(screen.getByLabelText("Project")).toHaveAttribute("data-arrived"));
-    expect(screen.getByLabelText("Project")).toHaveFocus();
+    await showMe("Choose a fleet");
+    await waitFor(() => expect(screen.getByLabelText("Fleet")).toHaveAttribute("data-arrived"));
+    expect(screen.getByLabelText("Fleet")).toHaveFocus();
     expect(help()).toBeInTheDocument();
     expect(useScope.getState()).toBe(scope);
   });
@@ -146,6 +146,6 @@ describe("Help — Show me", () => {
     setup();
     await open();
     await showMe("Narrow to a region");
-    expect(await screen.findByRole("alert", {}, { timeout: 3000 })).toHaveTextContent("The region filter appears only in projects with more than one region.");
+    expect(await screen.findByRole("alert", {}, { timeout: 3000 })).toHaveTextContent("The region filter appears only in fleets with more than one region.");
   });
 });

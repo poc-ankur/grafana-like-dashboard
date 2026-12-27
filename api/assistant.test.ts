@@ -35,6 +35,7 @@ const modelSays = (text: string) =>
 
 beforeEach(async () => {
   vi.resetModules() // a fresh rate limiter for every test
+  await import('../src/test/catalog')
   vi.stubEnv('ANTHROPIC_API_KEY', 'test-key')
   upstream = vi.fn()
   vi.stubGlobal('fetch', upstream)
@@ -205,7 +206,8 @@ describe('/api/assistant', () => {
 
       await call({ body: said('my private prompt') })
 
-      expect(log).toHaveBeenCalledTimes(2)
+      // One per attempt, then the failure the reply refers to.
+      expect(log).toHaveBeenCalledTimes(3)
       expect(String(log.mock.calls[0]![0])).toContain('no known intent')
       expect(String(log.mock.calls[1]![0])).toContain('attempt 2')
       expect(JSON.stringify(log.mock.calls)).not.toContain('private')
@@ -254,7 +256,9 @@ describe('/api/assistant', () => {
 
   it('answers 503 when no key is configured, so the client falls back to its local grammar', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '')
-    expect((await call()).status).toBe(503)
+    const res = await call()
+    expect(res.status).toBe(503)
+    expect(await res.json()).toMatchObject({ code: 'not_configured' })
     expect(upstream).not.toHaveBeenCalled()
   })
 
@@ -298,6 +302,16 @@ describe('/api/assistant', () => {
     expect(upstream).toHaveBeenCalledTimes(1)
   })
 
+  // Regression: the browser read any 503 as "no model" and stopped asking until reload.
+  it('does not say "not configured" when only the catalog is missing', async () => {
+    vi.resetModules()
+    handler = (await import('./assistant')).default
+    const res = await call()
+    expect(res.status).toBe(503)
+    expect(await res.json()).toMatchObject({ code: 'unavailable', ref: expect.stringMatching(/^[0-9a-f]{8}$/) })
+    expect(upstream).not.toHaveBeenCalled()
+  })
+
   it('answers 502 when the model service keeps failing, after one retry', async () => {
     alwaysAnswers(() => new Response('boom', { status: 500 }))
     expect((await call()).status).toBe(502)
@@ -312,7 +326,7 @@ describe('/api/assistant', () => {
     alwaysAnswers(() => new Response(JSON.stringify({ content: [{ type: 'text', text: 'I am sorry, I cannot help with that.' }] }), { status: 200 }))
     const res = await call()
     expect(res.status).toBe(502)
-    expect(await res.json()).toEqual({ error: 'unparseable model output' })
+    expect(await res.json()).toMatchObject({ error: 'unparseable model output', code: 'upstream' })
   })
 
   it('never puts the key or upstream details in a response', async () => {

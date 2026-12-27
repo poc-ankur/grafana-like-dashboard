@@ -59,7 +59,7 @@ describe('ScopeBar', () => {
     useScope.setState({ deviceId: 'ZYPP-DEL-0001', scope: 'device' })
     render(<ScopeBar />)
 
-    await userEvent.selectOptions(screen.getByLabelText('Project'), 'lectrix-blr')
+    await userEvent.selectOptions(screen.getByLabelText('Fleet'), 'lectrix-blr')
 
     expect(useScope.getState().fleetId).toBe('lectrix-blr')
     // A device from the old fleet must not survive the switch — it would query
@@ -134,7 +134,7 @@ describe('ScopeBar', () => {
 
   it('names the live state in the one Live control and toggles it', async () => {
     render(<ScopeBar />)
-    const live = screen.getByRole('button', { name: 'Live · 5s' })
+    const live = screen.getByRole('button', { name: 'Live · 30s' })
     expect(live).toHaveAttribute('aria-pressed', 'true')
 
     await userEvent.click(live)
@@ -164,9 +164,9 @@ describe('ScopeBar — Bytebeam projects', () => {
     useScope.setState({ scope: 'fleet', fleetId: 'zypp-del', deviceId: null, region: null, range: '6h', live: true, tick: 0 })
   })
 
-  it('calls the tenant selector "Project" and gives each its device count', () => {
+  it('calls the tenant selector "Fleet" and gives each its device count', () => {
     render(<ScopeBar />)
-    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveDisplayValue('Metro Delivery 2W · 1200 devices')
+    expect(screen.getByRole('combobox', { name: 'Fleet' })).toHaveDisplayValue('Metro Delivery 2W · 1200 devices')
     expect(screen.getByRole('option', { name: 'Long-haul Trucks · 320 devices' })).toBeInTheDocument()
   })
 
@@ -223,5 +223,20 @@ describe('ScopeBar — on a phone', () => {
   it("puts the page's own actions in the bar", () => {
     render(<ScopeBar actions={<button type="button">New panel</button>} />)
     expect(controls()).toContainElement(screen.getByRole('button', { name: 'New panel' }))
+  })
+})
+
+describe('the dropdown titles', () => {
+  it('shows a visible title over each of the fleet, device and region dropdowns', () => {
+    // Truck fleets run several corridors, so the region dropdown shows.
+    useScope.setState({ fleetId: 'haul-trk', deviceId: null, region: null })
+    render(<ScopeBar />)
+
+    for (const title of ['Fleet', 'Device', 'Region']) {
+      const label = screen.getByText(title, { selector: 'label' })
+      expect(label).not.toHaveClass('sr-only')
+    }
+    expect(screen.getByRole('combobox', { name: 'Device' })).toBeInTheDocument()
+    expect(screen.queryByText('Project')).toBeNull()
   })
 })

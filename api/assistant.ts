@@ -24,44 +24,64 @@ import {
   isSameOrigin,
   parseBody,
   readModelReply,
-} from "./_lib/assistant";
-import { buildUpstreamRequest, extractText, parseReplyBody, resolveUpstream } from "./_lib/providers";
+} from "./_lib/assistant.js";
+import { loadedCatalogVersion } from "../src/shared/catalog/snapshot.js";
+import { ensureCatalog } from "./_lib/catalog.js";
+import { getDb, hasDb } from "./_lib/db.js";
+import { badMethod, fault, json, refuse } from "./_lib/http.js";
+import { buildUpstreamRequest, extractText, parseReplyBody, resolveUpstream } from "./_lib/providers.js";
 
 export const config = { runtime: "edge" };
 
 const limiter = new RateLimiter();
-const SYSTEM = buildSystemPrompt();
+let prompt: { version: number; text: string } | null = null;
 
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+/** The model is told about the catalog the database holds now. Null when there
+ *  is no catalog to describe, in which case the model must not be asked. */
+async function systemPrompt(): Promise<string | null> {
+  try {
+    if (hasDb()) await ensureCatalog(getDb());
+  } catch (error) {
+    console.error("[assistant] catalog unavailable:", error instanceof Error ? error.message : error);
+  }
+  const version = loadedCatalogVersion();
+  if (version === null) return null;
+  if (prompt?.version !== version) prompt = { version, text: buildSystemPrompt() };
+  return prompt.text;
+}
+
 
 export default async function handler(request: Request): Promise<Response> {
-  if (request.method !== "POST" && request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET, POST" });
+  if (request.method !== "POST" && request.method !== "GET") return badMethod("GET, POST");
 
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
   const upstreamConfig = resolveUpstream(env);
   if (!upstreamConfig) {
     // No key configured: the app uses built-in matching, which is a working
-    // demo rather than an error.
-    return json({ error: "not configured" }, 503);
+    // demo rather than an error. Only this code turns the model off in the
+    // browser, so a passing outage below must not use it.
+    return refuse(503, "not_configured", "not configured");
   }
-  if (request.method === "GET") return json({ configured: true }, 200, { "cache-control": "no-store" });
+  if (request.method === "GET") return json({ configured: true });
 
   // Cheap refusals first, so a bad caller never reaches the limiter or the model.
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (!isSameOrigin(request.headers.get("origin"), host)) return json({ error: "forbidden" }, 403);
+  if (!isSameOrigin(request.headers.get("origin"), host)) return refuse(403, "forbidden", "forbidden");
 
   const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > MAX_BODY_BYTES) return json({ error: "request too large" }, 413);
+  if (declared > MAX_BODY_BYTES) return refuse(413, "too_large", "request too large");
 
   const body = parseBody(await request.text());
-  if (!body.ok) return json({ error: body.error }, body.status);
+  if (!body.ok) return refuse(body.status, body.status === 413 ? "too_large" : "bad_request", body.error);
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const limited = limiter.check(ip);
-  if (!limited.ok) return json({ error: limited.reason }, 429, { "retry-after": String(limited.retryAfterSec) });
+  if (!limited.ok) return refuse(429, "too_many", limited.reason, { "retry-after": String(limited.retryAfterSec) });
 
-  const outgoing = buildUpstreamRequest(upstreamConfig, SYSTEM, JSON.stringify(body.request));
+  const system = await systemPrompt();
+  if (system === null) return fault("assistant", 503, "unavailable", "unavailable", "there is no catalog to describe");
+
+  const outgoing = buildUpstreamRequest(upstreamConfig, system, JSON.stringify(body.request));
 
   // Free models are often busy or sloppy, and a second try frequently works, so
   // a busy answer (429/5xx) or a reply with no usable JSON is retried once. A
@@ -80,7 +100,7 @@ export default async function handler(request: Request): Promise<Response> {
     failure = { status: tried.status, error: tried.error };
     if (!tried.retryable) break;
   }
-  return json({ error: failure.error }, failure.status);
+  return fault("assistant", failure.status, "upstream", failure.error, failure.error);
 }
 
 type Asked = { ok: true; text: string } | { ok: false; status: 502 | 504; error: string; why: string; retryable: boolean };

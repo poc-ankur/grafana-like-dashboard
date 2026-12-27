@@ -13,7 +13,9 @@
 
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 5173
+// Its own port, so a developer's running server (and their real database) is
+// never the one under test.
+const PORT = 5174
 const BASE_URL = `http://localhost:${PORT}`
 
 export default defineConfig({
@@ -23,7 +25,7 @@ export default defineConfig({
 
   // Assertions wait up to 10s, not Playwright's default 5s. These tests run
   // against the Vite dev server, where the first queries of a page wait on a
-  // cold Web Worker and on-demand module transforms; with several workers (or a
+  // cold server and on-demand module transforms; with several workers (or a
   // busy machine, or a slow CI runner) that alone can pass 5s, and the Orbit and
   // Ledger checks failed on exactly that while passing alone. A real failure
   // still fails, only a little later.
@@ -44,7 +46,8 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 
   webServer: {
-    command: 'npm run dev',
+    command: `npm run dev -- --port ${PORT} --strictPort --bypass-lock`,
+    env: { BYTEPRISM_LOCAL_DB: 'memory' },
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
