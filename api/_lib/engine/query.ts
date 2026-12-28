@@ -144,14 +144,19 @@ export function handle(request: QueryRequest, fault: Fault = null): QueryRespons
     // Staleness is counted over the whole matching fleet, not just the rows a
     // capped table actually renders — a 200-row limit on a 1,200-device fleet
     // must not make the "X not reporting" count look smaller than it is.
-    for (const device of devices) {
-      const seen = lastReadingBy(device, request.to, now);
-      if (!derived && now - seen > stream.cadenceSec * 3000) staleTotal++;
-    }
-
-    for (const device of devices.slice(0, limit)) {
+    const read = devices.map((device) => {
       const seen = derived ? Math.min(now, request.to) : lastReadingBy(device, request.to, now);
       const stale = !derived && now - seen > stream.cadenceSec * 3000;
+      if (stale) staleTotal++;
+      return { device, seen, stale };
+    });
+    // Ordered before the cut: sorting only what survived it would leave a
+    // silent device further down the fleet out of a table that lists them first.
+    if (request.rowOrder === "stale-first") {
+      read.sort((a, b) => Number(b.stale) - Number(a.stale) || a.seen - b.seen);
+    }
+
+    for (const { device, seen, stale } of read.slice(0, limit)) {
       rows.push({
         deviceId: device.id,
         value: sampleValue(device, request.stream, field, seen, now),

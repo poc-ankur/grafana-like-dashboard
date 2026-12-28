@@ -89,3 +89,11 @@ describe("map panels", () => {
     expect(mapOptions(makePanel({ title: "m", viz: "map", stream: "battery", field: "soc_pct" })).colorBy).toBe("value");
   });
 });
+
+describe("which rows a table asks for", () => {
+  it("asks for stale devices first, and no other chart does", () => {
+    const request = (viz: "table" | "histogram") => buildPanelRequest(makePanel({ title: "P", viz, stream: "battery", field: "soc_pct" }), ctx);
+    expect(request("table").rowOrder).toBe("stale-first");
+    expect(request("histogram").rowOrder).toBeUndefined();
+  });
+});

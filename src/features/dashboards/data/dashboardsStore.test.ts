@@ -604,3 +604,11 @@ describe("a stored dashboard that cannot be read at all, among others that can",
     expect((store["byteprism.dashboard.backup"] as { original: unknown }).original).toEqual(original);
   });
 });
+
+describe("seed panel wording", () => {
+  it("does not call the presence strip uptime", () => {
+    const titles = seedDashboards().flatMap((d) => d.panels.map((p) => p.title));
+    expect(titles).toContain("Reporting periods");
+    expect(titles).not.toContain("Reporting uptime");
+  });
+});

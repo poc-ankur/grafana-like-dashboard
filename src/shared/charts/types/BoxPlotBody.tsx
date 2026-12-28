@@ -24,7 +24,7 @@ interface Box {
 }
 
 export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, "rows" | "groupBy" | "unit" | "decimals">) {
-  const boxes: Box[] = groupRows(rows, groupBy)
+  const boxes: Box[] = groupRows(rows.filter((r) => !r.stale), groupBy)
     .map((g) => {
       const values = g.rows.map((r) => r.value).sort((a, b) => a - b);
       if (values.length === 0) return null;

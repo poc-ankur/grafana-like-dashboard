@@ -23,7 +23,7 @@ interface Step {
 
 function totalsByGroup(rows: ChartProps["rows"], groupBy?: string | null): Map<string, number> {
   const out = new Map<string, number>();
-  for (const g of groupRows(rows, groupBy)) {
+  for (const g of groupRows(rows.filter((r) => !r.stale), groupBy)) {
     out.set(
       g.key,
       g.rows.reduce((sum, r) => sum + r.value, 0),

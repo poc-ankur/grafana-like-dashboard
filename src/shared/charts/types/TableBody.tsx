@@ -7,15 +7,20 @@ import { ago, formatValue } from "../../time";
 import { Icon } from "../../ui/Icon";
 import { LEVEL_COLOR, thresholdLevel } from "./helpers";
 
+const SHOWN = 60;
+
 export function TableBody({
   rows,
+  freshness,
   unit,
   decimals,
   thresholds,
   onPickDevice,
-}: Pick<ChartProps, "rows" | "unit" | "decimals" | "thresholds" | "onPickDevice">) {
+}: Pick<ChartProps, "rows" | "unit" | "decimals" | "thresholds" | "onPickDevice"> & Partial<Pick<ChartProps, "freshness">>) {
   // Stale first: the rows that need attention should not be below the fold.
-  const sorted = [...rows].sort((a, b) => Number(b.stale) - Number(a.stale) || a.lastAt - b.lastAt).slice(0, 60);
+  const sorted = [...rows].sort((a, b) => Number(b.stale) - Number(a.stale) || a.lastAt - b.lastAt).slice(0, SHOWN);
+  // The rows are themselves capped, so the fleet's size comes from freshness.
+  const total = freshness?.totalCount ?? rows.length;
 
   return (
     <div className="-mx-1 h-full overflow-auto">
@@ -72,6 +77,11 @@ export function TableBody({
           })}
         </tbody>
       </table>
+      {total > sorted.length && (
+        <p className="px-1 py-1.5 text-[12px] text-muted">
+          {sorted.length} of {total.toLocaleString()} devices, stale first
+        </p>
+      )}
     </div>
   );
 }
