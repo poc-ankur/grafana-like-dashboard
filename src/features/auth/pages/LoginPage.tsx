@@ -8,8 +8,8 @@
  * (ADR 0004). Shown outside the app shell.
  *
  * Email and password, checked by the server, with a one-tap private demo
- * workspace. It offers no SSO or self-service password reset, because neither
- * exists: a product that claims never to misrepresent its data should not start
+ * workspace. It offers no sign-up (only an admin creates accounts), SSO or
+ * self-service password reset, because none exists: a product that claims never to misrepresent its data should not start
  * by misrepresenting its own sign-in. A signed-in visitor goes straight inside.
  */
 
@@ -19,7 +19,7 @@ import { useAuth } from '../data/authStore'
 import { BytebeamLogo } from '../../../shared/brand/BytebeamLogo'
 import { Icon } from '../../../shared/ui/Icon'
 import { ShowcaseCarousel } from './ShowcaseCarousel'
-import { HANDOFF_MS, MIN_PASSWORD, validateSignIn, type FieldErrors } from '../domain/signIn'
+import { HANDOFF_MS, validateSignIn, type FieldErrors } from '../domain/signIn'
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
@@ -31,9 +31,7 @@ const inputClass =
 export function LoginPage() {
   const user = useAuth((s) => s.user)
   const login = useAuth((s) => s.login)
-  const signup = useAuth((s) => s.signup)
   const startDemo = useAuth((s) => s.startDemo)
-  const [creating, setCreating] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
@@ -75,13 +73,13 @@ export function LoginPage() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const next = validateSignIn(email, password, creating)
+    const next = validateSignIn(email, password)
     setErrors(next)
     // Focus the first field that needs fixing: its error is wired through
     // aria-describedby, so moving focus is also what announces it.
     if (next.email) return emailRef.current?.focus()
     if (next.password) return passwordRef.current?.focus()
-    void enter(() => (creating ? signup : login)(email.trim(), password))
+    void enter(() => login(email.trim(), password))
   }
 
   function trackCapsLock(event: KeyboardEvent<HTMLInputElement>) {
@@ -152,7 +150,7 @@ export function LoginPage() {
         >
           <form onSubmit={onSubmit} noValidate aria-labelledby="login-heading" className="w-full max-w-[384px]">
             <h1 id="login-heading" className="text-[24px] leading-tight font-semibold tracking-[-0.01em]">
-              {creating ? 'Create your BytePrism account' : 'Sign in to BytePrism'}
+              Sign in to BytePrism
             </h1>
             <p className="mt-2 text-[14px] text-muted">Use your Bytebeam fleet workspace account.</p>
 
@@ -210,8 +208,8 @@ export function LoginPage() {
                   ref={passwordRef}
                   name="password"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete={creating ? 'new-password' : 'current-password'}
-                  placeholder={creating ? `At least ${MIN_PASSWORD} characters` : 'Enter your password'}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
                   value={password}
                   aria-invalid={errors.password ? true : undefined}
                   aria-describedby={
@@ -262,20 +260,9 @@ export function LoginPage() {
               disabled={leaving}
               className="mt-4 min-h-[44px] w-full rounded-[var(--radius-control)] bg-accent px-3 text-[15px] font-semibold text-accent-ink hover:bg-[color-mix(in_oklab,var(--color-accent)_88%,var(--color-ink))]"
             >
-              {creating ? 'Create account' : 'Sign in'}
+              Sign in
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCreating((v) => !v)
-                setErrors({})
-                setFailure(null)
-              }}
-              className="mt-2 min-h-[44px] w-full text-[14px] font-medium text-accent-text underline"
-            >
-              {creating ? 'I already have an account' : 'Create an account'}
-            </button>
-            {!creating && <p className="mt-1 text-[12px] text-muted">Forgot your password? Ask the workspace owner to reset it.</p>}
+            <p className="mt-3 text-[12px] text-muted">No account, or forgot your password? Ask your admin.</p>
           </form>
         </div>
       </div>

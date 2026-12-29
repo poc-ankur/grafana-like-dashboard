@@ -2,14 +2,14 @@
  *  app comes back without a reload. */
 
 import { expect, test } from '@playwright/test'
-import { newEmail, panel, signIn, TEST_PASSWORD, waitForApp } from './fixtures'
+import { createAccount, panel, signIn, TEST_PASSWORD, waitForApp } from './fixtures'
 
-test('a session that ends mid-work asks for a sign-in, and the change made meanwhile is saved', async ({ page, context }) => {
+test('a session that ends mid-work asks for a sign-in, and the change made meanwhile is saved', async ({ page, context, baseURL }) => {
+  const email = await createAccount(baseURL!)
   await page.goto('/login')
-  await page.getByRole('button', { name: 'Create an account' }).click()
-  await page.getByLabel('Email', { exact: true }).fill(newEmail())
+  await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD)
-  await page.getByRole('button', { name: 'Create account', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await waitForApp(page)
 
   await context.clearCookies()

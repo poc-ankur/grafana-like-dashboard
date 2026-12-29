@@ -23,6 +23,11 @@ describe('YScale', () => {
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('keeps two labels that read the same at different heights', () => {
+    const { container } = render(<YScale labels={[{ at: 5, text: '61 °C' }, { at: 95, text: '61 °C' }]} />)
+    expect(container.querySelectorAll('span')).toHaveLength(2)
+  })
+
   it('renders nothing without labels', () => {
     const { container } = render(<YScale labels={[]} />)
     expect(container).toBeEmptyDOMElement()

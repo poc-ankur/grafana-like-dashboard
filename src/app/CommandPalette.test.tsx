@@ -3,6 +3,7 @@
 
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandPalette } from "./CommandPalette";
 import { topicForCommand } from "../features/help/domain/topics";
@@ -26,8 +27,17 @@ beforeEach(() => {
   flags.autoFit = false;
 });
 
-async function openPalette() {
-  render(<CommandPalette />);
+function Address() {
+  return <p data-testid="address">{useLocation().pathname}</p>;
+}
+
+async function openPalette(path = "/dashboards") {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <CommandPalette />
+      <Address />
+    </MemoryRouter>,
+  );
   await userEvent.keyboard("{Control>}k{/Control}");
   return screen.getByRole("dialog", { name: "Command palette" });
 }
@@ -93,10 +103,10 @@ describe("CommandPalette — opened from the header button", () => {
 
   it("opens without the keyboard and gives focus back on Escape", async () => {
     render(
-      <>
+      <MemoryRouter>
         <button type="button">Commands</button>
         <CommandPalette />
-      </>,
+      </MemoryRouter>,
     );
     const button = screen.getByRole("button", { name: "Commands" });
     button.focus();
@@ -108,7 +118,7 @@ describe("CommandPalette — opened from the header button", () => {
   });
 
   it("starts each opening with an empty filter", async () => {
-    render(<CommandPalette />);
+    render(<CommandPalette />, { wrapper: MemoryRouter });
     open();
     await userEvent.keyboard("live");
     await userEvent.keyboard("{Escape}");
@@ -117,9 +127,18 @@ describe("CommandPalette — opened from the header button", () => {
   });
 
   it("is not left open for the next sign-in", () => {
-    const { unmount } = render(<CommandPalette />);
+    const { unmount } = render(<CommandPalette />, { wrapper: MemoryRouter });
     open();
     unmount();
     expect(useUi.getState().paletteOpen).toBe(false);
+  });
+});
+
+describe("CommandPalette — from another page", () => {
+  // Regression: these changed the dashboard out of sight.
+  it.each([/^Dashboard view: Orbit/, /^Open dashboard: /])("opens the dashboard for %s", async (name) => {
+    await openPalette("/users");
+    await userEvent.click(screen.getAllByText(name)[0]!);
+    expect(screen.getByTestId("address")).toHaveTextContent("/dashboards");
   });
 });

@@ -14,6 +14,7 @@
 import { useGuide } from "../../../app/guideStore";
 import { useUi } from "../../../app/uiStore";
 import { helpTarget } from "../../../shared/help/targets";
+import { useShowDashboard } from "../../../shared/ui/useShowDashboard";
 import { DASH_VIEWS } from "../domain/panelSpec";
 import { DASH_VIEW_HINTS, DASH_VIEW_LABELS } from "./labels";
 import { Icon, type IconName } from "../../../shared/ui/Icon";
@@ -31,6 +32,7 @@ export function ViewSwitcher() {
   const setAssistantExpanded = useUi((s) => s.setAssistantExpanded);
 
   const noticed = useGuide((s) => s.noticed);
+  const showDashboard = useShowDashboard();
 
   return (
     <div {...helpTarget("views")} className="dash-view-list" role="group" aria-label="Dashboard view">
@@ -50,6 +52,7 @@ export function ViewSwitcher() {
             setDashView(view);
             // The assistant's full view would hide what was just chosen.
             setAssistantExpanded(false);
+            showDashboard();
           }}
           className={dashView === view ? "nav-link nav-link-active dash-view-link dash-view-link-active" : "nav-link dash-view-link"}
         >

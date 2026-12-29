@@ -19,6 +19,7 @@ import { DASH_VIEW_LABELS } from "../features/dashboards/views/labels";
 import { openDashboard } from "../features/dashboards/pages/openDashboard";
 import { useGuide } from "./guideStore";
 import { useUi } from "./uiStore";
+import { useShowDashboard } from "../shared/ui/useShowDashboard";
 import { SHOW_AUTO_FIT } from "./featureFlags";
 
 interface Command {
@@ -74,6 +75,7 @@ function PaletteDialog({ close }: { close: () => void }) {
   const resetToSeed = useDashboard((s) => s.resetToSeed);
   const loadStress = useDashboard((s) => s.loadStressDashboard);
   const dashboards = useDashboard((s) => s.dashboards);
+  const showDashboard = useShowDashboard();
 
   const commands = useMemo<Command[]>(
     () => [
@@ -85,7 +87,10 @@ function PaletteDialog({ close }: { close: () => void }) {
       ...dashboards.map((d) => ({
         id: `dash-${d.id}`,
         label: `Open dashboard: ${d.name}`,
-        run: () => openDashboard(d.id),
+        run: () => {
+          openDashboard(d.id);
+          showDashboard();
+        },
       })),
       ...FLEETS.map((f) => ({
         id: `fleet-${f.id}`,
@@ -94,7 +99,7 @@ function PaletteDialog({ close }: { close: () => void }) {
         run: () => setFleet(f.id),
       })),
       ...RANGES.map((r) => ({ id: `range-${r.key}`, label: `Time range: ${r.label}`, run: () => setRange(r.key) })),
-      ...DASH_VIEWS.map((v) => ({ id: `view-${v}`, label: `Dashboard view: ${DASH_VIEW_LABELS[v]}`, run: () => setDashView(v) })),
+      ...DASH_VIEWS.map((v) => ({ id: `view-${v}`, label: `Dashboard view: ${DASH_VIEW_LABELS[v]}`, run: () => { setDashView(v); showDashboard(); } })),
       { id: "fleet-scope", label: "Back to all devices", run: () => setDevice(null) },
       { id: "live", label: "Toggle live updates", run: toggleLive },
       { id: "theme", label: "Toggle light and dark theme", run: toggleTheme },
@@ -103,14 +108,14 @@ function PaletteDialog({ close }: { close: () => void }) {
       ...(SHOW_AUTO_FIT
         ? [{ id: "autofit", label: "Auto-fit panels to the page", hint: "no scrolling, stays readable", run: requestAutoFit }]
         : []),
-      { id: "stress", label: "Demo: open a 24-panel speed test dashboard", hint: "to check speed", run: loadStress },
+      { id: "stress", label: "Demo: open a 24-panel speed test dashboard", hint: "to check speed", run: () => { loadStress(); showDashboard(); } },
       { id: "seed", label: "Reset this dashboard to how it started", run: resetToSeed },
       { id: "fault-slow", label: "Demo: make every panel load slowly", run: () => setForcedFault("slow") },
       { id: "fault-empty", label: "Demo: show every panel with no data", run: () => setForcedFault("empty") },
       { id: "fault-error", label: "Demo: show every panel as failed", run: () => setForcedFault("error") },
       { id: "fault-none", label: "Demo: show panels normally again", run: () => setForcedFault(null) },
     ],
-    [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView, openAssistant, openHelp],
+    [dashboards, setFleet, setRange, setDevice, toggleLive, toggleTheme, toggleSidebar, loadStress, resetToSeed, setForcedFault, requestAutoFit, setDashView, openAssistant, openHelp, showDashboard],
   );
 
   const matches = useMemo(() => {

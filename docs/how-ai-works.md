@@ -20,27 +20,25 @@ Think of the model as a receptionist. It listens and fills in a short request sl
 | Change the view | "last 24 hours", "open Truck Operations" | The dashboard moves, with **Undo** |
 | Remove a chart | "delete pack temperature by model" | A confirmation button; nothing is deleted by text alone |
 
-![The ask bar](images/04-ask-bar.png)
+![The ask bar](images/app/02-board.jpg)
 
 A request becomes a preview first:
 
-![Preview of a new panel](images/05-ai-preview.png)
+![Preview of a new panel](images/app/19-assistant-preview.jpg)
 
-A follow-up changes it:
-
-![Refined preview](images/06-ai-refine.png)
+Here a follow-up, "by model", has already changed it.
 
 A question gets an answer, with the time, the scope and the number of silent devices left out:
 
-![Answer to a question](images/07-ai-answer.png)
+![Answer to a question](images/app/20-assistant-answer.jpg)
 
 When your words could mean several things, it asks instead of guessing:
 
-![Clarifying question](images/08-ai-clarify.png)
+![Clarifying question](images/app/21-assistant-clarify.jpg)
 
 Deleting needs a click:
 
-![Delete confirmation](images/09-ai-delete-confirm.png)
+![Delete confirmation](images/app/23-assistant-delete.jpg)
 
 ## 3. Two ways of understanding you
 
@@ -153,7 +151,6 @@ Copy `.env.example` to `.env.local`, set **one** key, and restart the dev server
 
 - Built-in matching understands a narrower range of wording than a model.
 - The rate limit resets when the server function restarts.
-- There are no user accounts, so conversations belong to a browser, not a person.
 - The data is simulated; answers describe the demo fleet, not real vehicles.
 - This document does not measure how often either method misunderstands; that has not been evaluated here.
 

@@ -104,7 +104,7 @@ describe('SessionDialog for a demo', () => {
 
   it('leads to the sign-in page', async () => {
     open()
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in or create an account' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Go to sign in' }))
     expect(onStartOver).toHaveBeenCalledWith('/login')
   })
 })

@@ -159,18 +159,18 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The server could not be reached')
   })
 
-  it('creates an account, asking for a long enough password first', async () => {
+  it('offers no way to create an account, and points to the admin', () => {
     renderLogin()
-    await userEvent.click(screen.getByRole('button', { name: 'Create an account' }))
-    expect(screen.getByRole('heading', { name: 'Create your BytePrism account' })).toBeVisible()
-    await fillIn('new@fleet.test', 'short')
-    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Use at least 8 characters.')
-    expect(posted).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Create/ })).toBeNull()
+    expect(screen.getByText('No account, or forgot your password? Ask your admin.')).toBeVisible()
+  })
 
-    await userEvent.type(screen.getByLabelText('Password'), '-but-longer')
-    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(posted.mock.calls[0]![0]).toBe('/api/auth?action=signup')
+  it('tells a disabled user to contact the admin', async () => {
+    answer = { status: 403, body: { error: 'This account is disabled. Contact your admin.', code: 'disabled' } }
+    renderLogin()
+    await fillIn()
+    await submit()
+    expect(await screen.findByRole('alert')).toHaveTextContent('This account is disabled. Contact your admin.')
   })
 
   it('opens the demo in one press, saying it is private and temporary', async () => {
@@ -187,7 +187,7 @@ describe('LoginPage', () => {
     renderLogin()
     expect(screen.queryByRole('button', { name: /Google/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Forgot password/ })).toBeNull()
-    expect(screen.getByText(/Ask the workspace owner to reset it/)).toBeVisible()
+    expect(screen.getByText(/Ask your admin/)).toBeVisible()
   })
 
   it('warns when Caps Lock is on while typing the password', async () => {

@@ -14,6 +14,14 @@ describe("effectiveThresholds", () => {
     expect(effectiveThresholds(spec)).toEqual([{ value: 10, level: "warn" }]);
   });
 
+  // "Add threshold" pressed twice gives two identical limits, and the charts key
+  // each one by its level and value.
+  it("draws a repeated threshold once, and keeps the same value at another level", () => {
+    const spec = makePanel({ title: "x", viz: "gauge", stream: "battery", field: "cell_temp_max_c" });
+    spec.options.thresholds = [{ value: 0, level: "warn" }, { value: 0, level: "warn" }, { value: 0, level: "crit" }];
+    expect(effectiveThresholds(spec)).toEqual([{ value: 0, level: "warn" }, { value: 0, level: "crit" }]);
+  });
+
   it("falls back to the catalog's thresholds when the panel has none and defers to the catalog", () => {
     const spec = makePanel({ title: "x", viz: "gauge", stream: "battery", field: "cell_temp_max_c" });
     const out = effectiveThresholds(spec);

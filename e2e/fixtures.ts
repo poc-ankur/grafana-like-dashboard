@@ -7,12 +7,35 @@
  * these tests cover.
  */
 
-import { expect, type Page } from '@playwright/test'
+import { expect, request, type Page } from '@playwright/test'
 
 export const TEST_PASSWORD = 'correct horse battery'
 
 /** An account nobody else has: the e2e database starts empty and is shared by all workers. */
 export const newEmail = () => `e2e-${Date.now()}-${Math.floor(Math.random() * 1e9)}@fleet.test`
+
+/**
+ * An account ready to sign in with TEST_PASSWORD, made the only way there is:
+ * the admin adds it, and its temporary password is replaced. Done over the API,
+ * apart from the page's own cookies.
+ */
+export async function createAccount(baseURL: string): Promise<string> {
+  const email = newEmail()
+  // Its own address, so many tests do not add up to one sign-in limit.
+  const octet = () => Math.floor(Math.random() * 250) + 1
+  const api = await request.newContext({ baseURL, extraHTTPHeaders: { origin: baseURL, 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` } })
+  const post = async (action: string, data: object) => {
+    const response = await api.post(`/api/auth?action=${action}`, { data })
+    expect(response.ok(), `${action}: ${response.status()}`).toBe(true)
+    return response.json()
+  }
+  await post('login', { email: 'admin@byteprism.com', password: 'admin' })
+  const { password } = await post('add-user', { email, role: 'user' })
+  await post('login', { email, password })
+  await post('password', { current: password, next: TEST_PASSWORD })
+  await api.dispose()
+  return email
+}
 
 /**
  * The ask bar must behave the same on every machine, so the tests never reach a

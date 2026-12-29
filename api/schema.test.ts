@@ -29,7 +29,7 @@ describe('migrations', () => {
     await seedDatabase(older)
     // Those databases stored a device count on each project.
     await older.query(`UPDATE projects SET data = data || '{"size":1}'`)
-    await expect(migrateSchema(older)).resolves.toEqual(['baseline', 'integrity', 'device-count', 'accounts'])
+    await expect(migrateSchema(older)).resolves.toEqual(['baseline', 'integrity', 'device-count', 'accounts', 'user-management'])
     expect(await older.query("SELECT id FROM projects WHERE data ? 'size'")).toEqual([])
     expect((await older.query<{ n: number }>('SELECT count(*)::int AS n FROM devices'))[0]!.n).toBeGreaterThan(0)
   }, 60_000)

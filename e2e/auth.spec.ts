@@ -3,10 +3,11 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { newEmail, signIn, TEST_PASSWORD, waitForApp } from './fixtures'
+import { createAccount, newEmail, signIn, TEST_PASSWORD, waitForApp } from './fixtures'
 
 test.describe('authentication', () => {
-  test('an unauthenticated visit is sent to login and returned to the exact page it asked for', async ({ page }) => {
+  test('an unauthenticated visit is sent to login and returned to the exact page it asked for', async ({ page, baseURL }) => {
+    const email = await createAccount(baseURL!)
     // /dashboards alone is also where a bare sign-in lands by default, so it
     // cannot tell a working redirect-back from a broken one that always goes
     // to the default page. A URL with its own query string can.
@@ -14,10 +15,9 @@ test.describe('authentication', () => {
 
     await expect(page.getByRole('heading', { name: 'Sign in to BytePrism' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Create an account' }).click()
-    await page.getByLabel('Email', { exact: true }).fill(newEmail())
+    await page.getByLabel('Email', { exact: true }).fill(email)
     await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD)
-    await page.getByRole('button', { name: 'Create account', exact: true }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 
     await expect(page).toHaveURL(/\/dashboards\?/)
     await expect(page).toHaveURL(/range=24h/)
@@ -40,13 +40,12 @@ test.describe('authentication', () => {
     await expect(page).toHaveURL(/\/login/)
   })
 
-  test('an account keeps its work across signing out and in again', async ({ page }) => {
-    const email = newEmail()
+  test('an account keeps its work across signing out and in again', async ({ page, baseURL }) => {
+    const email = await createAccount(baseURL!)
     await page.goto('/login')
-    await page.getByRole('button', { name: 'Create an account' }).click()
     await page.getByLabel('Email', { exact: true }).fill(email)
     await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD)
-    await page.getByRole('button', { name: 'Create account', exact: true }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await waitForApp(page)
 
     const saved = page.waitForResponse((r) => r.url().includes('kind=preferences') && r.request().method() === 'PUT')

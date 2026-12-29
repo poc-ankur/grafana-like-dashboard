@@ -45,6 +45,7 @@ export async function handle(request: Request): Promise<Response> {
     const db = getDb();
     const user = await sessionUser(db, request);
     if (!user) return refuse(401, "signed_out", "signed out");
+    if (user.mustChangePassword) return refuse(403, "password_change_required", "choose a new password first");
 
     if (request.method === "GET") {
       const [row] = await db.query<{ data: unknown; revision: number }>("SELECT data, revision FROM documents WHERE user_id = $1 AND kind = $2", [user.id, kind.data]);

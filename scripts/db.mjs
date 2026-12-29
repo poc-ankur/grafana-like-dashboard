@@ -34,7 +34,9 @@ try {
   } else if (command === 'reset-password' && argument) {
     const { resetPassword } = await server.ssrLoadModule('/api/_lib/auth.ts')
     const password = await resetPassword(db, argument)
-    if (password) console.log(`Temporary password for ${argument}: ${password}\nAll their sessions were signed out.`)
+    const { mustChangeFor } = await server.ssrLoadModule('/api/_lib/auth.ts')
+    const next = mustChangeFor(argument) ? ' They must choose a new one at next sign-in.' : ''
+    if (password) console.log(`Temporary password for ${argument}: ${password}\nAll their sessions were signed out.${next}`)
     else console.error('No account has that email address.')
   } else {
     console.error('Usage: node scripts/db.mjs setup | reset-password <email>')

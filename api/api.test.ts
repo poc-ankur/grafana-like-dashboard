@@ -38,8 +38,10 @@ function send(path: string, init: { method?: string; body?: unknown; cookie?: st
 
 const cookieOf = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]!
 
+/** An account that is ready to use, signed in. */
 async function signUp(email: string, password = 'correct horse', ip?: string) {
-  return auth(send('/api/auth?action=signup', { method: 'POST', body: { email, password }, ip }))
+  await db.query('INSERT INTO users (email, password_hash) VALUES ($1, $2)', [email.toLowerCase(), await hashPassword(password)])
+  return auth(send('/api/auth?action=login', { method: 'POST', body: { email, password }, ip }))
 }
 
 describe('health and catalog', () => {
@@ -106,7 +108,7 @@ describe('readings', () => {
 })
 
 describe('accounts', () => {
-  it('signs up, stays signed in by cookie, and signs out', async () => {
+  it('signs in, stays signed in by cookie, and signs out', async () => {
     const created = await signUp('Ada@Example.com')
     expect(created.status).toBe(200)
     expect(created.headers.get('set-cookie')).toMatch(/HttpOnly/)
@@ -126,14 +128,18 @@ describe('accounts', () => {
     expect(dump).not.toContain(token)
   })
 
-  it('refuses a wrong password, an unknown address, a short password and a taken address', async () => {
+  it('refuses a wrong password and an unknown address', async () => {
     await signUp('grace@example.com')
     const login = (email: string, password: string) => auth(send('/api/auth?action=login', { method: 'POST', body: { email, password } }))
     expect((await login('grace@example.com', 'wrong password')).status).toBe(401)
     expect((await login('nobody@example.com', 'correct horse')).status).toBe(401)
-    expect((await login('grace@example.com', 'correct horse')).status).toBe(200)
-    expect((await signUp('short@example.com', 'tiny')).status).toBe(400)
-    expect((await signUp('GRACE@example.com')).status).toBe(409)
+    expect((await login('GRACE@example.com', 'correct horse')).status).toBe(200)
+  })
+
+  it('lets nobody create their own account', async () => {
+    const response = await auth(send('/api/auth?action=signup', { method: 'POST', body: { email: 'walkin@example.com', password: 'correct horse' } }))
+    expect(response.status).toBe(404)
+    expect(await db.query("SELECT 1 FROM users WHERE email = 'walkin@example.com'")).toEqual([])
   })
 
   it('slows down someone guessing passwords', async () => {

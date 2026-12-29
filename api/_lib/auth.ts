@@ -30,6 +30,8 @@ export interface User {
   email: string;
   guest: boolean;
   admin: boolean;
+  /** Signed in with a temporary password: may only replace it or sign out. */
+  mustChangePassword: boolean;
 }
 
 interface UserRow {
@@ -37,9 +39,16 @@ interface UserRow {
   email: string;
   is_guest: boolean;
   role: string;
+  must_change_password: boolean;
 }
 
-const toUser = (row: UserRow): User => ({ id: row.id, email: row.email, guest: row.is_guest, admin: row.role === "admin" });
+const toUser = (row: UserRow): User => ({
+  id: row.id,
+  email: row.email,
+  guest: row.is_guest,
+  admin: row.role === "admin",
+  mustChangePassword: row.must_change_password,
+});
 
 function derive(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => scryptCallback(password, salt, KEY_LENGTH, (error, key) => (error ? reject(error) : resolve(key))));
@@ -96,7 +105,7 @@ export function loginLimits(email: string, ip: string): Limit[] {
   ];
 }
 
-export function newAccountLimits(kind: "signup" | "guest", ip: string): Limit[] {
+export function newAccountLimits(kind: "guest", ip: string): Limit[] {
   if (isLocalDb()) return [];
   return [
     { key: `${kind}:${ip}`, max: 10, windowMs: 3_600_000 },
@@ -105,33 +114,27 @@ export function newAccountLimits(kind: "signup" | "guest", ip: string): Limit[] 
   ];
 }
 
-/** Null when the address is already registered. */
-export async function createUser(db: Db, email: string, password: string): Promise<User | null> {
-  const [row] = await db.query<UserRow>(
-    "INSERT INTO users (email, password_hash) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING RETURNING id, email, is_guest, role",
-    [normaliseEmail(email), await hashPassword(password)],
-  );
-  return row ? toUser(row) : null;
-}
-
 /** A private throwaway workspace. Expired ones are cleared away here, so no
  *  scheduled job (which would keep the database awake) is needed. */
 export async function createGuest(db: Db): Promise<User> {
   await db.query("DELETE FROM users WHERE is_guest AND expires_at < now()");
   const [row] = await db.query<UserRow>(
-    `INSERT INTO users (email, is_guest, expires_at) VALUES ($1, true, now() + ($2::int * interval '1 day')) RETURNING id, email, is_guest, role`,
+    `INSERT INTO users (email, is_guest, expires_at) VALUES ($1, true, now() + ($2::int * interval '1 day')) RETURNING id, email, is_guest, role, must_change_password`,
     [`guest-${randomBytes(6).toString("hex")}@guest.invalid`, GUEST_DAYS],
   );
   return toUser(row!);
 }
 
-export async function checkCredentials(db: Db, email: string, password: string): Promise<User | null> {
-  const [row] = await db.query<UserRow & { password_hash: string | null }>(
-    "SELECT id, email, is_guest, role, password_hash FROM users WHERE email = $1 AND NOT is_guest",
+/** `disabled` is only known once the password is right, so it gives nothing away
+ *  about which addresses have accounts. */
+export async function checkCredentials(db: Db, email: string, password: string): Promise<(User & { disabled: boolean }) | null> {
+  const [row] = await db.query<UserRow & { password_hash: string | null; disabled: boolean }>(
+    `SELECT id, email, is_guest, role, must_change_password, password_hash, disabled_at IS NOT NULL AS disabled
+     FROM users WHERE email = $1 AND NOT is_guest`,
     [normaliseEmail(email)],
   );
   const ok = await verifyPassword(password, row?.password_hash ?? null);
-  return ok && row ? toUser(row) : null;
+  return ok && row ? { ...toUser(row), disabled: row.disabled } : null;
 }
 
 export async function startSession(db: Db, userId: string): Promise<string> {
@@ -162,11 +165,11 @@ export interface Session {
 export async function readSession(db: Db, token: string | null): Promise<Session | null> {
   if (!token) return null;
   const [row] = await db.query<UserRow & { ends_in_ms: number }>(
-    `SELECT u.id, u.email, u.is_guest, u.role,
+    `SELECT u.id, u.email, u.is_guest, u.role, u.must_change_password,
        (EXTRACT(EPOCH FROM LEAST(s.expires_at, s.last_active_at + ($2::int * interval '1 minute')) - now()) * 1000)::int AS ends_in_ms
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now() AND s.last_active_at > now() - ($2::int * interval '1 minute')
-       AND (u.expires_at IS NULL OR u.expires_at > now())`,
+       AND (u.expires_at IS NULL OR u.expires_at > now()) AND u.disabled_at IS NULL`,
     [hashToken(token), IDLE_MINUTES],
   );
   return row ? { user: toUser(row), endsInMs: row.ends_in_ms } : null;
@@ -208,24 +211,33 @@ export function sessionCookie(request: Request, token: string, maxAgeSec = SESSI
     .join("; ");
 }
 
-/** For the owner, who has no email service to send a reset link with. */
+export const newPassword = () => randomBytes(12).toString("base64url");
+
+/** A temporary password must be replaced at first sign-in. The seeded admin
+ *  address is the one exception, as the owner chose (ADR 0012). */
+export const mustChangeFor = (email: string) => normaliseEmail(email) !== ADMIN_EMAIL;
+
+/** For the owner, from the command line: there is no email service to send a
+ *  reset link with. */
 export async function resetPassword(db: Db, email: string): Promise<string | null> {
-  const password = randomBytes(12).toString("base64url");
-  const [row] = await db.query<{ id: string }>("UPDATE users SET password_hash = $2 WHERE email = $1 AND NOT is_guest RETURNING id", [
-    normaliseEmail(email),
-    await hashPassword(password),
-  ]);
+  const password = newPassword();
+  const [row] = await db.query<{ id: string }>(
+    "UPDATE users SET password_hash = $2, must_change_password = $3 WHERE email = $1 AND NOT is_guest RETURNING id",
+    [normaliseEmail(email), await hashPassword(password), mustChangeFor(email)],
+  );
   if (!row) return null;
   await db.query("DELETE FROM sessions WHERE user_id = $1", [row.id]);
   return password;
 }
 
-/** Creates the admin account if the address is free. It never changes one that
- *  exists, so a changed password survives the next setup. */
+/** Creates the admin account when there is no admin at all, so deleting it on
+ *  purpose is not undone by the next setup. It never changes an account. */
 export async function ensureAdmin(db: Db): Promise<"created" | "exists" | "taken"> {
-  const [found] = await db.query<{ role: string }>("SELECT role FROM users WHERE email = $1", [ADMIN_EMAIL]);
-  // Someone who signed up with the address is not handed the role.
-  if (found) return found.role === "admin" ? "exists" : "taken";
+  const [admin] = await db.query("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1");
+  if (admin) return "exists";
+  // An ordinary account with the address is not handed the role.
+  const [found] = await db.query("SELECT 1 FROM users WHERE email = $1", [ADMIN_EMAIL]);
+  if (found) return "taken";
   await db.query("INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'admin') ON CONFLICT (email) DO NOTHING", [
     ADMIN_EMAIL,
     await hashPassword(ADMIN_PASSWORD),
@@ -235,22 +247,8 @@ export async function ensureAdmin(db: Db): Promise<"created" | "exists" | "taken
 
 /** Signs out every other session, in case one is why the password is changing. */
 export async function changePassword(db: Db, userId: string, password: string, keepToken: string): Promise<void> {
-  await db.query("UPDATE users SET password_hash = $2 WHERE id = $1 AND NOT is_guest", [userId, await hashPassword(password)]);
+  await db.query("UPDATE users SET password_hash = $2, must_change_password = false WHERE id = $1 AND NOT is_guest", [userId, await hashPassword(password)]);
   await db.query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2", [userId, hashToken(keepToken)]);
-}
-
-export interface Account {
-  id: string;
-  email: string;
-  admin: boolean;
-  createdAt: string;
-}
-
-export async function listAccounts(db: Db): Promise<Account[]> {
-  const rows = await db.query<{ id: string; email: string; role: string; created_at: string | Date }>(
-    "SELECT id, email, role, created_at FROM users WHERE NOT is_guest ORDER BY email LIMIT 500",
-  );
-  return rows.map((r) => ({ id: r.id, email: r.email, admin: r.role === "admin", createdAt: new Date(r.created_at).toISOString() }));
 }
 
 /** Saving happens on every edit, so this is generous; it stops a loop. */

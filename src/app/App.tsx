@@ -4,6 +4,7 @@ import { LoginPage } from '../features/auth/pages/LoginPage'
 // Not lazy, though small: while a chunk loaded the dashboard would stay mounted,
 // and its URL sync would pull the address back to itself.
 import { ChangePasswordPage } from '../features/auth/pages/ChangePasswordPage'
+import { ChoosePasswordPage } from '../features/auth/pages/ChoosePasswordPage'
 import { UsersPage } from '../features/auth/pages/UsersPage'
 import { useAuth } from '../features/auth/data/authStore'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -17,6 +18,7 @@ function RequireAuth({ children }: { children: ReactElement }) {
   const user = useAuth((s) => s.user)
   const status = useAuth((s) => s.status)
   const restore = useAuth((s) => s.restore)
+  const mustChange = useAuth((s) => s.mustChange)
   const problem = useAuth((s) => s.problem)
   const location = useLocation()
 
@@ -26,6 +28,8 @@ function RequireAuth({ children }: { children: ReactElement }) {
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
+  // In place of every page, so no address leads around it.
+  if (mustChange) return <ChoosePasswordPage />
   return <CatalogGate>{children}</CatalogGate>
 }
 
@@ -64,7 +68,10 @@ export default function App() {
     // Outermost, so a crash in any screen (or in the router itself) lands on the
     // error page instead of a blank white window.
     <ErrorBoundary>
-      <BrowserRouter>
+      {/* Not transitions: React lets any other update go before one, and a board
+          still loading has a steady supply. A click on Password then changed the
+          address and left the dashboard on screen, for over 40s on a slow machine. */}
+      <BrowserRouter useTransitions={false}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route

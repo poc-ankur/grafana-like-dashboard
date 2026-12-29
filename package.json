@@ -18,6 +18,8 @@
     "verify": "npm run typecheck && npm run lint && npm run test && npm run test:e2e",
     "preview": "vite preview",
     "capture:showcase": "node scripts/capture-showcase.mjs",
+    "capture:docs": "node scripts/capture-docs.mjs",
+    "build:overview": "node scripts/build-overview.mjs",
     "build:icons": "node scripts/build-icons.mjs",
     "db:setup": "node scripts/db.mjs setup",
     "db:reset-password": "node scripts/db.mjs reset-password"

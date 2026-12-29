@@ -152,9 +152,11 @@ export function newPanelId(): string {
   return `p${Date.now().toString(36)}${counter.toString(36)}`;
 }
 
-/** Thresholds actually drawn: the panel's own, or the catalog's if it defers. */
+/** Thresholds actually drawn: the panel's own, each once however often it was
+ *  added, or the catalog's if it defers. */
 export function effectiveThresholds(spec: PanelSpec): PanelThreshold[] {
-  if (spec.options.thresholds.length > 0) return spec.options.thresholds;
+  const own = spec.options.thresholds;
+  if (own.length > 0) return own.filter((t, i) => own.findIndex((o) => o.level === t.level && o.value === t.value) === i);
   if (!spec.options.useCatalogThresholds) return [];
   const field = getField(spec.query.stream, spec.query.field);
   const out: PanelThreshold[] = [];

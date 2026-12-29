@@ -15,6 +15,8 @@ export interface SessionUser {
   email: string
   guest: boolean
   admin: boolean
+  /** Has a temporary password, so may only replace it or sign out. */
+  mustChangePassword: boolean
 }
 
 interface SessionReply {
@@ -30,6 +32,8 @@ interface AuthState {
   guest: boolean
   /** May manage other accounts. The server checks too. */
   admin: boolean
+  /** Signed in with a temporary password that still has to be replaced. */
+  mustChange: boolean
   /** When the session ends if left alone, or null without one. */
   endsAt: number | null
   /** 'checking' until the server has said who this is. */
@@ -39,7 +43,6 @@ interface AuthState {
   restore: () => Promise<void>
   /** Each resolves to null on success, or to the sentence to show. */
   login: (email: string, password: string) => Promise<string | null>
-  signup: (email: string, password: string) => Promise<string | null>
   startDemo: () => Promise<string | null>
   changePassword: (current: string, next: string) => Promise<string | null>
   /** Someone is using the app: keeps the session from idling out. */
@@ -51,7 +54,7 @@ interface AuthState {
 }
 
 /** The server words what is wrong with an email or password. The rest is ours. */
-const SERVER_WORDS = new Set(['invalid', 'wrong_credentials', 'email_taken'])
+const SERVER_WORDS = new Set(['invalid', 'wrong_credentials', 'disabled'])
 
 function refusal(error: ApiError): string {
   if (error.serverText && error.code && SERVER_WORDS.has(error.code)) return error.serverText
@@ -66,12 +69,12 @@ export const useAuth = create<AuthState>((set, get) => {
   /** Signing in or out makes an earlier, slower "who am I" out of date. */
   let changes = 0
 
-  async function enter(action: 'login' | 'signup' | 'guest', body?: object): Promise<string | null> {
+  async function enter(action: 'login' | 'guest', body?: object): Promise<string | null> {
     const reply = await request<SessionReply & { user: SessionUser }>(`/api/auth?action=${action}`, { method: 'POST', body })
     if (!reply.ok) return refusal(reply.error)
     changes++
     const { user } = reply.data
-    set({ user: nameOf(user), guest: user.guest, admin: user.admin, endsAt: endsAt(reply.data), status: 'ready', problem: null })
+    set({ user: nameOf(user), guest: user.guest, admin: user.admin, mustChange: user.mustChangePassword ?? false, endsAt: endsAt(reply.data), status: 'ready', problem: null })
     return null
   }
 
@@ -79,6 +82,7 @@ export const useAuth = create<AuthState>((set, get) => {
     user: null,
     guest: false,
     admin: false,
+    mustChange: false,
     endsAt: null,
     status: 'checking',
     problem: null,
@@ -90,14 +94,15 @@ export const useAuth = create<AuthState>((set, get) => {
       if (asked !== changes) return
       if (!reply.ok) return set({ status: 'unreachable', problem: reply.error })
       const { user } = reply.data
-      set({ user: nameOf(user), guest: user?.guest ?? false, admin: user?.admin ?? false, endsAt: endsAt(reply.data), status: 'ready', problem: null })
+      set({ user: nameOf(user), guest: user?.guest ?? false, admin: user?.admin ?? false, mustChange: user?.mustChangePassword ?? false, endsAt: endsAt(reply.data), status: 'ready', problem: null })
     },
     login: (email, password) => enter('login', { email, password }),
-    signup: (email, password) => enter('signup', { email, password }),
     startDemo: () => enter('guest'),
     changePassword: async (current, next) => {
       const reply = await request('/api/auth?action=password', { method: 'POST', body: { current, next } })
-      return reply.ok ? null : refusal(reply.error)
+      if (!reply.ok) return refusal(reply.error)
+      set({ mustChange: false })
+      return null
     },
     stillHere: async () => {
       if (!get().user) return
@@ -119,7 +124,7 @@ export const useAuth = create<AuthState>((set, get) => {
       changes++
       const reply = await request('/api/auth?action=logout', { method: 'POST' })
       if (!reply.ok) return false
-      set({ user: null, admin: false, endsAt: null })
+      set({ user: null, admin: false, mustChange: false, endsAt: null })
       return true
     },
   }

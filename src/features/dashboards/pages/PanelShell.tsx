@@ -138,9 +138,14 @@ function FreshnessBadge({ freshness }: { freshness: Freshness }) {
 
   if (freshness.stale) {
     return (
-      <Chip tone="warn" dot={false} className="shrink-0">
-        <Icon name="clock" className="text-[10px]" />
-        stale · last data {label}
+      <Chip tone="warn" dot={false} className="shrink-0 @max-[200px]:px-1.5 @max-[200px]:text-[11px]">
+        <span className="inline-flex @max-[200px]:hidden">
+          <Icon name="clock" className="text-[10px]" />
+        </span>
+        <span>
+          stale · <span className="@max-[200px]:sr-only">last data </span>
+          {label}
+        </span>
       </Chip>
     );
   }
@@ -169,6 +174,9 @@ export function PanelShell({
   ai,
   dragGrip,
 }: PanelShellProps) {
+  // Too long to share a line with the title on a narrow panel, and never hidden
+  // to save room: there it takes the line below the title instead.
+  const staleBadge = result.status === "ok" && !result.refreshFailed && result.freshness.stale;
   const body = fill ? "min-h-0 flex-1 overflow-hidden @container" : "@container";
 
   return (
@@ -189,10 +197,11 @@ export function PanelShell({
         className={
           "panel-head mb-3 flex items-start justify-between gap-2" +
           (actions ? " pr-12" : "") +
+          (staleBadge ? " @max-[380px]:flex-wrap @max-[380px]:gap-y-1" : "") +
           (dragGrip ? " cursor-grab touch-none select-none active:cursor-grabbing" : "")
         }
       >
-        <div className="min-w-0">
+        <div className={"min-w-0" + (staleBadge ? " @max-[380px]:basis-full" : "")}>
           <div className="flex min-w-0 items-center gap-1.5">
             {/* A mouse gets the grab cursor over the header; a finger gets this. */}
             {dragGrip && <Icon name="grip" className="panel-grip shrink-0 text-[12px] text-muted" />}

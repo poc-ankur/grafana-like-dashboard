@@ -72,7 +72,8 @@ function OpenDialog({ onSignedIn, onStartOver }: SessionDialogProps) {
       () => login(user ?? '', password),
       () => {
         sessionRestored()
-        void resumeSaves()
+        // A temporary password cannot save; what is held waits for the new one.
+        if (!useAuth.getState().mustChange) void resumeSaves()
         onSignedIn()
       },
     )
@@ -120,7 +121,7 @@ function OpenDialog({ onSignedIn, onStartOver }: SessionDialogProps) {
                 Start a new demo
               </button>
               <button type="button" className={secondary} onClick={() => onStartOver('/login')}>
-                Sign in or create an account
+                Go to sign in
               </button>
               <button type="button" className={secondary} onClick={stopAsking}>
                 Not now

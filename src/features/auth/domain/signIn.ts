@@ -19,15 +19,20 @@ export interface FieldErrors {
   password?: string
 }
 
+/** Null when the address is usable. */
+export function validateEmail(email: string): string | null {
+  const trimmed = email.trim()
+  if (!trimmed) return 'Enter your email.'
+  return EMAIL_RE.test(trimmed) ? null : 'Enter a valid email address.'
+}
+
 /** Per-field validation, so each message sits next to (and is announced with)
  *  the field it is about, rather than one line covering both. */
-export function validateSignIn(email: string, password: string, creating = false): FieldErrors {
+export function validateSignIn(email: string, password: string): FieldErrors {
   const errors: FieldErrors = {}
-  const trimmed = email.trim()
-  if (!trimmed) errors.email = 'Enter your email.'
-  else if (!EMAIL_RE.test(trimmed)) errors.email = 'Enter a valid email address.'
+  const problem = validateEmail(email)
+  if (problem) errors.email = problem
   if (!password.trim()) errors.password = 'Enter your password.'
-  else if (creating && password.length < MIN_PASSWORD) errors.password = `Use at least ${MIN_PASSWORD} characters.`
   return errors
 }
 

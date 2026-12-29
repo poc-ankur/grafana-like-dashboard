@@ -2,7 +2,7 @@
  *  distribution so one old reading can't stretch every group's scale. */
 
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeSnapshotRow } from '../../../test/factories'
 import { BoxPlotBody } from './BoxPlotBody'
 
@@ -54,6 +54,17 @@ describe('BoxPlotBody', () => {
       render(<BoxPlotBody rows={rows} groupBy="region" unit="°C" decimals={0} />)
       expect(screen.getByText('60 °C')).toBeInTheDocument()
       expect(screen.getByText('20 °C')).toBeInTheDocument()
+    })
+
+    // Regression: with one device in scope the highest and lowest values are the
+    // same, and the axis drew that label twice in one place, which React reports
+    // as two children with the same key.
+    it('labels a single value once', () => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      render(<BoxPlotBody rows={[makeSnapshotRow({ value: 61.2, stale: false })]} groupBy="region" unit="°C" decimals={1} />)
+      expect(screen.getAllByText('61.2 °C')).toHaveLength(1)
+      expect(errors).not.toHaveBeenCalled()
+      errors.mockRestore()
     })
 
     it("writes each group's median under its name", () => {

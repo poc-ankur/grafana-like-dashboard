@@ -339,7 +339,9 @@ describe('PanelShell — every device silent for the whole window', () => {
         {() => <p>chart body</p>}
       </PanelShell>,
     )
-    expect(screen.getByText(/stale · last data 3h ago/)).toBeVisible()
+    const badge = screen.getByText(/^stale ·/)
+    expect(badge).toBeVisible()
+    expect(badge).toHaveTextContent('stale · last data 3h ago')
     expect(screen.getByText('400/400 not reporting')).toBeVisible()
     expect(screen.getByText(/All 400 devices in scope have been silent/)).toBeVisible()
     // Nothing is drawn, and no empty-state copy claims the window simply had no readings.

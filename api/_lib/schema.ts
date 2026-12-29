@@ -128,6 +128,20 @@ const ACCOUNTS: readonly string[] = [
   `UPDATE sessions SET expires_at = LEAST(expires_at, now() + interval '2 hours')`,
 ];
 
+/** Accounts an admin manages (ADR 0012). The history holds addresses as text,
+ *  not links to users, so it survives an account being deleted. */
+const USER_MANAGEMENT: readonly string[] = [
+  `ALTER TABLE users ADD COLUMN disabled_at timestamptz`,
+  `ALTER TABLE users ADD COLUMN must_change_password boolean NOT NULL DEFAULT false`,
+  `CREATE TABLE admin_events (
+     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+     at timestamptz NOT NULL DEFAULT now(),
+     admin_email text NOT NULL,
+     action text NOT NULL CHECK (action IN ('add', 'role', 'disable', 'enable', 'delete', 'reset')),
+     user_email text NOT NULL,
+     role text CHECK (role IN ('user', 'admin')))`,
+];
+
 export interface Migration {
   id: number;
   name: string;
@@ -141,6 +155,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { id: 2, name: "integrity", statements: INTEGRITY },
   { id: 3, name: "device-count", statements: DEVICE_COUNT },
   { id: 4, name: "accounts", statements: ACCOUNTS },
+  { id: 5, name: "user-management", statements: USER_MANAGEMENT },
 ];
 
 /** Applies what has not run yet and returns their names. */

@@ -6,6 +6,9 @@ the formats each role produces.
 
 ## The system
 
+- [development.md](development.md) — setup, architecture, decisions, deployment, tests
+- [overview.html](overview.html) — the README as one page for presenting; open it from
+  disk, and rebuild it with `npm run build:overview`
 - [architecture.md](architecture.md) — architecture of the proof of concept, and a
   proposed production design
 - [how-ai-works.md](how-ai-works.md) — the assistant in plain English

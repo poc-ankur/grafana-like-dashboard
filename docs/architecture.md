@@ -13,24 +13,24 @@ BytePrism is a dashboard for fleets of connected electric vehicles and related e
 1. **Asking for a chart should be faster than configuring one.** You type a sentence; a form editor remains for precise changes.
 2. **A dashboard should never mislead about its own data.** A device that stopped reporting is counted and labelled, and left out of averages. It is never drawn as a healthy flat line.
 
-The proof of concept (POC) is a web application that runs almost entirely in the browser. Its data is **simulated**: there are no real devices, no database and no real login. The one server piece is a small optional function that talks to an AI model.
+The proof of concept (POC) is a web application with a small server and a Postgres database behind it. Accounts, dashboards and conversations are real and saved. The telemetry is **simulated**: there are no real devices. An optional function talks to an AI model.
 
-![The main dashboard](images/02-dashboard-board.png)
+![The main dashboard](images/app/02-board.jpg)
 
 ## 2. What the POC does
 
 | Capability | What the user gets |
 | --- | --- |
-| Dashboards | Add, edit, delete, drag and resize panels; 19 chart types; layout is saved in the browser |
+| Dashboards | Add, edit, delete, drag and resize panels; 19 chart types; layout is saved to the account |
 | Four views | Orbit, Ledger, Topology and Board show the same panels and data in different layouts |
 | Scope | Project, device, region and time range apply to every panel and are kept in the web address |
 | Assistant | Create and refine panels by typing, ask questions about the data, change what is shown, delete with confirmation |
 | Honest data | Loading, three kinds of "empty", error and stale are all shown differently |
 | Access | Keyboard-operable grid, command palette (Ctrl+K), light and dark themes |
 
-| Sign in (demo only) | Orbit view |
+| Sign in | Orbit view |
 | --- | --- |
-| ![Sign-in page](images/01-sign-in.png) | ![Orbit view](images/03-dashboard-orbit.png) |
+| ![Sign-in page](images/app/01-sign-in.jpg) | ![Orbit view](images/app/03-orbit.jpg) |
 
 ---
 
@@ -73,10 +73,11 @@ src/
     data/              stores, persistence, migrations
     domain/            pure logic and schemas (no React, no browser, no I/O)
     pages/             React components
-  shared/              charts, query + Worker, catalog, scope, analytics, design
+  shared/              charts, query, storage, catalog, scope, analytics, design
 api/
   assistant.ts         the edge function
-  _lib/                its rules and provider formats, tested separately
+  auth, catalog, query, workspace, health   the Node functions
+  _lib/                their rules, tested separately; engine/ simulates telemetry
 e2e/                   Playwright journeys
 ```
 
@@ -109,13 +110,13 @@ Two rules hold the structure together, and `src/architecture.test.ts` checks the
 
 1. A panel combines its `PanelSpec` with the current scope and time range into a request.
 2. `useQuery` cancels any older request from the same panel, so a slow old answer cannot overwrite a newer one.
-3. The query client sends one request at a time to the Worker, high-priority ones first.
-4. The Worker selects devices, generates readings, aggregates them and downsamples them (LTTB, which keeps spikes).
+3. The query client sends up to six requests at a time to the server, high-priority ones first.
+4. The server selects devices, generates readings, aggregates them and downsamples them (LTTB, which keeps spikes).
 5. The result returns with freshness information, including how many devices are silent.
 
 **Simulated data.** A reading is calculated from device, stream, field and time, so any time window can be asked for and gives the same numbers each time. The catalog (`src/shared/catalog/`) defines seven projects (two-wheelers, trucks, battery storage, a platform project) and their streams. Scripted situations, such as silent devices, are built into the data so that every state can be seen.
 
-**The swap point.** `src/app/dependencies.ts` is where data access is wired. A real backend would replace the Worker behind the same request and result types.
+**The swap point.** `src/app/dependencies.ts` is where data access is wired. Real telemetry would replace the simulated readings behind the same request and result types.
 
 ## 8. AI assistant (summary)
 
@@ -138,7 +139,8 @@ Full explanation: [How AI works in BytePrism](how-ai-works.md).
 | Device IDs removed before sending | `features/ai/domain/intent.ts` | Pattern and catalog based; other sensitive free text is sent as typed |
 | Rate limit: 20 a minute per IP, 400 a day | `api/_lib/assistant.ts` | Held in one instance's memory; resets on a cold start |
 | 10-second upstream timeout, at most 2 attempts | `api/assistant.ts` | none known |
-| Sign-in | `features/auth` | **Mock.** Any email and password are accepted |
+| Sign-in: hashed passwords, HttpOnly session cookie, 2 hour sessions, 15 minute idle limit, attempt limits | `api/auth.ts`, `api/_lib/auth.ts` | No single sign-on or two-step sign-in. Telemetry and the catalog can be read without signing in |
+| Admin actions checked by the server and recorded | `api/_lib/admin.ts` | The history is kept in the same database, so it is not tamper-proof |
 
 CI (`.github/workflows/ci.yml`) runs `npm run verify` (type check, lint, unit, component and end-to-end tests). `vercel.json` sends every app route to `index.html`.
 
@@ -148,7 +150,7 @@ CI (`.github/workflows/ci.yml`) runs `npm run verify` (type check, lint, unit, c
 | --- | --- |
 | "Silent" counts differ between places | A device is stale after three missed reports of the stream being shown. The Orbit header counts heartbeats (every 60 s) while a battery panel counts battery readings (every 10 s), so the two show different numbers (20 and 59 in the screenshots) |
 | Data is simulated | No statement about real ingestion or query performance can be made from the POC |
-| Accounts have no roles or sharing | Each user sees their own dashboards; the fleet data is the same for everyone |
+| No per-fleet access or sharing | There are two roles, Admin and User. Each user sees their own dashboards; every user sees every fleet |
 | Free plans | The database sleeps when idle, so the first request is slow |
 | Frame-time target not met at 24 panels | Measured at 33 to 334 ms against a target of 16.7 ms (p95); needs a performance pass |
 | Rate limit is per instance | Add a platform firewall rule before any public use with a paid key |
