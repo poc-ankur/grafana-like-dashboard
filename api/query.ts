@@ -50,6 +50,7 @@ const requestSchema = z
     groupBy: z.enum(["fleet", "region", "model", "firmware", "cohort", "device"]).optional(),
     maxPoints: z.number().int().min(1).max(1000).optional(),
     seriesLimit: z.number().int().min(1).max(5000).optional(),
+    rowOrder: z.literal("stale-first").optional(),
     size: z.strictObject({ stream: name, field: name }).optional(),
   })
   .refine((r) => r.to >= r.from && r.to - r.from <= MAX_WINDOW_MS, "window out of range")

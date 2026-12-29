@@ -36,3 +36,11 @@ describe('FunnelBody', () => {
     expect(container).toBeEmptyDOMElement()
   })
 })
+
+describe('FunnelBody exact counts', () => {
+  it('drops the "≈" when the rows cover every reporting device', () => {
+    const rows = [makeSnapshotRow({ deviceId: 'a' }), makeSnapshotRow({ deviceId: 'b' })]
+    render(<FunnelBody rows={rows} freshness={makeFreshness({ totalCount: 3, staleCount: 1 })} thresholds={[]} />)
+    expect(screen.queryByText(/≈/)).not.toBeInTheDocument()
+  })
+})

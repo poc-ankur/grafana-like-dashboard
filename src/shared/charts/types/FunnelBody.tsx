@@ -1,12 +1,9 @@
 /**
  * Device health funnel — in fleet → reporting → within thresholds →
  * healthy. "In fleet" and "reporting" are scope-wide ground truth, from
- * `freshness.totalCount`/`staleCount`, not the row sample (snapshot queries
- * cap at 200 rows; a 1,200-device fleet must not show a sample's count
- * dressed up as the real one). The last two stages *are* estimated — the
- * sampled rows' own proportion, applied to the reporting count — since a
- * per-device threshold and health breakdown for the full fleet isn't
- * something a single query returns. Labelled "≈" for exactly that reason.
+ * `freshness.totalCount`/`staleCount`, not from counting rows. The last two
+ * stages come from the rows; if those cover only part of the reporting fleet,
+ * their proportion is applied to it and labelled "≈".
  */
 
 import type { ChartProps } from "./shared";
@@ -28,6 +25,8 @@ export function FunnelBody({ rows, freshness, thresholds }: Pick<ChartProps, "ro
   const sampleSize = sample.length;
   const fraction = (count: number) => (sampleSize > 0 ? count / sampleSize : 0);
 
+  const approx = sampleSize < reporting;
+
   const lowestThreshold = thresholds.reduce<number | null>((min, t) => (min === null || t.value < min ? t.value : min), null);
   const withinThresholdsSample = lowestThreshold === null ? sampleSize : sample.filter((r) => r.value < lowestThreshold).length;
   const healthySample = sample.filter((r) => r.health === "live").length;
@@ -35,8 +34,8 @@ export function FunnelBody({ rows, freshness, thresholds }: Pick<ChartProps, "ro
   const stages: Stage[] = [
     { label: "In fleet", count: total, approx: false },
     { label: "Reporting", count: reporting, approx: false },
-    { label: "Within thresholds", count: Math.round(reporting * fraction(withinThresholdsSample)), approx: true },
-    { label: "Healthy", count: Math.round(reporting * fraction(healthySample)), approx: true },
+    { label: "Within thresholds", count: Math.round(reporting * fraction(withinThresholdsSample)), approx },
+    { label: "Healthy", count: Math.round(reporting * fraction(healthySample)), approx },
   ];
   const max = stages[0]!.count || 1;
 

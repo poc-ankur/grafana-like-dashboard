@@ -1,10 +1,8 @@
 /**
- * Treemap — share of a value (summed from the queried sample) by region,
+ * Treemap — share of a summed value by region,
  * model or firmware, area-proportional via a slice-and-dice layout (see
- * layoutTreemap in ./helpers). Built from the same sample every snapshot
- * query caps at 200 rows, the same limit Funnel is explicit about — this
- * panel says so in its own caption rather than imply it covers the whole
- * fleet.
+ * layoutTreemap in ./helpers). Stale readings are left out of the sum. The
+ * caption says "sampled" only when the rows do not cover the whole fleet.
  */
 
 import type { ChartProps } from "./shared";
@@ -15,8 +13,8 @@ import { groupRows, layoutTreemap } from "./helpers";
 /** Strongest for the largest share. All three keep ink text readable. */
 const RAMP = ["--color-ramp-3", "--color-ramp-2", "--color-ramp-1"];
 
-export function TreemapBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, "rows" | "groupBy" | "unit" | "decimals">) {
-  const groups = groupRows(rows, groupBy)
+export function TreemapBody({ rows, groupBy, unit, decimals, freshness }: Pick<ChartProps, "rows" | "groupBy" | "unit" | "decimals"> & Partial<Pick<ChartProps, "freshness">>) {
+  const groups = groupRows(rows.filter((r) => !r.stale), groupBy)
     .map((g) => ({ key: g.key, value: g.rows.reduce((sum, r) => sum + r.value, 0), count: g.rows.length }))
     .filter((g) => g.value > 0)
     .sort((a, b) => b.value - a.value);
@@ -26,6 +24,8 @@ export function TreemapBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
   const rects = layoutTreemap(groups, 0, 0, 100, 60);
   const total = groups.reduce((sum, g) => sum + g.value, 0);
   const sampleSize = groups.reduce((sum, g) => sum + g.count, 0);
+
+  const sampled = freshness === undefined || freshness.totalCount > rows.length;
 
   return (
     <div className="flex h-full flex-col @container">
@@ -59,7 +59,7 @@ export function TreemapBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
         ))}
       </svg>
       <p className="mt-1.5 text-[12px] text-muted">
-        {formatValue(total, unit, decimals)} across {sampleSize} sampled device{sampleSize === 1 ? "" : "s"}
+        {formatValue(total, unit, decimals)} across {sampleSize.toLocaleString()} {sampled ? "sampled " : ""}device{sampleSize === 1 ? "" : "s"}
       </p>
     </div>
   );

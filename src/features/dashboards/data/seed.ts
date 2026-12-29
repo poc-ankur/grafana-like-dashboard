@@ -292,7 +292,7 @@ function fleetOverview(): Dashboard {
       createdBy: "seed",
     }),
     makePanel({
-      title: "Reporting uptime",
+      title: "Reporting periods",
       viz: "uptimeStrip",
       stream: "device_shadow",
       field: "online",
@@ -390,7 +390,7 @@ function fleetOverview(): Dashboard {
       "Motor temperature range": { x: 7, y: 42, w: 5, h: 8 },
       "Overheating by time": { x: 0, y: 50, w: 5, h: 6 },
       "Controller temperature by model": { x: 5, y: 50, w: 4, h: 6 },
-      "Reporting uptime": { x: 9, y: 50, w: 3, h: 6 },
+      "Reporting periods": { x: 9, y: 50, w: 3, h: 6 },
     },
   };
   // Fleet and connectivity panels, added with the Bytebeam terminology pass.

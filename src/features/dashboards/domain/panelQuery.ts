@@ -66,5 +66,6 @@ export function buildPanelRequest(spec: PanelSpec, ctx: ScopeContext): QueryRequ
     groupBy: effectiveDevice ? undefined : (spec.query.groupBy ?? undefined),
     maxPoints: spec.viz === "stat" || spec.viz === "gauge" ? 90 : 360,
     seriesLimit: snapshot ? (spec.viz === "table" ? TABLE_ROW_LIMIT : DISTRIBUTION_ROW_LIMIT) : 6,
+    rowOrder: spec.viz === "table" ? "stale-first" : undefined,
   };
 }

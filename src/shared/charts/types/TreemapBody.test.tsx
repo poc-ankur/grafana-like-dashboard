@@ -3,7 +3,7 @@
 
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { makeSnapshotRow } from '../../../test/factories'
+import { makeFreshness, makeSnapshotRow } from '../../../test/factories'
 import { TreemapBody } from './TreemapBody'
 
 describe('TreemapBody', () => {
@@ -31,5 +31,19 @@ describe('TreemapBody', () => {
     const rows = [makeSnapshotRow({ stale: true })]
     const { container } = render(<TreemapBody rows={rows} groupBy="region" decimals={1} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('TreemapBody honesty', () => {
+  it('does not say "sampled" when the rows cover the fleet', () => {
+    const rows = [makeSnapshotRow({ region: 'Delhi', value: 30 })]
+    render(<TreemapBody rows={rows} groupBy="region" decimals={1} freshness={makeFreshness({ totalCount: 1 })} />)
+    expect(screen.getByText(/across 1 device$/)).toBeVisible()
+  })
+
+  it('leaves stale readings out of the total when ungrouped', () => {
+    const rows = [makeSnapshotRow({ deviceId: 'a', value: 30 }), makeSnapshotRow({ deviceId: 'b', value: 99, stale: true, health: 'dead' })]
+    render(<TreemapBody rows={rows} decimals={0} />)
+    expect(screen.getByText(/^30 across 1 /)).toBeVisible()
   })
 })

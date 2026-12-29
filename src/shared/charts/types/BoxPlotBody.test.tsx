@@ -79,3 +79,11 @@ describe('BoxPlotBody', () => {
     })
   })
 })
+
+describe('BoxPlotBody stale readings', () => {
+  it('draws no box for them when ungrouped', () => {
+    const rows = [makeSnapshotRow({ deviceId: 'a' }), makeSnapshotRow({ deviceId: 'b', stale: true, health: 'dead' })]
+    render(<BoxPlotBody rows={rows} decimals={0} />)
+    expect(screen.getByRole('img', { name: /1 groups/ })).toBeInTheDocument()
+  })
+})

@@ -61,3 +61,11 @@ describe('EnergyBridgeBody', () => {
     expect(container.querySelector('ul')!.className).not.toContain('text-[10px]')
   })
 })
+
+describe('EnergyBridgeBody stale readings', () => {
+  it('leaves them out of the total when ungrouped', () => {
+    const rows = [makeSnapshotRow({ deviceId: 'a', value: 30 }), makeSnapshotRow({ deviceId: 'b', value: 99, stale: true, health: 'dead' })]
+    render(<EnergyBridgeBody rows={rows} decimals={0} />)
+    expect(screen.getByText('30')).toBeVisible()
+  })
+})

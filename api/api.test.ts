@@ -85,6 +85,10 @@ describe('readings', () => {
     expect(served.freshness).toEqual(direct.freshness)
   })
 
+  it('accepts the row order a table asks for', async () => {
+    expect((await ask({ ...base, mode: 'snapshot', seriesLimit: 200, rowOrder: 'stale-first' })).status).toBe(200)
+  })
+
   it('carries a map’s typed arrays across unchanged', async () => {
     const served = decodeResponse(await (await ask({ ...base, mode: 'track', maxPoints: 5 })).json())
     if (served.status !== 'ok' || !served.track) throw new Error('expected a track')

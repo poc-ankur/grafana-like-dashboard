@@ -514,3 +514,21 @@ describe("review nits", () => {
     expect(out.rows).toHaveLength(1200);
   });
 });
+
+describe("a capped table picks its rows stale first", () => {
+  it("keeps a stale device that sits past the cap in ID order", () => {
+    vi.mocked(selectDevices).mockReturnValueOnce([
+      fakeDevice({ id: "LIVE-1", health: "live", silentForSec: 5 }),
+      fakeDevice({ id: "LIVE-2", health: "live", silentForSec: 5 }),
+      fakeDevice({ id: "DEAD-1", health: "dead", silentForSec: 8 * 3600 }),
+    ]);
+
+    const res = handle(
+      { mode: "snapshot", stream: "battery", fields: ["cell_temp_max_c"], fleetId: "zypp-del", from: NOW - 3_600_000, to: NOW, seriesLimit: 2, rowOrder: "stale-first" },
+      null,
+    );
+
+    if (res.status !== "ok") throw new Error("expected ok");
+    expect(res.rows.map((r) => r.deviceId)).toEqual(["DEAD-1", "LIVE-1"]);
+  });
+});

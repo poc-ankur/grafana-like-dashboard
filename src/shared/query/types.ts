@@ -47,6 +47,9 @@ export interface QueryRequest {
   maxPoints?: number;
   /** Cap on returned series (timeseries) or rows (snapshot). */
   seriesLimit?: number;
+  /** Snapshot mode: which rows survive `seriesLimit`. Omit for device order;
+   *  "stale-first" puts silent devices first, then the oldest reading. */
+  rowOrder?: "stale-first";
   /** Track mode only: a second reading, drawn as marker size. */
   size?: { stream: string; field: string };
 }

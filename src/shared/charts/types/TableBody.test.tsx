@@ -3,7 +3,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { makeSnapshotRow } from '../../../test/factories'
+import { makeFreshness, makeSnapshotRow } from '../../../test/factories'
 import { TableBody } from './TableBody'
 
 describe('TableBody', () => {
@@ -49,5 +49,19 @@ describe('TableBody', () => {
     render(<TableBody rows={rows} decimals={1} thresholds={[]} onPickDevice={vi.fn()} />)
     expect(screen.getAllByRole('row')).toHaveLength(61) // 60 body rows + header
     expect(screen.getByRole('button', { name: 'DEAD-1' })).toBeInTheDocument()
+  })
+})
+
+describe('TableBody cut-off note', () => {
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => makeSnapshotRow({ deviceId: `D-${i}` }))
+
+  it('counts the devices left out against the whole fleet, not the rows fetched', () => {
+    render(<TableBody rows={rows(200)} freshness={makeFreshness({ totalCount: 1200 })} decimals={1} thresholds={[]} onPickDevice={vi.fn()} />)
+    expect(screen.getByText('60 of 1,200 devices, stale first')).toBeVisible()
+  })
+
+  it('says nothing when every device is shown', () => {
+    render(<TableBody rows={rows(60)} freshness={makeFreshness({ totalCount: 60 })} decimals={1} thresholds={[]} onPickDevice={vi.fn()} />)
+    expect(screen.queryByText(/stale first/)).not.toBeInTheDocument()
   })
 })
