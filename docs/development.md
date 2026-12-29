@@ -417,6 +417,13 @@ contrast        every token pair the chrome draws clears WCAG, both themes
 - The Map panel shows India only, on bundled outlines: no streets or place
   names, no geofences, no heatmap layer (ADR 0005). Outlines are credited to
   DataMeet (CC BY 4.0) and rebuilt with `scripts/build-india-outline.mjs`.
+- Only Bengaluru scooters follow streets; Delhi and Pune ones drift around a
+  home point. Their ten loops are adapted from
+  [uplink](https://github.com/bytebeamio/uplink) (Apache License 2.0, copy in
+  `db/seed/LICENSE-uplink.txt`) with `scripts/build-city-loops.mjs`. The roads
+  appear to come from OpenStreetMap (© OpenStreetMap contributors). Position,
+  speed, status and drive mode agree with each other; motor and trip readings
+  are still generated separately.
 - A model is used only once `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY` is set on
   the host; without one the demo uses built-in matching. The rate limit is per
   function instance, so for a real cap add a Vercel Firewall rule (see

@@ -2,6 +2,7 @@
 
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createLocalDb, openLocalDb } from '../db/local.js'
+import { seedCatalog } from '../db/seed/catalog.js'
 import { seedDatabase } from '../db/seed/write.js'
 import { ensureCatalog, VERSION_CHECK_MS } from './_lib/catalog.js'
 import type { Db } from './_lib/db.js'
@@ -29,9 +30,20 @@ describe('migrations', () => {
     await seedDatabase(older)
     // Those databases stored a device count on each project.
     await older.query(`UPDATE projects SET data = data || '{"size":1}'`)
-    await expect(migrateSchema(older)).resolves.toEqual(['baseline', 'integrity', 'device-count', 'accounts', 'user-management'])
+    await expect(migrateSchema(older)).resolves.toEqual(['baseline', 'integrity', 'device-count', 'accounts', 'user-management', 'city-loops'])
     expect(await older.query("SELECT id FROM projects WHERE data ? 'size'")).toEqual([])
     expect((await older.query<{ n: number }>('SELECT count(*)::int AS n FROM devices'))[0]!.n).toBeGreaterThan(0)
+  }, 60_000)
+
+  it('give a database seeded before the scooter loops the same ones a new one gets', async () => {
+    const older = openLocalDb()
+    await migrateSchema(older, MIGRATIONS.slice(0, 5))
+    const { routes, ...rest } = seedCatalog()
+    await seedDatabase(older, { ...rest, routes: Object.fromEntries(Object.entries(routes).filter(([name]) => !name.includes('/'))) })
+    await expect(migrateSchema(older)).resolves.toEqual(['city-loops'])
+    const stored = await older.query<{ name: string; data: unknown }>('SELECT name, data FROM routes ORDER BY position')
+    // Same order too: a scooter picks its loop by number.
+    expect(stored.map((r) => [r.name, r.data])).toEqual(Object.entries(routes))
   }, 60_000)
 
   it('leave nothing behind when one fails part way', async () => {

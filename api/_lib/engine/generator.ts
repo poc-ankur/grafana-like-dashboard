@@ -15,6 +15,7 @@
 import { getFleet, otaPlanFor, ROLLOUTS, type Device } from "../../../src/shared/catalog/fleet.js";
 import { getField, getStream, sends, type FieldSpec, type StreamSpec } from "../../../src/shared/catalog/streams.js";
 import { FREIGHT_FLEET_ID } from "../../../src/shared/catalog/routes.js";
+import { cityRider } from "./cityRides.js";
 import { movementAt } from "./movement.js";
 import { fbm, hashString, noiseAt } from "./prng.js";
 import { connectivityAt, dataGapStart, lastSeenAt } from "./reporting.js";
@@ -56,6 +57,8 @@ function gpsAt(device: Device, axis: 0 | 1, t: number): number {
     const at = movementAt(device, t);
     return axis === 0 ? at.lat : at.lon;
   }
+  const rider = cityRider(device);
+  if (rider) return rider.placeAt(t)[axis];
   const seed = seedFor(device, "gps", axis === 0 ? "lat" : "lon");
   const corridor = CORRIDORS[device.region];
   if (corridor) {
@@ -110,6 +113,10 @@ export function makeSampler(device: Device, stream: string, field: FieldSpec, no
   }
   if (device.fleetId === FREIGHT_FLEET_ID && stream === "haul_trip" && field.key === "speed_kmph") {
     return (t) => movementAt(device, t).speedKmph;
+  }
+  if (stream === "vehicle" && field.key === "speed_kmph") {
+    const rider = cityRider(device);
+    if (rider) return rider.speedAt;
   }
   // The shadow mirrors the BMS: one device must never report two SOCs.
   if (stream === "device_shadow" && field.key === "soc_pct") {
@@ -370,6 +377,9 @@ const STATUS_BY_CLASS: Partial<Record<Device["deviceClass"], readonly string[]>>
   action_dispatcher: ["active", "idle", "fault"],
 };
 
+/** The state that means "on the move", for the fields that report one. */
+const MOVING_STATE: Record<string, string | undefined> = { "device_shadow.status": "active", "vehicle.mode": "ride" };
+
 /** Enum fields resolve to a state index, stable over short stretches of time. */
 export function sampleEnum(device: Device, stream: string, field: FieldSpec, t: number, now = t): number {
   const values = field.values ?? [];
@@ -380,6 +390,13 @@ export function sampleEnum(device: Device, stream: string, field: FieldSpec, t: 
   const bucket = Math.floor(t / 480_000);
   const r = noiseAt(seed, bucket);
   if (device.health === "degraded" && r < 0.18) return values.indexOf("fault") >= 0 ? values.indexOf("fault") : 0;
+  const moving = MOVING_STATE[`${stream}.${field.key}`];
+  const rider = moving ? cityRider(device) : null;
+  if (rider) {
+    if (rider.ridingAt(t)) return values.indexOf(moving!);
+    const still = values.filter((value) => value !== moving);
+    return values.indexOf(still[Math.min(Math.floor(r * still.length), still.length - 1)]!);
+  }
   if (stream === "device_shadow" && field.key === "status") {
     const allowed = STATUS_BY_CLASS[device.deviceClass] ?? values;
     return values.indexOf(allowed[Math.min(Math.floor(r * allowed.length), allowed.length - 1)]!);

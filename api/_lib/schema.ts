@@ -8,6 +8,7 @@
  * documents for the same reason, since PanelSpec already describes them.
  */
 
+import { SEED_CITY_LOOPS } from "../../db/seed/cityLoops.js";
 import type { Db } from "./db.js";
 
 const CATALOG_TABLES = ["projects", "devices", "streams", "routes", "rollouts"] as const;
@@ -142,6 +143,15 @@ const USER_MANAGEMENT: readonly string[] = [
      role text CHECK (role IN ('user', 'admin')))`,
 ];
 
+/** Scooter loops for a database seeded before they existed. A new database has
+ *  no projects yet and gets them from the seed instead. */
+const CITY_LOOPS: readonly string[] = [
+  `INSERT INTO routes (name, position, data)
+   SELECT r.key, 100 + row_number() OVER (), r.value FROM jsonb_each('${JSON.stringify(SEED_CITY_LOOPS)}') AS r
+   WHERE EXISTS (SELECT 1 FROM projects)
+   ON CONFLICT (name) DO NOTHING`,
+];
+
 export interface Migration {
   id: number;
   name: string;
@@ -156,6 +166,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { id: 3, name: "device-count", statements: DEVICE_COUNT },
   { id: 4, name: "accounts", statements: ACCOUNTS },
   { id: 5, name: "user-management", statements: USER_MANAGEMENT },
+  { id: 6, name: "city-loops", statements: CITY_LOOPS },
 ];
 
 /** Applies what has not run yet and returns their names. */
