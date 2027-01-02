@@ -25,6 +25,7 @@ import { Select } from "../../../shared/ui/Select";
 import { SearchSelect } from "../../../shared/ui/SearchSelect";
 import { Icon } from "../../../shared/ui/Icon";
 import { useScope } from "../../../shared/scope/scopeStore";
+import { PHONE_QUERY } from "../../../shared/ui/phone";
 import { useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { helpTarget, UNFOLD_EVENT } from "../../../shared/help/targets";
 import { useGuide } from "../../../app/guideStore";
@@ -38,8 +39,6 @@ const control =
   "min-h-[var(--control-height)] rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[13px] text-ink hover:bg-sunken";
 
 const FAULT_LABEL = { slow: "slow", empty: "empty", error: "error" } as const;
-
-const PHONE_QUERY = "(max-width: 639px)";
 
 export function ScopeBar({ actions }: { actions?: ReactNode }) {
   // One selector each, never the whole store: it carries `tick`, which the live

@@ -87,3 +87,23 @@ describe('BoxPlotBody stale readings', () => {
     expect(screen.getByRole('img', { name: /1 groups/ })).toBeInTheDocument()
   })
 })
+
+describe('BoxPlotBody limits', () => {
+  const rows = [
+    makeSnapshotRow({ deviceId: 'a', region: 'Delhi', value: 40, stale: false }),
+    makeSnapshotRow({ deviceId: 'b', region: 'Delhi', value: 60, stale: false }),
+    makeSnapshotRow({ deviceId: 'c', region: 'Delhi', value: 999, stale: true }),
+  ]
+
+  it('draws a limit across every group at its height, and names one off the scale', () => {
+    const { container } = render(<BoxPlotBody rows={rows} groupBy="region" unit="°C" decimals={0} thresholds={[{ value: 50, level: 'warn' }, { value: 70, level: 'crit' }]} />)
+    const lines = container.querySelectorAll('[data-limit]')
+    expect(lines).toHaveLength(1)
+    // 50 is halfway between the ends, so halfway down the 6 to 58 drawing.
+    expect(Number(lines[0]!.getAttribute('y1'))).toBeCloseTo(32)
+    expect(lines[0]!.getAttribute('y2')).toBe(lines[0]!.getAttribute('y1'))
+    const legend = screen.getByRole('list', { name: 'Legend' })
+    expect(legend).toHaveTextContent('warning at 50 °C')
+    expect(legend).toHaveTextContent('critical at 70 °C, above this range')
+  })
+})

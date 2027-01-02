@@ -4,6 +4,8 @@ import type { ChartProps } from "./shared";
 import { formatValue } from "../../time";
 import { stagger } from "../motion";
 import { LEVEL_COLOR, thresholdLevel } from "./helpers";
+import { LimitLegend } from "./LimitLegend";
+import { LIMIT_COLOR } from "./limits";
 
 export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps, "series" | "unit" | "decimals" | "thresholds">) {
   const bars = series
@@ -12,8 +14,6 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
   if (bars.length === 0) return null;
 
   const max = Math.max(...bars.map((b) => b.value), ...thresholds.map((t) => t.value)) * 1.08;
-
-  const markers = [...thresholds].sort((a, b) => a.value - b.value);
 
   return (
     <div className="flex h-full flex-col @container">
@@ -45,7 +45,7 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
                   className="absolute inset-y-0 w-0.5"
                   style={{
                     left: `${(t.value / max) * 100}%`,
-                    background: t.level === "crit" ? "var(--color-crit)" : "var(--color-warn)",
+                    background: LIMIT_COLOR[t.level],
                   }}
                 />
               ))}
@@ -58,16 +58,7 @@ export function BarBody({ series, unit, decimals, thresholds }: Pick<ChartProps,
       })}
     </ul>
     {/* The thin lines across the bars: said in words, with their values. */}
-    {markers.length > 0 && (
-      <ul aria-label="Legend" className="mt-1.5 flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted">
-        {markers.map((t) => (
-          <li key={`${t.level}-${t.value}`} className="flex items-center gap-1">
-            <i aria-hidden="true" className="inline-block h-3 w-0.5" style={{ background: t.level === "crit" ? "var(--color-crit)" : "var(--color-warn)" }} />
-            {t.level === "crit" ? "critical" : "warning"} at {formatValue(t.value, unit, Number.isInteger(t.value) ? 0 : decimals)}
-          </li>
-        ))}
-      </ul>
-    )}
+    <LimitLegend thresholds={thresholds} unit={unit} decimals={decimals} />
     </div>
   );
 }

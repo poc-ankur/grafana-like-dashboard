@@ -117,7 +117,7 @@ export function AssistantHost({ overlay }: { overlay: boolean }) {
           onShow={(id) => showPanel(id)}
         />
       ) : (
-        <div className={"fixed inset-y-0 right-0 z-20 border-l border-line bg-canvas p-4 text-[13px] " + (overlay ? "left-[64px]" : "w-[380px]")}>
+        <div className={"fixed inset-y-0 right-0 z-20 border-l border-line bg-canvas p-4 text-[13px] " + (overlay ? "left-[64px] max-sm:left-0" : "w-[380px]")}>
           <p role="status" className="text-muted">
             {failed ? "The assistant couldn't load. Check your connection and try again." : "Opening the assistant…"}
           </p>

@@ -11,6 +11,8 @@ import type { ChartProps } from "./shared";
 import { stagger } from "../motion";
 import { formatValue } from "../../time";
 import { groupRows, percentile, scaleText } from "./helpers";
+import { LimitLegend } from "./LimitLegend";
+import { LIMIT_COLOR, limitsInRange } from "./limits";
 import { YScale } from "./YScale";
 
 interface Box {
@@ -23,7 +25,7 @@ interface Box {
   count: number;
 }
 
-export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, "rows" | "groupBy" | "unit" | "decimals">) {
+export function BoxPlotBody({ rows, groupBy, unit, decimals, thresholds = [] }: Pick<ChartProps, "rows" | "groupBy" | "unit" | "decimals"> & Partial<Pick<ChartProps, "thresholds">>) {
   const boxes: Box[] = groupRows(rows.filter((r) => !r.stale), groupBy)
     .map((g) => {
       const values = g.rows.map((r) => r.value).sort((a, b) => a - b);
@@ -54,10 +56,10 @@ export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
 
   return (
     <div className="flex h-full flex-col @container">
-      <div className="flex h-full min-h-[120px] gap-1.5">
+      <div className="flex h-full min-h-[80px] gap-1.5">
       {/* The data's own ends, at the heights they are drawn. */}
       <YScale labels={[{ at: (toY(hi) / 64) * 100, text: scaleText(hi, unit, decimals) }, { at: (toY(lo) / 64) * 100, text: scaleText(lo, unit, decimals) }]} />
-      <svg viewBox="0 0 100 64" preserveAspectRatio="none" className="h-full min-h-[120px] w-full flex-1" role="img" aria-label={`Distribution by ${groupBy ?? "health"}, ${boxes.length} groups`}>
+      <svg viewBox="0 0 100 64" preserveAspectRatio="none" className="h-full min-h-[80px] w-full flex-1" role="img" aria-label={`Distribution by ${groupBy ?? "health"}, ${boxes.length} groups`}>
         {boxes.map((b, i) => {
           const cx = slot * i + slot / 2;
           const boxWidth = Math.min(slot * 0.5, 14);
@@ -93,6 +95,9 @@ export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
             </g>
           );
         })}
+        {limitsInRange(thresholds, { lo, hi }).map((t) => (
+          <line key={`${t.level}-${t.value}`} data-limit={t.level} x1={0} x2={100} y1={toY(t.value)} y2={toY(t.value)} stroke={LIMIT_COLOR[t.level]} strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+        ))}
       </svg>
       </div>
       <ul className="mt-1.5 flex justify-around text-[12px] text-muted">
@@ -104,6 +109,7 @@ export function BoxPlotBody({ rows, groupBy, unit, decimals }: Pick<ChartProps, 
         ))}
       </ul>
       <p className="mt-1 text-[12px] text-muted">box = middle half of devices, line = median, whiskers = lowest to highest</p>
+      <LimitLegend thresholds={thresholds} unit={unit} decimals={decimals} range={{ lo, hi }} />
     </div>
   );
 }

@@ -55,3 +55,22 @@ describe('BubbleScatterBody', () => {
     })
   })
 })
+
+describe('BubbleScatterBody limits', () => {
+  it('draws the first field’s limit across X, and names one off the scale', () => {
+    const rows = [
+      makeSnapshotRow({ deviceId: 'a', stale: false, value: 0, extraValues: [100] }),
+      makeSnapshotRow({ deviceId: 'b', stale: false, value: 100, extraValues: [2800] }),
+    ]
+    const { container } = render(
+      <BubbleScatterBody rows={rows} stream="vehicle" field="speed_kmph" extraFields={['regen_power_w']} decimals={0} thresholds={[{ value: 50, level: 'warn' }, { value: 120, level: 'crit' }]} />,
+    )
+    const lines = container.querySelectorAll('[data-limit]')
+    expect(lines).toHaveLength(1)
+    expect(Number(lines[0]!.getAttribute('x1'))).toBeCloseTo(50)
+    expect(lines[0]!.getAttribute('x2')).toBe(lines[0]!.getAttribute('x1'))
+    const legend = screen.getByRole('list', { name: 'Limits' })
+    expect(legend).toHaveTextContent('warning at 50 km/h')
+    expect(legend).toHaveTextContent('critical at 120 km/h, above this range')
+  })
+})

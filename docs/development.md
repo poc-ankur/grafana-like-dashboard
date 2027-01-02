@@ -431,7 +431,8 @@ contrast        every token pair the chrome draws clears WCAG, both themes
 - "Silent" counts can differ between places: a device is stale after three missed
   reports of the stream being shown, so a heartbeat count and a battery panel do
   not agree.
-- Thresholds on snapshot visualizations colour values but have no marker line.
+- Heatmap and range bars draw no limit lines. On a bubble scatter only the X
+  reading has them: a panel's thresholds belong to its first field.
 - Perf numbers are instrumented and displayed, but no CI budget gate — and the
   frame p95 budget itself is not currently met at 24 panels (see Performance,
   above); this predates and is independent of the four view styles.

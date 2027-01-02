@@ -264,8 +264,8 @@ Orbit and Topology once the sidebar was no longer the problem.
 **Deferred (needs a decision, not just code):**
 - G2 self-hosted fonts: needs a font package, so an ADR under CLAUDE.md §3.
 - D2 searchable device picker (the primitive is in; search is a feature).
-- Density toggle, and a drawer nav below 640px (the rail is used at every size
-  under 1024px).
+- Density toggle. (The drawer nav below 640px has since shipped; the rail is used
+  from there up to 1024px.)
 - E3 two-line stat titles (titles now carry a tooltip; wrapping risks cutting
   the number in short tiles).
 - D4 "fewer borders" beyond the quieter card glow.

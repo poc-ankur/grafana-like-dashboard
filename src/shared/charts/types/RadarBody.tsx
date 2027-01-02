@@ -7,11 +7,16 @@
  * three axes — field plus two of `query.extraFields` — to mean anything as a
  * shape; fewer than that, it says so instead of drawing a line pretending to
  * be a polygon.
+ *
+ * The drawing is 100 units across at any size, so a fixed label size in those
+ * units shrank to 4px in a small panel. Labels are sized from the measured box.
  */
 
 import type { ChartProps } from "./shared";
 import { getField } from "../../catalog/streams";
 import { formatValue } from "../../time";
+import { labelAnchor, labelSize } from "./radarLabels";
+import { useElementSize } from "../useElementSize";
 
 const CX = 50;
 const CY = 50;
@@ -33,6 +38,7 @@ function vertex(fraction: number, i: number, n: number): [number, number] {
 }
 
 export function RadarBody({ rows, previousRows, stream, field, extraFields }: Pick<ChartProps, "rows" | "previousRows" | "stream" | "field" | "extraFields">) {
+  const { ref, width, height } = useElementSize<HTMLDivElement>();
   const axisKeys = [field, ...extraFields];
   if (axisKeys.length < 3) {
     return (
@@ -59,10 +65,12 @@ export function RadarBody({ rows, previousRows, stream, field, extraFields }: Pi
   const spokes = Array.from({ length: n }, (_, i) => vertex(1, i, n));
   const labelPoints = Array.from({ length: n }, (_, i) => vertex(1.18, i, n));
 
+  const fontSize = labelSize(width, height);
+
   return (
     <div className="flex h-full flex-col gap-1.5 @container">
-      <div className="flex min-h-[120px] flex-1 items-center justify-center">
-      <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={`${n}-axis radar, ${ranges.map((r) => r.label).join(", ")}`}>
+      <div ref={ref} className="flex min-h-[120px] flex-1 items-center justify-center">
+      <svg viewBox="0 0 100 100" className="h-full w-full overflow-visible" role="img" aria-label={`${n}-axis radar, ${ranges.map((r) => r.label).join(", ")}`}>
         {[0.33, 0.66, 1].map((f) => (
           <polygon key={f} points={Array.from({ length: n }, (_, i) => vertex(f, i, n).join(",")).join(" ")} fill="none" stroke="var(--color-grid)" strokeWidth="0.5" />
         ))}
@@ -76,10 +84,10 @@ export function RadarBody({ rows, previousRows, stream, field, extraFields }: Pi
             key={i}
             x={p[0]}
             y={p[1]}
-            textAnchor="middle"
+            textAnchor={labelAnchor(p[0], ranges[i]!.label, width, height)}
             dominantBaseline="middle"
             className="fill-muted"
-            style={{ font: "3.4px var(--font-sans)" }}
+            style={{ fontSize: `${fontSize}px`, fontFamily: "var(--font-sans)" }}
           >
             {ranges[i]!.label}
           </text>

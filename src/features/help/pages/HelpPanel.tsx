@@ -68,7 +68,7 @@ export function HelpPanel({ at, overlay, examples, onAsk, onShow, missing, tipsO
       }}
       className={
         "flex flex-col border-r border-line bg-canvas text-ink " +
-        (overlay ? "fixed inset-y-0 left-[64px] z-30 w-[min(360px,calc(100vw-64px))] shadow-[8px_0_24px_rgba(11,11,11,0.18)]" : "h-screen w-[340px] shrink-0")
+        (overlay ? "fixed inset-y-0 left-[64px] z-30 w-[min(360px,calc(100vw-64px))] max-sm:left-0 max-sm:w-[min(360px,100vw)] shadow-[8px_0_24px_rgba(11,11,11,0.18)]" : "h-screen w-[340px] shrink-0")
       }
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-line px-4 py-3">

@@ -6,9 +6,11 @@
 import type { ChartProps } from "./shared";
 import { stagger } from "../motion";
 import { formatValue } from "../../time";
+import { LimitLegend } from "./LimitLegend";
+import { LIMIT_COLOR, limitsInRange } from "./limits";
 import { YScale } from "./YScale";
 
-export function HistogramBody({ rows, unit, decimals, freshness }: Pick<ChartProps, "rows" | "unit" | "decimals" | "freshness">) {
+export function HistogramBody({ rows, unit, decimals, freshness, thresholds = [] }: Pick<ChartProps, "rows" | "unit" | "decimals" | "freshness"> & Partial<Pick<ChartProps, "thresholds">>) {
   const live = rows.filter((r) => !r.stale);
   if (live.length === 0) return null;
 
@@ -32,7 +34,7 @@ export function HistogramBody({ rows, unit, decimals, freshness }: Pick<ChartPro
     <div className="flex h-full flex-col justify-end">
       <div className="flex h-full min-h-[90px] gap-1.5">
       <YScale labels={[{ at: 4, text: String(peak) }, { at: 96, text: "0" }]} />
-      <div className="flex h-full min-h-[90px] flex-1 items-end gap-[2px]">
+      <div className="relative flex h-full min-h-[90px] flex-1 items-end gap-[2px]">
         {bins.map((count, i) => (
           <div
             key={i}
@@ -43,6 +45,15 @@ export function HistogramBody({ rows, unit, decimals, freshness }: Pick<ChartPro
             <div data-bar className="chart-wipe-up chart-ease-size absolute inset-x-0 bottom-0 rounded-t-md bg-[var(--color-series-1)]" style={{ ...stagger(i), height: `${count === 0 ? 0 : Math.max((count / peak) * 100, 1.5)}%` }} />
           </div>
         ))}
+        {limitsInRange(thresholds, { lo, hi }).map((t) => (
+          <span
+            key={`${t.level}-${t.value}`}
+            data-limit={t.level}
+            aria-hidden="true"
+            className="absolute inset-y-0 w-0.5 -translate-x-1/2"
+            style={{ left: `${((t.value - lo) / (width * binCount)) * 100}%`, background: LIMIT_COLOR[t.level] }}
+          />
+        ))}
       </div>
       </div>
       <div className="mt-1.5 flex justify-between gap-2 text-[12px] text-muted">
@@ -51,6 +62,7 @@ export function HistogramBody({ rows, unit, decimals, freshness }: Pick<ChartPro
         <span>{formatValue(hi, unit, decimals)}</span>
       </div>
       <p className="mt-0.5 text-[12px] text-muted">bars: devices per band</p>
+      <LimitLegend thresholds={thresholds} unit={unit} decimals={decimals} range={{ lo, hi }} />
     </div>
   );
 }

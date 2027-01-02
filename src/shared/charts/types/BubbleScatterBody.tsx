@@ -5,6 +5,8 @@
  * stale rows are excluded the same way every other grouped snapshot type
  * excludes them, since a stale reading's position would describe where a
  * device was, not where it is.
+ *
+ * A panel's limits are for its first field, so they are lines across X only.
  */
 
 import type { ChartProps } from "./shared";
@@ -12,9 +14,11 @@ import { getField } from "../../catalog/streams";
 import { formatValue } from "../../time";
 import { HEALTH_COLOR } from "./helpers";
 import { HealthLegend } from "./HealthLegend";
+import { LimitLegend } from "./LimitLegend";
+import { LIMIT_COLOR, limitsInRange } from "./limits";
 import { unitsHigh, useElementSize } from "../useElementSize";
 
-export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }: Pick<ChartProps, "rows" | "stream" | "field" | "extraFields" | "decimals">) {
+export function BubbleScatterBody({ rows, stream, field, extraFields, decimals, thresholds = [] }: Pick<ChartProps, "rows" | "stream" | "field" | "extraFields" | "decimals"> & Partial<Pick<ChartProps, "thresholds">>) {
   const { ref, width, height } = useElementSize<HTMLDivElement>();
   const H = unitsHigh(width, height);
   const yKey = extraFields[0];
@@ -52,6 +56,9 @@ export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }
         role="img"
         aria-label={`${points.length} devices, ${xField?.label ?? field} against ${yField?.label ?? yKey}`}
       >
+        {limitsInRange(thresholds, { lo: xMin, hi: xMax }).map((t) => (
+          <line key={`${t.level}-${t.value}`} data-limit={t.level} x1={toX(t.value)} x2={toX(t.value)} y1={0} y2={H} stroke={LIMIT_COLOR[t.level]} strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+        ))}
         {points.map((p) => (
           <circle key={p.id} cx={toX(p.x)} cy={toY(p.y)} r="1.6" fill={HEALTH_COLOR[p.health] ?? "var(--color-series-1)"} fillOpacity="0.75">
             <title>
@@ -72,6 +79,7 @@ export function BubbleScatterBody({ rows, stream, field, extraFields, decimals }
       <div className="mt-0.5">
         <HealthLegend rows={points} />
       </div>
+      <LimitLegend thresholds={thresholds} unit={xField?.unit} decimals={decimals} range={{ lo: xMin, hi: xMax }} label="Limits" />
     </div>
   );
 }

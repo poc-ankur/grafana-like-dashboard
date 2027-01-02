@@ -34,10 +34,13 @@ export const helpTarget = (name: HelpTarget) => ({ "data-help": name });
  * On a phone the scope controls are folded behind a summary. Pointing at one
  * would find nothing, so whatever folds a control marks itself `data-folded` and
  * opens when it hears this. It is drawn a frame later; both callers look again.
+ * Says whether there was anything to open.
  */
 export const UNFOLD_EVENT = "help-unfold";
-export function unfoldFor(selector: string): void {
-  document.querySelector(selector)?.closest("[data-folded]")?.dispatchEvent(new Event(UNFOLD_EVENT));
+export function unfoldFor(selector: string): boolean {
+  const folded = document.querySelector(selector)?.closest("[data-folded]");
+  folded?.dispatchEvent(new Event(UNFOLD_EVENT));
+  return folded != null;
 }
 
 /** The first one that is actually drawn: several controls exist once per panel. */

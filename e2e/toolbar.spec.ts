@@ -30,6 +30,7 @@ test.describe('on a phone', () => {
     await expect(range).toBeHidden()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 
+    await page.getByRole('button', { name: 'Menu' }).click()
     await page.getByRole('button', { name: 'Help', exact: true }).click()
     const help = page.getByRole('complementary', { name: 'Help' })
     await help.getByRole('searchbox').fill('time range')

@@ -453,6 +453,60 @@
   align-self: center;
 }
 
+/* On a phone the sidebar is a drawer over the page, opened from a bar above it
+   (useNavDrawer.ts). Anywhere wider its wrapper is not there as far as layout goes. */
+.nav-drawer {
+  display: contents;
+}
+
+.app-shell.is-phone {
+  --sidebar-width: 0px;
+}
+
+/* Not drawn while closed, so nothing in it can be reached by Tab. */
+.is-phone .nav-drawer {
+  display: none;
+}
+
+.is-phone .nav-drawer.is-open {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 55%);
+}
+
+.is-phone .sidebar {
+  width: min(300px, calc(100vw - 56px));
+  height: 100%;
+  animation: nav-drawer-in var(--motion-base) var(--ease-out);
+}
+
+@keyframes nav-drawer-in {
+  from {
+    translate: -100% 0;
+  }
+}
+
+.nav-drawer-close {
+  align-self: flex-end;
+}
+
+.phone-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--color-shell-line);
+  background: var(--color-shell-panel);
+}
+
+.is-phone .shell-button,
+.is-phone .nav-link {
+  min-height: 44px;
+}
+
 /* A panel arriving. Individual transform properties (scale, translate) rather
    than `transform`, so this never fights the drag transform on the same frame.
    Prompt-made panels add a one-shot accent glow and a twinkle on their sparkle

@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { panel, signIn, waitForApp } from './fixtures'
+import { DATA_READY, panel, signIn, waitForApp } from './fixtures'
 
 test.describe('dashboard', () => {
   test('the seeded dashboard renders all twenty-eight Board panels, none of them broken', async ({ page }) => {
@@ -16,6 +16,18 @@ test.describe('dashboard', () => {
     // pass with panels silently missing.
     await expect(panels).toHaveCount(28)
     await expect(page.locator('[data-panel-state="error"]')).toHaveCount(0)
+  })
+
+  // The panel cuts off what does not fit, so a limit could be drawn and not named.
+  test('the box plot names its limits inside its default panel', async ({ page }) => {
+    await signIn(page, '/dashboards?view=board')
+    const box = panel(page, 'Motor temperature spread by model')
+    const limits = box.getByRole('list', { name: 'Legend' })
+    await expect(limits).toContainText('warning at 105 °C', DATA_READY)
+    // To the panel, not the list: that would scroll the cut-off part into sight.
+    await box.scrollIntoViewIfNeeded()
+    // Not 1: positions fall between whole pixels.
+    await expect(limits).toBeInViewport({ ratio: 0.95 })
   })
 
   test('a panel can be deleted and stays deleted', async ({ page }) => {

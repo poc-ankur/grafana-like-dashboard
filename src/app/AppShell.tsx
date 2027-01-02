@@ -5,7 +5,7 @@ import { SessionWatch } from '../features/auth/pages/SessionWatch'
 import { Unreachable } from './CatalogGate'
 import { ErrorToast } from './ErrorToast'
 import { syncPreferences } from './preferencesSync'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
 import { HelpHost, HELP_OVERLAY_QUERY } from './HelpHost'
 import { GuideHost } from './GuideHost'
@@ -17,6 +17,7 @@ import { Icon } from '../shared/ui/Icon'
 import { useMediaQuery } from '../shared/ui/useMediaQuery'
 import { ThemeToggle } from './ThemeToggle'
 import { ViewSwitcher } from '../features/dashboards/views/ViewSwitcher'
+import { useNavDrawer } from './useNavDrawer'
 import { useUi } from './uiStore'
 import { BootScreen } from './BootScreen'
 import { useDashboard } from '../features/dashboards/data/dashboardsStore'
@@ -41,6 +42,8 @@ export function AppShell() {
   const logout = useAuth((s) => s.logout)
   const admin = useAuth((s) => s.admin)
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const { phone, open: menuOpen, show: openMenu, close: closeMenu, drawer, menuButton, closeButton, dialogProps } = useNavDrawer()
   const collapsed = useUi((s) => s.sidebarCollapsed)
   const toggleSidebar = useUi((s) => s.toggleSidebar)
   const assistantOpen = useUi((s) => s.assistantOpen)
@@ -52,7 +55,7 @@ export function AppShell() {
   const helpDocked = !overlay && helpOpen
   const crowded = useMediaQuery(CROWDED_QUERY) && (assistantOpen || helpDocked)
   const narrow = useMediaQuery(NARROW_QUERY) || crowded
-  const rail = collapsed || narrow
+  const rail = !phone && (collapsed || narrow)
 
   // Startup is the shell's job, not any one page's: restoring the saved
   // dashboard has to happen whichever route the user lands on, or a visit to an
@@ -112,11 +115,18 @@ export function AppShell() {
           status={hydrated ? 'Reading the latest fleet telemetry…' : 'Restoring your saved dashboard…'}
         />
       )}
-      <div className={'app-shell' + (rail ? ' is-rail' : '') + (helpDocked ? ' has-help' : '')} inert={!booted}>
+      <div className={'app-shell' + (rail ? ' is-rail' : '') + (phone ? ' is-phone' : '') + (helpDocked ? ' has-help' : '')} inert={!booted}>
         {/* Command palette is chrome for the signed-in app, not the login screen. */}
         <CommandPalette />
+        <div ref={drawer} className={'nav-drawer' + (menuOpen ? ' is-open' : '')} {...dialogProps}>
         <aside className="sidebar" aria-label="Primary navigation">
-          <Link className="brand" to="/dashboards" aria-label="BytePrism — Dashboards">
+          {phone && (
+            <button ref={closeButton} type="button" className="shell-button nav-drawer-close" onClick={closeMenu} aria-label="Close menu">
+              <Icon name="close" />
+              <span aria-hidden="true">Close</span>
+            </button>
+          )}
+          <Link className="brand" to="/dashboards" onClick={closeMenu} aria-label="BytePrism — Dashboards">
             <span className="brand-logo">
               <BytebeamLogo height={34} />
             </span>
@@ -128,11 +138,12 @@ export function AppShell() {
                 isActive ? 'nav-link nav-link-active' : 'nav-link'
               }
               to="/dashboards"
+              onClick={closeMenu}
             >
               <Icon name="dashboards" />
               <span className="rail-label">Dashboards</span>
             </NavLink>
-            <ViewSwitcher />
+            <ViewSwitcher onPick={closeMenu} />
           </nav>
           <div className="sidebar-footer">
             {!narrow && (
@@ -160,20 +171,24 @@ export function AppShell() {
                 className="shell-button"
                 aria-expanded={helpOpen}
                 title="Help"
-                onClick={() => (helpOpen ? closeHelp() : openHelp())}
+                onClick={() => {
+                  closeMenu()
+                  if (helpOpen) closeHelp()
+                  else openHelp()
+                }}
               >
                 <Icon name="help" />
                 <span className="rail-label">Help</span>
               </button>
               <ThemeToggle />
               {!guest && (
-                <Link className="shell-button" to="/account/password" title="Change password">
+                <Link className="shell-button" to="/account/password" onClick={closeMenu} title="Change password">
                   <Icon name="password" />
                   <span className="rail-label">Password</span>
                 </Link>
               )}
               {admin && (
-                <Link className="shell-button" to="/users" title="Users">
+                <Link className="shell-button" to="/users" onClick={closeMenu} title="Users">
                   <Icon name="users" />
                   <span className="rail-label">Users</span>
                 </Link>
@@ -191,10 +206,21 @@ export function AppShell() {
             <span className="environment-badge">Demo data</span>
           </div>
         </aside>
+        </div>
         <HelpHost />
         <GuideHost overlay={overlay} />
         <GuideAssist overlay={overlay} />
-        <div className="main-column">
+        <div className="main-column" inert={menuOpen}>
+          {phone && (
+            // The chat covers this bar on a phone, so focus must not land under it.
+            <div className="phone-bar" inert={assistantOpen && pathname.startsWith('/dashboards')}>
+              <button ref={menuButton} type="button" className="shell-button" onClick={openMenu} aria-haspopup="dialog" aria-expanded={menuOpen}>
+                <Icon name="menu" />
+                Menu
+              </button>
+              <BytebeamLogo height={26} />
+            </div>
+          )}
           <main className="main-content" id="main-content">
             {!guest && <BrowserImportOffer />}
             <Outlet />

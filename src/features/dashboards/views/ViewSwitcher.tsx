@@ -26,7 +26,7 @@ const VIEW_ICONS: Record<(typeof DASH_VIEWS)[number], IconName> = {
   board: "board",
 };
 
-export function ViewSwitcher() {
+export function ViewSwitcher({ onPick }: { onPick?: () => void }) {
   const dashView = useUi((s) => s.dashView);
   const setDashView = useUi((s) => s.setDashView);
   const setAssistantExpanded = useUi((s) => s.setAssistantExpanded);
@@ -53,6 +53,7 @@ export function ViewSwitcher() {
             // The assistant's full view would hide what was just chosen.
             setAssistantExpanded(false);
             showDashboard();
+            onPick?.();
           }}
           className={dashView === view ? "nav-link nav-link-active dash-view-link dash-view-link-active" : "nav-link dash-view-link"}
         >

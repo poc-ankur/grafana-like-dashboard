@@ -278,7 +278,7 @@ export function AssistantDock({ panels, dashboards, dashboardId, can, overlay, c
       }}
       className={
         "group/chat fixed inset-y-0 right-0 z-20 flex flex-col border-l border-line bg-canvas text-ink " +
-        (overlay ? "left-[64px]" : full ? "left-[var(--sidebar-width,64px)]" : "w-[380px] shadow-[-8px_0_24px_rgba(11,11,11,0.06)]") +
+        (overlay ? "left-[64px] max-sm:left-0" : full ? "left-[var(--sidebar-width,64px)]" : "w-[380px] shadow-[-8px_0_24px_rgba(11,11,11,0.06)]") +
         (covered ? " invisible" : "")
       }
     >

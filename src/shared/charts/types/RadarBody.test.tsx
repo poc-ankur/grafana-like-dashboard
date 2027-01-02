@@ -1,8 +1,8 @@
 /** RadarBody — needs at least three axes to mean anything; draws a second,
  *  comparison polygon only once the previous period has actually loaded. */
 
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeSnapshotRow } from '../../../test/factories'
 import { RadarBody } from './RadarBody'
 
@@ -60,5 +60,24 @@ describe('RadarBody', () => {
       rerender(<RadarBody {...props} previousRows={previousRows} />)
       expect(screen.getByText('dashed = previous period')).toBeVisible()
     })
+  })
+})
+
+describe('RadarBody labels', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sizes its axis labels from the panel it is measured in', () => {
+    let measured: ResizeObserverCallback | null = null
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb: ResizeObserverCallback) { measured = cb }
+      observe() {}
+      disconnect() {}
+    })
+    render(<RadarBody rows={[makeSnapshotRow({ stale: false, value: 50, extraValues: [50, 40] })]} stream='motor' field='rpm' extraFields={['torque_nm', 'motor_temp_c']} />)
+    const label = screen.getByText('Torque')
+    expect(label.style.fontSize).toBe('3.4px')
+    act(() => measured!([{ contentRect: { width: 400, height: 200 } } as ResizeObserverEntry], {} as ResizeObserver))
+    expect(label.style.fontSize).toBe('6px')
+    expect(label).toHaveAttribute('text-anchor', 'start')
   })
 })

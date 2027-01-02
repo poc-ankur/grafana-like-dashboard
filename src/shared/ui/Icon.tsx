@@ -35,6 +35,7 @@ const ICONS = {
   help: "circle-question",
   ledger: "table-list",
   logout: "right-from-bracket",
+  menu: "bars",
   moon: "moon",
   more: "ellipsis",
   orbit: "bullseye",

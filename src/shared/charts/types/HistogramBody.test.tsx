@@ -56,3 +56,36 @@ describe('HistogramBody', () => {
     })
   })
 })
+
+describe('HistogramBody limits', () => {
+  const at = (...values: number[]) => values.map((value, i) => makeSnapshotRow({ deviceId: `d${i}`, value, stale: false }))
+  const limits = [{ value: 75, level: 'warn' as const }, { value: 120, level: 'crit' as const }]
+  const lines = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-limit]')]
+
+  it('draws a limit where its value falls, and says where one off the scale is', () => {
+    const { container } = render(<HistogramBody rows={at(0, 50, 100)} unit="°C" decimals={0} thresholds={limits} />)
+    expect(lines(container).map((l) => l.dataset.limit)).toEqual(['warn'])
+    expect(parseFloat(lines(container)[0]!.style.left)).toBeCloseTo(75)
+    const legend = screen.getByRole('list', { name: 'Legend' })
+    expect(legend).toHaveTextContent('warning at 75 °C')
+    expect(legend).toHaveTextContent('critical at 120 °C, above this range')
+  })
+
+  it('takes the scale from live devices only', () => {
+    const rows = [...at(0, 50), makeSnapshotRow({ deviceId: 'dead', value: 200, stale: true })]
+    const { container } = render(<HistogramBody rows={rows} decimals={0} thresholds={limits} />)
+    expect(lines(container)).toHaveLength(0)
+  })
+
+  it('does not place a limit beside devices that all read the same', () => {
+    const { container } = render(<HistogramBody rows={at(73, 73)} decimals={0} thresholds={limits} />)
+    expect(lines(container)).toHaveLength(0)
+    expect(screen.getByText(/warning at 75, above this range/)).toBeVisible()
+  })
+
+  it('has no lines or legend without limits', () => {
+    const { container } = render(<HistogramBody rows={at(0, 100)} decimals={0} thresholds={[]} />)
+    expect(lines(container)).toHaveLength(0)
+    expect(screen.queryByRole('list', { name: 'Legend' })).not.toBeInTheDocument()
+  })
+})

@@ -30,7 +30,6 @@ export const DONE_MS = 900;
 /** The first match that is drawn and on screen, else the first drawn one. */
 function find(selector: string): HTMLElement | null {
   const all = [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : true));
-  if (all.length === 0) unfoldFor(selector);
   return (
     all.find((el) => {
       const r = el.getBoundingClientRect();
@@ -150,9 +149,12 @@ export function GuideHost({ overlay }: { overlay: boolean }) {
     let finished = false;
     let next = 0;
     let scrolled = false;
+    let unfolded = false;
     const look = () => {
       looks++;
       const el = step.target ? find(step.target) : null;
+      // Once a step: the user may close what was opened, and it must stay closed.
+      if (!el && step.target && !unfolded) unfolded = unfoldFor(step.target);
       if (el && !scrolled) {
         scrolled = true;
         el.scrollIntoView?.({ block: "nearest" });
@@ -198,7 +200,7 @@ export function GuideHost({ overlay }: { overlay: boolean }) {
   return (
     <div data-dash-view={dashView} className="contents">
       {walking && (
-        <p role="note" className="fixed top-2 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-line-strong bg-surface py-1 pr-1 pl-3 text-[12px] whitespace-nowrap text-ink shadow-md">
+        <p role="note" className="fixed top-2 left-1/2 z-50 max-sm:top-[60px] flex -translate-x-1/2 items-center gap-3 rounded-full border border-line-strong bg-surface py-1 pr-1 pl-3 text-[12px] whitespace-nowrap text-ink shadow-md">
           Practice copy: your dashboard is not changed
           <button type="button" onClick={end} className="min-h-[28px] rounded-full bg-sunken px-3 font-medium">
             End practice
